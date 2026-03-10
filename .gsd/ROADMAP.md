@@ -32,7 +32,7 @@
 ---
 
 ### Phase 2: Document Ingestion & RAG Pipeline
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Build the complete document processing pipeline — from raw files to indexed vector store with summaries
 **Requirements**: REQ-04 (Docling processing), REQ-05 (chunking), REQ-06 (embedding), REQ-07 (vector store), REQ-08 (summarization)
 
