@@ -46,7 +46,85 @@ def create(
     for s in result.summaries:
         typer.echo(f"  📋 {s.doc_name} ({s.method})")
 
-    typer.echo("\n🚧 Pipeline stages 2-4 not yet implemented (Phase 3+)")
+    # --- Stage 2: Architect Agent ---
+    typer.echo("\n═══ Stage 2: Course Structure Design ═══")
+
+    from scorm_agents.architect.schema import CourseStructure
+
+    if config:
+        # YAML override — skip agent entirely
+        typer.echo(f"📋 Loading course structure from: {config}")
+        structure = CourseStructure.from_yaml(config)
+        _display_structure(structure)
+    else:
+        # Run Architect Agent with interactive review
+        from scorm_agents.architect.agent import run_architect
+
+        structure = _interactive_architect_loop(settings, progress)
+
+    # Save approved structure
+    output.mkdir(parents=True, exist_ok=True)
+    structure_path = output / "course_structure.json"
+    structure_path.write_text(structure.to_json(), encoding="utf-8")
+
+    total_lessons = sum(len(m.lessons) for m in structure.modules)
+    typer.echo(
+        f"\n✅ Course structure approved: {len(structure.modules)} modules, "
+        f"{total_lessons} lessons"
+    )
+    typer.echo(f"💾 Saved to: {structure_path}")
+
+    typer.echo("\n🚧 Pipeline stages 3-4 not yet implemented (Phase 4+)")
+
+
+def _interactive_architect_loop(settings, progress) -> "CourseStructure":
+    """Run the Architect Agent and let the user approve/modify the result."""
+    import asyncio
+
+    from scorm_agents.architect.agent import run_architect
+
+    while True:
+        typer.echo("\n🤖 Architect Agent is analyzing documents...\n")
+        structure = asyncio.run(run_architect(settings, on_message=progress))
+
+        typer.echo("\n── Proposed Course Structure ──")
+        _display_structure(structure)
+
+        while True:
+            choice = typer.prompt(
+                "\n✅ Approve (y), 🔄 Regenerate (r), or ✏️ Edit title (e)?",
+                default="y",
+            )
+            choice = choice.strip().lower()
+
+            if choice == "y":
+                return structure
+            elif choice == "r":
+                typer.echo("🔄 Regenerating course structure...")
+                break  # break inner loop, re-run outer
+            elif choice == "e":
+                new_title = typer.prompt("📝 New course title", default=structure.title)
+                structure.title = new_title
+                typer.echo("\n── Updated Course Structure ──")
+                _display_structure(structure)
+            else:
+                typer.echo("  Please enter y, r, or e.")
+
+
+def _display_structure(structure: "CourseStructure") -> None:
+    """Pretty-print a course structure to the terminal."""
+    typer.echo(f"\n📚 {structure.title}")
+    if structure.description:
+        typer.echo(f"   {structure.description}\n")
+    else:
+        typer.echo()
+
+    for mi, module in enumerate(structure.modules, 1):
+        typer.echo(f"  📦 Module {mi}: {module.title}")
+        for li, lesson in enumerate(module.lessons, 1):
+            typer.echo(f"    📖 Lesson {mi}.{li}: {lesson.title}")
+            for obj in lesson.objectives:
+                typer.echo(f"      🎯 {obj.text}")
 
 
 @app.command()
