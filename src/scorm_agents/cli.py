@@ -100,9 +100,71 @@ def create(
 
     typer.echo(f"\n✅ Content generated: {total_lessons} lessons across {len(structure.modules)} modules")
     typer.echo(f"✅ Assessments generated: {total_mcq} MCQ, {total_tf} T/F, {total_match} matching questions")
-    typer.echo(f"💾 Saved to: {content_path}, {assessment_path}")
+    # --- Stage 4: SCORM Packaging ---
+    typer.echo("\n═══ Stage 4: SCORM Packaging ═══")
 
-    typer.echo("\n🚧 Stage 4 (SCORM Packaging) not yet implemented (Phase 5)")
+    from scorm_agents.scorm.packager import package_course
+    from scorm_agents.scorm.renderer import create_renderer
+
+    renderer = create_renderer()
+    zip_path = package_course(
+        output_dir=output,
+        course_structure=structure,
+        course_content=course_content,
+        course_assessment=course_assessment,
+        mastery_score=mastery_score,
+        html_renderer=renderer,
+    )
+
+    zip_size_mb = zip_path.stat().st_size / (1024 * 1024)
+    typer.echo(f"\n✅ SCORM package created: {total_lessons} SCOs")
+    typer.echo(f"📦 ZIP: {zip_path} ({zip_size_mb:.2f} MB)")
+    typer.echo(f"\n🎉 Done! Upload {zip_path.name} to your LMS.")
+
+
+@app.command()
+def package(
+    content: Path = typer.Option(..., "--content", help="Path to course_content.json"),
+    assessment: Path = typer.Option(..., "--assessment", help="Path to course_assessment.json"),
+    structure: Path = typer.Option(..., "--structure", help="Path to course_structure.json"),
+    output: Path = typer.Option("./output", "--output", help="Output directory"),
+    mastery_score: int = typer.Option(
+        70, "--mastery-score", help="Passing score (0-100)"
+    ),
+) -> None:
+    """Package a SCORM course from previously saved JSON files."""
+    from scorm_agents.architect.schema import CourseStructure
+    from scorm_agents.assessment.schema import CourseAssessment
+    from scorm_agents.scorm.packager import package_course
+    from scorm_agents.scorm.renderer import create_renderer
+    from scorm_agents.writer.schema import CourseContent
+
+    for path, label in [(content, "Content"), (assessment, "Assessment"), (structure, "Structure")]:
+        if not path.exists():
+            typer.echo(f"❌ {label} file not found: {path}")
+            raise typer.Exit(code=1)
+
+    typer.echo("📦 Packaging SCORM course from saved JSON…\n")
+
+    course_structure = CourseStructure.from_json(structure.read_text(encoding="utf-8"))
+    course_content = CourseContent.from_json(content.read_text(encoding="utf-8"))
+    course_assessment = CourseAssessment.from_json(assessment.read_text(encoding="utf-8"))
+
+    renderer = create_renderer()
+    zip_path = package_course(
+        output_dir=output,
+        course_structure=course_structure,
+        course_content=course_content,
+        course_assessment=course_assessment,
+        mastery_score=mastery_score,
+        html_renderer=renderer,
+    )
+
+    total_lessons = sum(len(m.lessons) for m in course_structure.modules)
+    zip_size_mb = zip_path.stat().st_size / (1024 * 1024)
+    typer.echo(f"✅ SCORM package created: {total_lessons} SCOs")
+    typer.echo(f"📦 ZIP: {zip_path} ({zip_size_mb:.2f} MB)")
+    typer.echo(f"\n🎉 Done! Upload {zip_path.name} to your LMS.")
 
 
 def _interactive_architect_loop(settings, progress, doc_ids: list[str] | None = None) -> "CourseStructure":
