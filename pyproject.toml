@@ -26,6 +26,9 @@ dev = [
     "pytest-asyncio",
 ]
 
+[tool.pytest.ini_options]
+markers = ["e2e: end-to-end tests requiring live infrastructure"]
+
 [build-system]
 requires = ["uv_build>=0.10.0,<0.11.0"]
 build-backend = "uv_build"
