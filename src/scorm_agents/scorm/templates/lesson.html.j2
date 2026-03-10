@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ lesson_title }} — {{ course_title }}</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="scorm_api.js"></script>
+</head>
+<body>
+
+<div class="lesson-container">
+
+  <!-- ── Header ──────────────────────────────────────────────────────── -->
+  <header class="lesson-header">
+    <div class="course-title">{{ course_title }}</div>
+    <div class="lesson-label">Module {{ module_index + 1 }}, Lesson {{ lesson_index + 1 }}</div>
+    <h1>{{ lesson_title }}</h1>
+  </header>
+
+  <!-- ── Learning Objectives ─────────────────────────────────────────── -->
+  {% if objectives %}
+  <section class="objectives-box">
+    <h2>Learning Objectives</h2>
+    <ul>
+      {% for obj in objectives %}
+      <li>{{ obj }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <!-- ── Lesson Content ──────────────────────────────────────────────── -->
+  <section class="lesson-content">
+    {{ content_html | safe }}
+  </section>
+
+  <!-- ── Assessment ──────────────────────────────────────────────────── -->
+  {% if has_assessment %}
+  <section class="assessment-section" id="assessment">
+    <h2>📝 Knowledge Check</h2>
+
+    {% set q_counter = [0] %}
+
+    {# ── MCQ Questions ─────────────────────────────────────────────── #}
+    {% for q in assessment_data.mcq %}
+    <div class="question-card" id="q-{{ q_counter[0] }}" data-type="mcq" data-index="{{ loop.index0 }}">
+      <span class="q-badge mcq">Multiple Choice</span>
+      <div class="q-text">{{ q.question }}</div>
+      <div class="mcq-options">
+        {% for opt in q.options %}
+        <label>
+          <input type="radio" name="mcq-{{ q_counter[0] }}" value="{{ loop.index0 }}">
+          <span class="option-letter">{{ ['A','B','C','D','E','F'][loop.index0] }}.</span>
+          <span class="option-text">{{ opt.text }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="feedback" id="fb-{{ q_counter[0] }}"></div>
+    </div>
+    {% if q_counter.append(q_counter.pop() + 1) %}{% endif %}
+    {% endfor %}
+
+    {# ── True / False Questions ────────────────────────────────────── #}
+    {% for q in assessment_data.true_false %}
+    <div class="question-card" id="q-{{ q_counter[0] }}" data-type="tf" data-index="{{ loop.index0 }}">
+      <span class="q-badge tf">True / False</span>
+      <div class="q-text">{{ q.statement }}</div>
+      <div class="tf-buttons">
+        <button class="tf-btn" data-value="true" onclick="selectTF(this)">True</button>
+        <button class="tf-btn" data-value="false" onclick="selectTF(this)">False</button>
+      </div>
+      <div class="feedback" id="fb-{{ q_counter[0] }}"></div>
+    </div>
+    {% if q_counter.append(q_counter.pop() + 1) %}{% endif %}
+    {% endfor %}
+
+    {# ── Matching Questions ────────────────────────────────────────── #}
+    {% for q in assessment_data.matching %}
+    <div class="question-card matching-exercise" id="q-{{ q_counter[0] }}" data-type="matching" data-index="{{ loop.index0 }}">
+      <span class="q-badge matching">Matching</span>
+      <div class="q-text matching-instruction">{{ q.instruction }}</div>
+      <div class="matching-pairs">
+        {% for pair in q.pairs %}
+        <div class="matching-left">{{ pair.left }}</div>
+        <div class="matching-arrow">→</div>
+        <select class="matching-select" data-pair-index="{{ loop.index0 }}">
+          <option value="">Select…</option>
+          {% for opt in q.shuffled_rights %}
+          <option value="{{ opt }}">{{ opt }}</option>
+          {% endfor %}
+        </select>
+        {% endfor %}
+      </div>
+      <div class="feedback" id="fb-{{ q_counter[0] }}"></div>
+    </div>
+    {% if q_counter.append(q_counter.pop() + 1) %}{% endif %}
+    {% endfor %}
+
+    <!-- Submit / Score -->
+    <div class="submit-row">
+      <button class="btn-submit" id="btn-check" onclick="checkAnswers()">Check Answers</button>
+    </div>
+
+    <div class="score-section" id="score-section">
+      <div class="score-value" id="score-value">0%</div>
+      <div class="score-label" id="score-label">Your Score</div>
+      <div id="score-badge"></div>
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+
+<!-- ── Navigation Bar ──────────────────────────────────────────────────── -->
+<nav class="nav-bar">
+  {% if prev_file %}
+  <a class="nav-link" href="{{ prev_file }}">← Previous Lesson</a>
+  {% else %}
+  <span class="nav-link disabled">← Previous Lesson</span>
+  {% endif %}
+
+  <span class="nav-progress">Lesson {{ global_lesson_number }} of {{ total_lessons }}</span>
+
+  {% if next_file %}
+  <a class="nav-link" href="{{ next_file }}">Next Lesson →</a>
+  {% else %}
+  <span class="nav-link disabled">Next Lesson →</span>
+  {% endif %}
+</nav>
+
+<!-- ── Assessment Data & Grading Script ────────────────────────────────── -->
+{% if has_assessment %}
+<script>
+(function() {
+  "use strict";
+
+  // Assessment answer key (injected from Python)
+  var ANSWERS = {{ answers_json | safe }};
+  var MASTERY = {{ mastery_score }};
+  var totalQuestions = ANSWERS.length;
+  var answered = false;
+
+  // Initialize SCORM
+  SCORM.init();
+
+  // ── True/False selection handler ──────────────────────────────────────
+  window.selectTF = function(btn) {
+    if (answered) return;
+    var siblings = btn.parentElement.querySelectorAll(".tf-btn");
+    siblings.forEach(function(b) { b.classList.remove("selected"); });
+    btn.classList.add("selected");
+  };
+
+  // ── MCQ selection visual feedback ─────────────────────────────────────
+  document.querySelectorAll('.mcq-options input[type="radio"]').forEach(function(radio) {
+    radio.addEventListener("change", function() {
+      var labels = this.closest(".mcq-options").querySelectorAll("label");
+      labels.forEach(function(l) { l.classList.remove("selected"); });
+      this.closest("label").classList.add("selected");
+    });
+  });
+
+  // ── Check all answers ─────────────────────────────────────────────────
+  window.checkAnswers = function() {
+    if (answered) return;
+    answered = true;
+
+    var correct = 0;
+    var interactionIndex = 0;
+
+    ANSWERS.forEach(function(ans, idx) {
+      var card = document.getElementById("q-" + idx);
+      var fb = document.getElementById("fb-" + idx);
+      var isCorrect = false;
+      var learnerResponse = "";
+
+      if (ans.type === "mcq") {
+        var selected = card.querySelector('input[type="radio"]:checked');
+        if (selected) {
+          learnerResponse = selected.value;
+          isCorrect = parseInt(selected.value) === ans.correct;
+        }
+      } else if (ans.type === "tf") {
+        var selBtn = card.querySelector(".tf-btn.selected");
+        if (selBtn) {
+          learnerResponse = selBtn.getAttribute("data-value");
+          isCorrect = learnerResponse === ans.correct;
+        }
+      } else if (ans.type === "matching") {
+        var selects = card.querySelectorAll(".matching-select");
+        var allCorrect = true;
+        var responses = [];
+        selects.forEach(function(sel, si) {
+          responses.push(sel.value);
+          if (sel.value !== ans.correct[si]) allCorrect = false;
+        });
+        learnerResponse = responses.join(",");
+        isCorrect = allCorrect;
+      }
+
+      // Visual feedback
+      if (isCorrect) {
+        correct++;
+        card.classList.add("correct");
+        fb.className = "feedback correct";
+        fb.textContent = "✓ Correct!" + (ans.explanation ? " " + ans.explanation : "");
+      } else {
+        card.classList.add("incorrect");
+        fb.className = "feedback incorrect";
+        fb.textContent = "✗ Incorrect." + (ans.explanation ? " " + ans.explanation : "");
+      }
+
+      // Report interaction to LMS
+      SCORM.setInteraction(
+        interactionIndex,
+        "q_" + idx,
+        ans.type === "mcq" ? "choice" : (ans.type === "tf" ? "true-false" : "matching"),
+        String(learnerResponse),
+        isCorrect ? "correct" : "wrong"
+      );
+      interactionIndex++;
+    });
+
+    // Score calculation
+    var pct = totalQuestions > 0 ? Math.round((correct / totalQuestions) * 100) : 0;
+    var passed = pct >= MASTERY;
+
+    // Display score
+    var scoreSection = document.getElementById("score-section");
+    scoreSection.classList.add("visible");
+
+    var scoreValue = document.getElementById("score-value");
+    scoreValue.textContent = pct + "%";
+    scoreValue.className = "score-value " + (passed ? "passed" : "failed");
+
+    document.getElementById("score-label").textContent =
+      correct + " of " + totalQuestions + " correct";
+
+    document.getElementById("score-badge").innerHTML =
+      '<span class="score-badge ' + (passed ? "passed" : "failed") + '">' +
+      (passed ? "PASSED" : "NOT PASSED — " + MASTERY + "% required") +
+      "</span>";
+
+    // Report to LMS
+    SCORM.setScore(pct, 100);
+    SCORM.setStatus(passed ? "passed" : "failed");
+
+    // Disable submit
+    document.getElementById("btn-check").disabled = true;
+  };
+
+  // Finish on unload
+  window.addEventListener("beforeunload", function() {
+    SCORM.finish();
+  });
+
+})();
+</script>
+{% endif %}
+
+</body>
+</html>
