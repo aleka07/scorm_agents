@@ -12,6 +12,7 @@ dependencies = [
     "httpx",
     "docling",
     "chromadb",
+    "pyyaml>=6.0.3",
 ]
 
 [project.scripts]
