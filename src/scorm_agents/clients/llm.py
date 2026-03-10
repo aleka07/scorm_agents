@@ -1,0 +1,36 @@
+"""LLM client wrapper using LangChain's ChatOpenAI (ADR-007, ADR-008)."""
+
+from langchain_openai import ChatOpenAI
+
+from scorm_agents.config import Settings
+
+
+def create_llm(settings: Settings, **overrides) -> ChatOpenAI:
+    """Create an LLM client from settings.
+
+    Thinking mode is disabled by default (ADR-010).
+    Pass enable_thinking=True in overrides for Architect Agent reasoning.
+
+    Args:
+        settings: Application settings with LLM endpoint config.
+        **overrides: Additional kwargs passed to ChatOpenAI.
+            Special key: enable_thinking (bool) — controls Qwen thinking mode.
+
+    Returns:
+        Configured ChatOpenAI instance.
+    """
+    enable_thinking = overrides.pop("enable_thinking", settings.llm_enable_thinking)
+
+    return ChatOpenAI(
+        model=settings.llm_model,
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key,
+        temperature=settings.llm_temperature,
+        max_tokens=settings.llm_max_tokens,
+        extra_body={
+            "chat_template_kwargs": {
+                "enable_thinking": enable_thinking,
+            }
+        },
+        **overrides,
+    )
