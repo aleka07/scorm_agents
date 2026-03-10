@@ -79,28 +79,43 @@ def _parse_assessment_json(data: dict, lesson_title: str) -> LessonAssessment:
     """Parse raw JSON dict into a LessonAssessment."""
     mcqs = []
     for q in data.get("mcq", []):
-        options = [MCQOption(text=o["text"], is_correct=o["is_correct"]) for o in q.get("options", [])]
-        mcqs.append(MCQQuestion(
-            question=q["question"],
-            options=options,
-            explanation=q.get("explanation", ""),
-        ))
+        if not isinstance(q, dict):
+            continue
+        options = []
+        for o in q.get("options", []):
+            if isinstance(o, dict) and "text" in o:
+                options.append(MCQOption(text=o["text"], is_correct=bool(o.get("is_correct", False))))
+        if options and "question" in q:
+            mcqs.append(MCQQuestion(
+                question=q["question"],
+                options=options,
+                explanation=q.get("explanation", ""),
+            ))
 
     tfs = []
     for q in data.get("true_false", []):
-        tfs.append(TrueFalseQuestion(
-            statement=q["statement"],
-            is_true=q["is_true"],
-            explanation=q.get("explanation", ""),
-        ))
+        if not isinstance(q, dict):
+            continue
+        if "statement" in q and "is_true" in q:
+            tfs.append(TrueFalseQuestion(
+                statement=q["statement"],
+                is_true=bool(q["is_true"]),
+                explanation=q.get("explanation", ""),
+            ))
 
     matchings = []
     for q in data.get("matching", []):
-        pairs = [MatchingPair(left=p["left"], right=p["right"]) for p in q.get("pairs", [])]
-        matchings.append(MatchingQuestion(
-            instruction=q.get("instruction", "Match the items."),
-            pairs=pairs,
-        ))
+        if not isinstance(q, dict):
+            continue
+        pairs = []
+        for p in q.get("pairs", []):
+            if isinstance(p, dict) and "left" in p and "right" in p:
+                pairs.append(MatchingPair(left=p["left"], right=p["right"]))
+        if pairs:
+            matchings.append(MatchingQuestion(
+                instruction=q.get("instruction", "Match the items."),
+                pairs=pairs,
+            ))
 
     return LessonAssessment(
         lesson_title=lesson_title,
@@ -187,7 +202,7 @@ Output format (JSON only):
                 )
                 return assessment
 
-        except (json.JSONDecodeError, KeyError, TypeError) as e:
+        except (json.JSONDecodeError, KeyError, TypeError, AttributeError) as e:
             logger.warning(
                 "Failed to parse assessment JSON for '%s' (attempt %d): %s",
                 lesson_content.title,

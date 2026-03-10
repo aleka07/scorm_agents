@@ -170,12 +170,11 @@ def _build_graph() -> StateGraph:
     """Construct the LangGraph pipeline."""
     builder = StateGraph(PipelineState)
 
-    builder.add_node("distribute_lessons", distribute_lessons)
     builder.add_node("process_lesson", process_lesson)
     builder.add_node("assemble", assemble)
 
-    builder.add_edge(START, "distribute_lessons")
-    builder.add_conditional_edges("distribute_lessons", distribute_lessons, ["process_lesson"])
+    # Fan-out: START → distribute_lessons (routing function) → process_lesson(s)
+    builder.add_conditional_edges(START, distribute_lessons, ["process_lesson"])
     builder.add_edge("process_lesson", "assemble")
     builder.add_edge("assemble", END)
 
