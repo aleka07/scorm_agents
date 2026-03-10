@@ -62,7 +62,7 @@
 ---
 
 ### Phase 4: Writer & Assessment Agents
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Build the content generation agents that produce grounded lesson content and assessments
 **Requirements**: REQ-12 (writer), REQ-13 (multi-query RAG), REQ-14 (reranker), REQ-15 (assessments), REQ-16 (parallelism)
 
