@@ -10,6 +10,8 @@ dependencies = [
     "typer",
     "pydantic-settings",
     "httpx",
+    "docling",
+    "chromadb",
 ]
 
 [project.scripts]

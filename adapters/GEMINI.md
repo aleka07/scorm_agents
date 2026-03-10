@@ -1,91 +1,76 @@
-# Gemini Adapter
+# Claude Adapter
 
 > **Everything in this file is optional.**
 > For canonical rules, see [PROJECT_RULES.md](../PROJECT_RULES.md).
 
-This adapter provides optional enhancements for Gemini models in Antigravity.
+This adapter provides optional enhancements for Claude models in Antigravity.
 
 ---
 
-## Model Selection
+## Extended Thinking Mode
 
-### Flash vs Pro
+When available, activate extended thinking for:
 
-| Model Type | Best For |
-|------------|----------|
-| **Flash** | Quick iterations, simple edits, high-volume tasks |
-| **Pro** | Complex planning, large refactors, deep analysis |
+| Task Type | Recommended |
+|-----------|-------------|
+| Architecture planning | ✅ High effort |
+| Complex debugging | ✅ High effort |
+| Security analysis | ✅ High effort |
+| Simple edits | ❌ Not needed |
+| Quick iterations | ❌ Overhead too high |
 
-**Default recommendation:** Start with Pro for planning, switch to Flash for implementation.
+### Effort Levels
+
+If the model supports effort/budget levels:
+
+| Level | Use Case |
+|-------|----------|
+| `low` | Simple edits, formatting, comments |
+| `medium` | Standard implementation (default) |
+| `high` | Complex logic, refactoring, debugging |
+| `max` | Architecture, security, critical decisions |
+
+**Default:** `medium` if not specified.
 
 ---
 
-## Context Window Optimization
+## Artifacts Mode
 
-Gemini models often have large context windows. Optimize usage:
+When artifacts are supported:
 
-1. **Load full files strategically** — Large context allows it, but still prefer search-first
-2. **Batch related files** — Group related code in single context load
-3. **Clear separation** — Use XML tags to separate file contents
+- Use for code generation that needs preview
+- Use for documentation with formatting
+- Avoid for small inline edits
 
-### Context Loading Pattern
+---
 
-```xml
-<file path="src/auth/login.ts">
-{file contents}
-</file>
+## Context Optimization
 
-<file path="src/auth/types.ts">
-{file contents}
-</file>
+Claude-specific context tips:
 
-<task>
-{your task here}
-</task>
+1. **System prompt loading**: Core rules in system prompt, task details in user message
+2. **XML structure**: Claude parses XML well — use task XML format from GSD-STYLE.md
+3. **Conversation history**: Minimal history preferred; use STATE.md for continuity
+
+---
+
+## File Conventions
+
+Not required, but if organizing Claude-specific files:
+
 ```
-
----
-
-## Grounding
-
-When available, use grounding for:
-
-- Checking latest documentation
-- Verifying API behaviors
-- Validating external service states
-
-**Not for:** Code implementation (use codebase content).
-
----
-
-## Code Execution
-
-If code execution sandbox is available:
-
-- Use for verification commands
-- Use for testing snippets
-- Document outputs in SUMMARY.md
-
----
-
-## Integration with .gemini/
-
-The `.gemini/GEMINI.md` file can reference this adapter:
-
-```markdown
-# In .gemini/GEMINI.md
-
-For canonical rules, see PROJECT_RULES.md.
-For Gemini-specific tips, see adapters/GEMINI.md.
+.claude/
+├── CLAUDE.md      # This adapter (if using)
+└── settings.json  # IDE-specific settings
 ```
 
 ---
 
 ## Anti-Patterns
 
-❌ **Loading entire codebase** — Even with large context, quality degrades
-❌ **Ignoring context thresholds** — 50% is still the quality boundary
-❌ **Skipping STATE.md** — Context window size doesn't replace persistent state
+❌ **Using max effort for everything** — Slow and expensive
+❌ **Skipping verification** — Thinking mode doesn't guarantee correctness
+❌ **Depending on artifacts** — Not all Claude interfaces support them
 
 ---
 
