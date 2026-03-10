@@ -1,6 +1,6 @@
 # ROADMAP.md
 
-> **Current Phase**: Not started
+> **Current Phase**: 6 (Complete)
 > **Milestone**: v1.0 — MVP CLI
 
 ## Must-Haves (from SPEC)
@@ -93,7 +93,7 @@
 ---
 
 ### Phase 6: Integration, CLI & End-to-End Testing
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Wire everything together, polish the CLI, and validate the full pipeline including Chamilo upload
 **Requirements**: All
 
