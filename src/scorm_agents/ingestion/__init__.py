@@ -1,4 +1,4 @@
-"""Document ingestion pipeline — conversion, chunking, embedding, and vector storage."""
+"""Document ingestion pipeline — conversion, chunking, embedding, vector storage, and summarization."""
 
 from scorm_agents.ingestion.chunker import DocumentChunk, chunk_document
 from scorm_agents.ingestion.converter import (
@@ -8,11 +8,15 @@ from scorm_agents.ingestion.converter import (
     discover_documents,
 )
 from scorm_agents.ingestion.embedder import embed_chunks, embed_query
+from scorm_agents.ingestion.pipeline import IngestionResult, ingest_documents
 from scorm_agents.ingestion.store import VectorStore
+from scorm_agents.ingestion.summarizer import DocumentSummary
 
 __all__ = [
-    "SUPPORTED_EXTENSIONS",
     "DocumentChunk",
+    "DocumentSummary",
+    "IngestionResult",
+    "SUPPORTED_EXTENSIONS",
     "VectorStore",
     "chunk_document",
     "convert_document",
@@ -20,4 +24,5 @@ __all__ = [
     "discover_documents",
     "embed_chunks",
     "embed_query",
+    "ingest_documents",
 ]

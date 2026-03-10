@@ -19,12 +19,34 @@ def create(
     ),
 ) -> None:
     """Create a SCORM course from a folder of documents."""
+    import asyncio
+
+    from scorm_agents.config import get_settings
+    from scorm_agents.ingestion import ingest_documents
+
+    if not docs.exists():
+        typer.echo(f"❌ Documents directory not found: {docs}")
+        raise typer.Exit(code=1)
+
+    settings = get_settings()
+
     typer.echo(f"📄 Documents: {docs}")
     typer.echo(f"📦 Output: {output}")
-    if config:
-        typer.echo(f"⚙️  Config: {config}")
-    typer.echo(f"🎯 Mastery: {mastery_score}%")
-    typer.echo("\n🚧 Pipeline not yet implemented (Phase 2+)")
+    typer.echo(f"🎯 Mastery: {mastery_score}%\n")
+
+    def progress(msg: str) -> None:
+        typer.echo(f"  {msg}")
+
+    typer.echo("═══ Stage 1: Document Ingestion ═══")
+    result = asyncio.run(ingest_documents(docs, settings, on_progress=progress))
+    typer.echo(
+        f"\n✅ Ingestion complete: {result.total_documents} docs, {result.total_chunks} chunks"
+    )
+
+    for s in result.summaries:
+        typer.echo(f"  📋 {s.doc_name} ({s.method})")
+
+    typer.echo("\n🚧 Pipeline stages 2-4 not yet implemented (Phase 3+)")
 
 
 @app.command()
