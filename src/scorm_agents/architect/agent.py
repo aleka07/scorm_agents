@@ -72,6 +72,7 @@ Output ONLY the JSON block as your final answer — no additional commentary.
 async def run_architect(
     settings: Settings,
     on_message: Callable[[str], None] | None = None,
+    doc_ids: list[str] | None = None,
 ) -> CourseStructure:
     """Run the Architect Agent to explore documents and propose a course structure.
 
@@ -79,6 +80,7 @@ async def run_architect(
         settings: Application settings.
         on_message: Optional callback for progress updates (called with each
             intermediate agent message for CLI display).
+        doc_ids: Optional list of doc_ids to scope tools to.
 
     Returns:
         Proposed CourseStructure.
@@ -87,7 +89,7 @@ async def run_architect(
         ValueError: If the agent output cannot be parsed into a CourseStructure.
     """
     llm = create_llm(settings)
-    tools = create_architect_tools(settings)
+    tools = create_architect_tools(settings, doc_ids=doc_ids)
 
     agent = create_react_agent(
         model=llm,

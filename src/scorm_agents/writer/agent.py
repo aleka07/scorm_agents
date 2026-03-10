@@ -1,0 +1,243 @@
+"""Writer Agent — multi-query RAG + reranker content generation pipeline."""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Callable
+
+from scorm_agents.clients.embeddings import create_embeddings
+from scorm_agents.clients.llm import create_llm
+from scorm_agents.clients.reranker import RerankerClient
+from scorm_agents.config import Settings
+from scorm_agents.ingestion.store import VectorStore
+from scorm_agents.writer.schema import CourseContent, LessonContent, ModuleContent
+
+logger = logging.getLogger(__name__)
+
+# Maximum chunk length (characters) before truncation for reranker input.
+# ~8000 tokens ≈ 32000 chars for English; conservative estimate.
+MAX_CHUNK_CHARS = 24_000
+
+
+async def _generate_queries(settings: Settings, lesson_title: str, objectives: list[str], module_title: str, course_title: str) -> list[str]:
+    """Generate 3-5 diverse search queries for a lesson using LLM."""
+    llm = create_llm(settings)
+
+    objectives_text = "\n".join(f"- {obj}" for obj in objectives) if objectives else "- (no specific objectives)"
+
+    prompt = f"""Generate 3 to 5 search queries to find information about the following lesson topic.
+The queries should be diverse and cover different aspects of the topic.
+
+Lesson title: {lesson_title}
+Learning objectives:
+{objectives_text}
+Context: This is part of module '{module_title}' in course '{course_title}'.
+
+Output ONLY a JSON array of query strings, nothing else. Example:
+["query 1", "query 2", "query 3"]"""
+
+    response = await llm.ainvoke(prompt)
+
+    try:
+        content = response.content
+        # Handle potential markdown code blocks in response
+        if "```" in content:
+            content = content.split("```")[1]
+            if content.startswith("json"):
+                content = content[4:]
+            content = content.strip()
+        queries = json.loads(content)
+        if isinstance(queries, list) and all(isinstance(q, str) for q in queries):
+            return queries[:5]
+    except (json.JSONDecodeError, IndexError, KeyError):
+        logger.warning("Failed to parse query list from LLM, using fallback queries")
+
+    # Fallback: generate queries from title and objectives
+    fallback = [lesson_title]
+    for obj in objectives[:3]:
+        fallback.append(f"{lesson_title}: {obj}")
+    return fallback
+
+
+async def _retrieve_and_rerank(
+    settings: Settings,
+    queries: list[str],
+    lesson_title: str,
+    doc_ids: list[str] | None,
+) -> list[str]:
+    """Multi-query retrieval + deduplication + reranking."""
+    embeddings_client = create_embeddings(settings)
+    store = VectorStore(settings)
+
+    # Build doc_ids filter
+    where = None
+    if doc_ids:
+        if len(doc_ids) == 1:
+            where = {"doc_id": doc_ids[0]}
+        else:
+            where = {"doc_id": {"$in": doc_ids}}
+
+    # Embed all queries
+    query_embeddings = await embeddings_client.aembed_documents(queries)
+
+    # Retrieve chunks for each query
+    all_chunks: dict[str, str] = {}  # text -> text (deduplicate by content)
+    for qe in query_embeddings:
+        results = store.query(
+            query_embeddings=[qe],
+            n_results=50,
+            where=where,
+        )
+        for doc_text in results.get("documents", [[]])[0]:
+            if doc_text and doc_text not in all_chunks:
+                all_chunks[doc_text] = doc_text
+
+    unique_chunks = list(all_chunks.values())
+
+    if not unique_chunks:
+        logger.warning("No chunks retrieved for queries: %s", queries)
+        return []
+
+    # Truncate chunks for reranker
+    truncated_chunks = [c[:MAX_CHUNK_CHARS] for c in unique_chunks]
+
+    # Rerank
+    async with RerankerClient(settings) as reranker:
+        results = await reranker.rerank(
+            query=lesson_title,
+            documents=truncated_chunks,
+            top_n=10,
+        )
+
+    # Return the original (non-truncated) chunks in reranked order
+    reranked_chunks = [unique_chunks[r.index] for r in results]
+    return reranked_chunks
+
+
+async def write_lesson(
+    settings: Settings,
+    lesson_title: str,
+    objectives: list[str],
+    module_title: str,
+    course_title: str,
+    doc_ids: list[str] | None = None,
+) -> LessonContent:
+    """Generate grounded content for a single lesson using multi-query RAG.
+
+    Pipeline: query generation → embed → search → dedupe → rerank → generate.
+    """
+    # Step 1: Generate diverse search queries
+    queries = await _generate_queries(settings, lesson_title, objectives, module_title, course_title)
+    logger.info("Generated %d queries for lesson '%s'", len(queries), lesson_title)
+
+    # Step 2-5: Retrieve and rerank
+    source_chunks = await _retrieve_and_rerank(settings, queries, lesson_title, doc_ids)
+    logger.info("Retrieved %d reranked chunks for lesson '%s'", len(source_chunks), lesson_title)
+
+    if not source_chunks:
+        # No sources found — return minimal content
+        return LessonContent(
+            title=lesson_title,
+            objectives=objectives,
+            content=f"# {lesson_title}\n\n*No source material found for this lesson.*\n",
+            source_chunks=[],
+        )
+
+    # Step 6: Build grounded content generation prompt
+    sources_text = "\n\n".join(
+        f"[Source {i+1}]:\n{chunk}" for i, chunk in enumerate(source_chunks)
+    )
+
+    objectives_text = "\n".join(f"- {obj}" for obj in objectives) if objectives else ""
+
+    system_prompt = """You are a course content writer. Write a comprehensive lesson based ONLY on the provided source material. Do NOT invent information. Write in the SAME LANGUAGE as the source material. Write in Markdown format.
+
+Guidelines:
+- Structure the content with clear headings and subheadings
+- Include relevant details, examples, and explanations from the source material
+- Cover all learning objectives if provided
+- Use bullet points and numbered lists where appropriate
+- Maintain a professional, educational tone"""
+
+    user_prompt = f"""Write a comprehensive lesson on the following topic.
+
+**Lesson Title**: {lesson_title}
+{f'**Learning Objectives**:{chr(10)}{objectives_text}' if objectives_text else ''}
+
+**Source Material**:
+{sources_text}
+
+Write the lesson content in Markdown format. Start with a level-1 heading."""
+
+    # Step 7: Generate content
+    llm = create_llm(settings)
+    response = await llm.ainvoke([
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ])
+
+    # Step 8: Return LessonContent with citations
+    return LessonContent(
+        title=lesson_title,
+        objectives=objectives,
+        content=response.content,
+        source_chunks=[c[:500] for c in source_chunks],  # Store truncated citations
+    )
+
+
+async def write_course(
+    settings: Settings,
+    structure: "CourseStructure",
+    on_progress: Callable[[str], None] | None = None,
+    doc_ids: list[str] | None = None,
+) -> CourseContent:
+    """Generate content for all lessons in a course structure.
+
+    Iterates sequentially through modules and lessons (parallelism is in Plan 4.3).
+
+    Args:
+        settings: Application settings.
+        structure: Course structure from the Architect Agent.
+        on_progress: Optional callback for progress updates.
+        doc_ids: Optional document scope filter.
+
+    Returns:
+        Full CourseContent with generated lesson content.
+    """
+    from scorm_agents.architect.schema import CourseStructure  # noqa: F811
+
+    modules = []
+    total_lessons = sum(len(m.lessons) for m in structure.modules)
+    lesson_num = 0
+
+    for module in structure.modules:
+        lesson_contents = []
+
+        for lesson in module.lessons:
+            lesson_num += 1
+            if on_progress:
+                on_progress(f"✍️  Writing lesson {lesson_num}/{total_lessons}: {lesson.title}")
+
+            objectives = [obj.text for obj in lesson.objectives]
+
+            content = await write_lesson(
+                settings=settings,
+                lesson_title=lesson.title,
+                objectives=objectives,
+                module_title=module.title,
+                course_title=structure.title,
+                doc_ids=doc_ids,
+            )
+            lesson_contents.append(content)
+
+        modules.append(ModuleContent(
+            title=module.title,
+            lessons=lesson_contents,
+        ))
+
+    return CourseContent(
+        title=structure.title,
+        description=structure.description,
+        modules=modules,
+    )

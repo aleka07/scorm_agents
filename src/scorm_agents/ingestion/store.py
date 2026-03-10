@@ -70,6 +70,15 @@ class VectorStore:
             kwargs["where"] = where
         return self.collection.query(**kwargs)
 
+    def has_document(self, doc_id: str) -> bool:
+        """Check if a document is already indexed (by doc_id metadata)."""
+        results = self.collection.get(
+            where={"doc_id": doc_id},
+            limit=1,
+            include=[],
+        )
+        return len(results["ids"]) > 0
+
     def get_document_ids(self) -> list[str]:
         """Get sorted list of unique document IDs in the store."""
         results = self.collection.get(include=["metadatas"])

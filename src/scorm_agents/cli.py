@@ -23,6 +23,7 @@ def create(
 
     from scorm_agents.config import get_settings
     from scorm_agents.ingestion import ingest_documents
+    from scorm_agents.ingestion.converter import discover_documents
 
     if not docs.exists():
         typer.echo(f"❌ Documents directory not found: {docs}")
@@ -43,6 +44,9 @@ def create(
         f"\n✅ Ingestion complete: {result.total_documents} docs, {result.total_chunks} chunks"
     )
 
+    # Derive scoped doc_ids from the docs folder
+    doc_ids = [f.stem for f in discover_documents(docs)]
+
     for s in result.summaries:
         typer.echo(f"  📋 {s.doc_name} ({s.method})")
 
@@ -60,7 +64,7 @@ def create(
         # Run Architect Agent with interactive review
         from scorm_agents.architect.agent import run_architect
 
-        structure = _interactive_architect_loop(settings, progress)
+        structure = _interactive_architect_loop(settings, progress, doc_ids=doc_ids)
 
     # Save approved structure
     output.mkdir(parents=True, exist_ok=True)
@@ -77,7 +81,7 @@ def create(
     typer.echo("\n🚧 Pipeline stages 3-4 not yet implemented (Phase 4+)")
 
 
-def _interactive_architect_loop(settings, progress) -> "CourseStructure":
+def _interactive_architect_loop(settings, progress, doc_ids: list[str] | None = None) -> "CourseStructure":
     """Run the Architect Agent and let the user approve/modify the result."""
     import asyncio
 
@@ -85,7 +89,7 @@ def _interactive_architect_loop(settings, progress) -> "CourseStructure":
 
     while True:
         typer.echo("\n🤖 Architect Agent is analyzing documents...\n")
-        structure = asyncio.run(run_architect(settings, on_message=progress))
+        structure = asyncio.run(run_architect(settings, on_message=progress, doc_ids=doc_ids))
 
         typer.echo("\n── Proposed Course Structure ──")
         _display_structure(structure)

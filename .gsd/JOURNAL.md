@@ -1,5 +1,13 @@
 # JOURNAL.md — Development Log
 
+## 2026-03-10: TODO Items — Smart Ingestion + Scoped Tools
+- `store.py`: Added `has_document(doc_id)` method (metadata query, limit=1)
+- `pipeline.py`: Smart skip — checks ChromaDB + summary file before processing each doc
+- `tools.py`: `create_architect_tools(settings, doc_ids=None)` — filters all 4 tools by scope
+- `agent.py`: Passes `doc_ids` through to tools
+- `cli.py`: Derives `doc_ids = [f.stem for f in discover_documents(docs)]` and passes to architect
+- Verified: `has_document()` correct, scoped/unscoped tools create properly, pipeline imports clean
+
 ## 2026-03-10: Project Initialized
 - Ran `/new-project` workflow
 - Deep questioning phase: documented requirements for SCORM course agent system

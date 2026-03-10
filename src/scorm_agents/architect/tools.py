@@ -12,11 +12,19 @@ from scorm_agents.clients.embeddings import create_embeddings
 from scorm_agents.ingestion.store import VectorStore
 
 
-def create_architect_tools(settings: Settings) -> list:
+def create_architect_tools(
+    settings: Settings,
+    doc_ids: list[str] | None = None,
+) -> list:
     """Create the retrieval tools the Architect Agent uses to explore documents.
 
     Tools capture ``settings``, ``VectorStore``, and ``embeddings_client``
     via closure so the agent never needs to know about infrastructure.
+
+    Args:
+        settings: Application settings.
+        doc_ids: Optional list of doc_ids to scope tools to. When provided,
+            tools will only see/search documents in this list.
 
     Returns:
         List of 4 LangChain tool-decorated functions.
@@ -24,6 +32,7 @@ def create_architect_tools(settings: Settings) -> list:
     summaries_dir = Path(settings.chroma_persist_dir).parent / "summaries"
     store = VectorStore(settings)
     embeddings_client = create_embeddings(settings)
+    scope = set(doc_ids) if doc_ids else None
 
     @tool
     def list_documents() -> str:
@@ -36,6 +45,8 @@ def create_architect_tools(settings: Settings) -> list:
         for fp in sorted(summaries_dir.glob("*.json")):
             with open(fp) as f:
                 data = json.load(f)
+            if scope and data["doc_id"] not in scope:
+                continue
             results.append({
                 "doc_id": data["doc_id"],
                 "doc_name": data["doc_name"],
@@ -51,6 +62,8 @@ def create_architect_tools(settings: Settings) -> list:
 
         Returns the summary text generated during ingestion.
         """
+        if scope and doc_id not in scope:
+            return f"Document '{doc_id}' is not in the current document scope."
         for fp in summaries_dir.glob("*.json"):
             with open(fp) as f:
                 data = json.load(f)
@@ -67,6 +80,8 @@ def create_architect_tools(settings: Settings) -> list:
 
         Returns the hierarchical TOC extracted during ingestion.
         """
+        if scope and doc_id not in scope:
+            return f"Document '{doc_id}' is not in the current document scope."
         for fp in summaries_dir.glob("*.json"):
             with open(fp) as f:
                 data = json.load(f)
@@ -89,7 +104,13 @@ def create_architect_tools(settings: Settings) -> list:
         """
         query_embedding = await embeddings_client.aembed_query(query)
 
-        where = {"doc_id": doc_id} if doc_id else None
+        # Build where clause: single doc_id filter, scope filter, or none
+        where = None
+        if doc_id:
+            where = {"doc_id": doc_id}
+        elif scope:
+            where = {"doc_id": {"$in": list(scope)}}
+
         raw = store.query(
             query_embeddings=[query_embedding],
             n_results=20,

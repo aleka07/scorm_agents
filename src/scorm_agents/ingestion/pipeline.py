@@ -37,12 +37,13 @@ async def ingest_documents(
 
     Steps:
     1. Discover documents in docs_dir
-    2. Convert each document via Docling
-    3. Chunk each converted document
-    4. Embed all chunks via Qwen3-Embedding-8B
-    5. Insert into ChromaDB
-    6. Summarize each document (adaptive)
-    7. Store summaries to disk for Architect Agent
+    2. Check which documents are already ingested (smart skip)
+    3. Convert new documents via Docling
+    4. Chunk each converted document
+    5. Embed all new chunks via Qwen3-Embedding-8B
+    6. Insert into ChromaDB
+    7. Summarize new documents (adaptive)
+    8. Store summaries to disk for Architect Agent
     """
 
     def log(msg: str) -> None:
@@ -55,19 +56,49 @@ async def ingest_documents(
         raise ValueError(f"No supported documents found in {docs_dir}")
     log(f"Found {len(files)} documents")
 
-    # 2. Convert (CPU-bound, sequential — Docling is not async)
+    # Prepare store + summaries dir early for skip checks
+    store = VectorStore(settings)
+    summaries_dir = Path(settings.chroma_persist_dir).parent / "summaries"
+    summaries_dir.mkdir(parents=True, exist_ok=True)
+
+    # 2. Smart skip — check which docs are already ingested
+    new_files: list[Path] = []
+    skipped = 0
+    for file_path in files:
+        doc_id = file_path.stem
+        summary_exists = (summaries_dir / f"{doc_id}.json").exists()
+        chunks_exist = store.has_document(doc_id)
+        if summary_exists and chunks_exist:
+            log(f"⏭ Skipping (already ingested): {file_path.name}")
+            skipped += 1
+        else:
+            new_files.append(file_path)
+
+    if skipped:
+        log(f"Skipped {skipped} already-ingested documents")
+    if not new_files:
+        log("All documents already ingested — nothing to do")
+        # Load existing summaries for return value
+        existing_summaries = _load_existing_summaries(summaries_dir, files)
+        return IngestionResult(
+            total_documents=len(files),
+            total_chunks=store.count(),
+            summaries=existing_summaries,
+        )
+
+    # 3. Convert new documents (CPU-bound, sequential — Docling is not async)
     converter = create_converter()
     all_chunks: list[DocumentChunk] = []
     doc_texts: dict[str, tuple[str, str]] = {}  # doc_id -> (doc_name, full_text)
 
-    for file_path in files:
+    for file_path in new_files:
         doc_id = file_path.stem
         doc_name = file_path.name
         log(f"Converting: {doc_name}")
 
         result = convert_document(converter, file_path)
 
-        # 3. Chunk
+        # 4. Chunk
         chunks = chunk_document(result.document, doc_id, doc_name)
         all_chunks.extend(chunks)
         log(f"  → {len(chunks)} chunks")
@@ -76,16 +107,15 @@ async def ingest_documents(
         full_text = "\n\n".join(c.text for c in chunks)
         doc_texts[doc_id] = (doc_name, full_text)
 
-    log(f"Total: {len(all_chunks)} chunks from {len(files)} documents")
+    log(f"New: {len(all_chunks)} chunks from {len(new_files)} documents")
 
-    # 4. Embed
+    # 5. Embed
     log("Embedding chunks...")
     embeddings_client = create_embeddings(settings)
     embeddings = await embed_chunks(embeddings_client, all_chunks)
 
-    # 5. Store in ChromaDB
+    # 6. Store in ChromaDB
     log("Indexing in ChromaDB...")
-    store = VectorStore(settings)
     store.add_chunks(
         ids=[f"{c.doc_id}_{c.chunk_index}" for c in all_chunks],
         documents=[c.text for c in all_chunks],
@@ -100,21 +130,19 @@ async def ingest_documents(
             for c in all_chunks
         ],
     )
-    log(f"Indexed {store.count()} chunks")
+    log(f"Indexed {store.count()} total chunks")
 
-    # 6. Summarize (all docs in parallel)
+    # 7. Summarize new docs (in parallel)
     log("Generating summaries...")
     llm = create_llm(settings)
     summary_tasks = [
         summarize_document(llm, doc_id, doc_name, full_text)
         for doc_id, (doc_name, full_text) in doc_texts.items()
     ]
-    summaries = await asyncio.gather(*summary_tasks)
+    new_summaries = await asyncio.gather(*summary_tasks)
 
-    # 7. Save summaries to disk
-    summaries_dir = Path(settings.chroma_persist_dir).parent / "summaries"
-    summaries_dir.mkdir(parents=True, exist_ok=True)
-    for summary in summaries:
+    # 8. Save new summaries to disk
+    for summary in new_summaries:
         from dataclasses import asdict
 
         summary_path = summaries_dir / f"{summary.doc_id}.json"
@@ -122,10 +150,33 @@ async def ingest_documents(
             json.dumps(asdict(summary), ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
-    log(f"Saved {len(summaries)} summaries")
+    log(f"Saved {len(new_summaries)} new summaries")
 
+    # Return combined result (new + existing)
+    all_summaries = _load_existing_summaries(summaries_dir, files)
     return IngestionResult(
         total_documents=len(files),
-        total_chunks=len(all_chunks),
-        summaries=list(summaries),
+        total_chunks=store.count(),
+        summaries=all_summaries,
     )
+
+
+def _load_existing_summaries(
+    summaries_dir: Path, files: list[Path]
+) -> list[DocumentSummary]:
+    """Load summaries from disk for the given document files."""
+    summaries = []
+    for file_path in files:
+        summary_path = summaries_dir / f"{file_path.stem}.json"
+        if summary_path.exists():
+            data = json.loads(summary_path.read_text(encoding="utf-8"))
+            summaries.append(
+                DocumentSummary(
+                    doc_id=data["doc_id"],
+                    doc_name=data["doc_name"],
+                    summary=data["summary"],
+                    toc=data.get("toc", ""),
+                    method=data.get("method", "loaded"),
+                )
+            )
+    return summaries
