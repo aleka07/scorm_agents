@@ -78,7 +78,31 @@ def create(
     )
     typer.echo(f"💾 Saved to: {structure_path}")
 
-    typer.echo("\n🚧 Pipeline stages 3-4 not yet implemented (Phase 4+)")
+    # --- Stage 3: Content Generation & Assessment ---
+    typer.echo("\n═══ Stage 3: Content Generation & Assessment ═══")
+
+    from scorm_agents.pipeline import run_pipeline
+
+    course_content, course_assessment = asyncio.run(
+        run_pipeline(settings, structure, doc_ids=doc_ids, on_progress=progress)
+    )
+
+    # Save outputs
+    content_path = output / "course_content.json"
+    content_path.write_text(course_content.to_json(), encoding="utf-8")
+
+    assessment_path = output / "course_assessment.json"
+    assessment_path.write_text(course_assessment.to_json(), encoding="utf-8")
+
+    total_mcq = sum(len(a.mcq) for a in course_assessment.assessments)
+    total_tf = sum(len(a.true_false) for a in course_assessment.assessments)
+    total_match = sum(len(a.matching) for a in course_assessment.assessments)
+
+    typer.echo(f"\n✅ Content generated: {total_lessons} lessons across {len(structure.modules)} modules")
+    typer.echo(f"✅ Assessments generated: {total_mcq} MCQ, {total_tf} T/F, {total_match} matching questions")
+    typer.echo(f"💾 Saved to: {content_path}, {assessment_path}")
+
+    typer.echo("\n🚧 Stage 4 (SCORM Packaging) not yet implemented (Phase 5)")
 
 
 def _interactive_architect_loop(settings, progress, doc_ids: list[str] | None = None) -> "CourseStructure":
