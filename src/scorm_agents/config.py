@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     reranker_api_key: str = "EMPTY"
     reranker_top_n: int = 10
 
-    # ChromaDB (future phases)
+    # ChromaDB
     chroma_persist_dir: str = "./data/chroma"
 
     # Output
