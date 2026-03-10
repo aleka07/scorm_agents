@@ -6,6 +6,8 @@ import json
 import logging
 from typing import Callable
 
+from scorm_agents.errors import retry_async
+
 from scorm_agents.clients.embeddings import create_embeddings
 from scorm_agents.clients.llm import create_llm
 from scorm_agents.clients.reranker import RerankerClient
@@ -20,6 +22,7 @@ logger = logging.getLogger(__name__)
 MAX_CHUNK_CHARS = 24_000
 
 
+@retry_async(max_retries=3, backoff=1.0)
 async def _generate_queries(settings: Settings, lesson_title: str, objectives: list[str], module_title: str, course_title: str) -> list[str]:
     """Generate 3-5 diverse search queries for a lesson using LLM."""
     llm = create_llm(settings)
@@ -170,12 +173,16 @@ Guidelines:
 
 Write the lesson content in Markdown format. Start with a level-1 heading."""
 
-    # Step 7: Generate content
-    llm = create_llm(settings)
-    response = await llm.ainvoke([
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_prompt},
-    ])
+    # Step 7: Generate content (with retry for transient failures)
+    @retry_async(max_retries=3, backoff=1.0)
+    async def _invoke_llm() -> object:
+        llm = create_llm(settings)
+        return await llm.ainvoke([
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ])
+
+    response = await _invoke_llm()
 
     # Step 8: Return LessonContent with citations
     return LessonContent(

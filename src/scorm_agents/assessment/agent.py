@@ -6,6 +6,8 @@ import json
 import logging
 from typing import Callable
 
+from scorm_agents.errors import retry_async
+
 from scorm_agents.assessment.schema import (
     CourseAssessment,
     LessonAssessment,
@@ -163,8 +165,12 @@ Output format (JSON only):
 
     llm = create_llm(settings)
 
+    @retry_async(max_retries=3, backoff=1.0)
+    async def _invoke_assessment_llm(messages: list[dict]) -> object:
+        return await llm.ainvoke(messages)
+
     for attempt in range(2):
-        response = await llm.ainvoke([
+        response = await _invoke_assessment_llm([
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt if attempt == 0 else _retry_prompt(user_prompt, issues)},
         ])

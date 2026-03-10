@@ -1,5 +1,7 @@
 """CLI interface for SCORM Agents."""
 
+import logging
+import time
 import typer
 from pathlib import Path
 
@@ -7,6 +9,15 @@ app = typer.Typer(
     name="scorm-agents",
     help="AI-powered SCORM course generator from corporate documents",
 )
+
+
+def _format_elapsed(seconds: float) -> str:
+    """Format elapsed seconds as a human-readable string."""
+    if seconds < 60:
+        return f"{seconds:.1f}s"
+    minutes = int(seconds) // 60
+    secs = seconds - minutes * 60
+    return f"{minutes}m {secs:.0f}s"
 
 
 @app.command()
@@ -17,13 +28,26 @@ def create(
     mastery_score: int = typer.Option(
         70, "--mastery-score", help="Passing score (0-100)"
     ),
+    verbose: bool = typer.Option(False, "--verbose", help="Enable debug logging"),
 ) -> None:
     """Create a SCORM course from a folder of documents."""
     import asyncio
 
     from scorm_agents.config import get_settings
+    from scorm_agents.errors import (
+        IngestionError,
+        LLMError,
+        PackagingError,
+        ScormAgentsError,
+    )
     from scorm_agents.ingestion import ingest_documents
     from scorm_agents.ingestion.converter import discover_documents
+
+    # Configure logging
+    if verbose:
+        logging.basicConfig(level=logging.DEBUG, format="%(name)s %(levelname)s %(message)s")
+    else:
+        logging.basicConfig(level=logging.WARNING)
 
     if not docs.exists():
         typer.echo(f"❌ Documents directory not found: {docs}")
@@ -38,11 +62,21 @@ def create(
     def progress(msg: str) -> None:
         typer.echo(f"  {msg}")
 
-    typer.echo("═══ Stage 1: Document Ingestion ═══")
-    result = asyncio.run(ingest_documents(docs, settings, on_progress=progress))
-    typer.echo(
-        f"\n✅ Ingestion complete: {result.total_documents} docs, {result.total_chunks} chunks"
-    )
+    pipeline_start = time.time()
+
+    # --- Stage 1: Document Ingestion ---
+    try:
+        typer.echo("═══ Stage 1: Document Ingestion ═══")
+        stage_start = time.time()
+        result = asyncio.run(ingest_documents(docs, settings, on_progress=progress))
+        stage_elapsed = time.time() - stage_start
+        typer.echo(
+            f"\n✅ Ingestion complete: {result.total_documents} docs, {result.total_chunks} chunks "
+            f"({_format_elapsed(stage_elapsed)})"
+        )
+    except IngestionError as e:
+        typer.echo(f"\n❌ Ingestion failed: {e}")
+        raise typer.Exit(code=1)
 
     # Derive scoped doc_ids from the docs folder
     doc_ids = [f.stem for f in discover_documents(docs)]
@@ -51,75 +85,102 @@ def create(
         typer.echo(f"  📋 {s.doc_name} ({s.method})")
 
     # --- Stage 2: Architect Agent ---
-    typer.echo("\n═══ Stage 2: Course Structure Design ═══")
+    try:
+        typer.echo("\n═══ Stage 2: Course Structure Design ═══")
+        stage_start = time.time()
 
-    from scorm_agents.architect.schema import CourseStructure
+        from scorm_agents.architect.schema import CourseStructure
 
-    if config:
-        # YAML override — skip agent entirely
-        typer.echo(f"📋 Loading course structure from: {config}")
-        structure = CourseStructure.from_yaml(config)
-        _display_structure(structure)
-    else:
-        # Run Architect Agent with interactive review
-        from scorm_agents.architect.agent import run_architect
+        if config:
+            # YAML override — skip agent entirely
+            typer.echo(f"📋 Loading course structure from: {config}")
+            structure = CourseStructure.from_yaml(config)
+            _display_structure(structure)
+        else:
+            # Run Architect Agent with interactive review
+            structure = _interactive_architect_loop(settings, progress, doc_ids=doc_ids)
 
-        structure = _interactive_architect_loop(settings, progress, doc_ids=doc_ids)
+        stage_elapsed = time.time() - stage_start
 
-    # Save approved structure
-    output.mkdir(parents=True, exist_ok=True)
-    structure_path = output / "course_structure.json"
-    structure_path.write_text(structure.to_json(), encoding="utf-8")
+        # Save approved structure
+        output.mkdir(parents=True, exist_ok=True)
+        structure_path = output / "course_structure.json"
+        structure_path.write_text(structure.to_json(), encoding="utf-8")
 
-    total_lessons = sum(len(m.lessons) for m in structure.modules)
-    typer.echo(
-        f"\n✅ Course structure approved: {len(structure.modules)} modules, "
-        f"{total_lessons} lessons"
-    )
-    typer.echo(f"💾 Saved to: {structure_path}")
+        total_lessons = sum(len(m.lessons) for m in structure.modules)
+        typer.echo(
+            f"\n✅ Course structure approved: {len(structure.modules)} modules, "
+            f"{total_lessons} lessons ({_format_elapsed(stage_elapsed)})"
+        )
+        typer.echo(f"💾 Saved to: {structure_path}")
+    except LLMError as e:
+        typer.echo(f"\n❌ Architect Agent failed (LLM connection issue): {e}")
+        raise typer.Exit(code=1)
 
     # --- Stage 3: Content Generation & Assessment ---
-    typer.echo("\n═══ Stage 3: Content Generation & Assessment ═══")
+    try:
+        typer.echo("\n═══ Stage 3: Content Generation & Assessment ═══")
+        stage_start = time.time()
 
-    from scorm_agents.pipeline import run_pipeline
+        from scorm_agents.pipeline import run_pipeline
 
-    course_content, course_assessment = asyncio.run(
-        run_pipeline(settings, structure, doc_ids=doc_ids, on_progress=progress)
-    )
+        course_content, course_assessment = asyncio.run(
+            run_pipeline(settings, structure, doc_ids=doc_ids, on_progress=progress)
+        )
 
-    # Save outputs
-    content_path = output / "course_content.json"
-    content_path.write_text(course_content.to_json(), encoding="utf-8")
+        stage_elapsed = time.time() - stage_start
 
-    assessment_path = output / "course_assessment.json"
-    assessment_path.write_text(course_assessment.to_json(), encoding="utf-8")
+        # Save outputs
+        content_path = output / "course_content.json"
+        content_path.write_text(course_content.to_json(), encoding="utf-8")
 
-    total_mcq = sum(len(a.mcq) for a in course_assessment.assessments)
-    total_tf = sum(len(a.true_false) for a in course_assessment.assessments)
-    total_match = sum(len(a.matching) for a in course_assessment.assessments)
+        assessment_path = output / "course_assessment.json"
+        assessment_path.write_text(course_assessment.to_json(), encoding="utf-8")
 
-    typer.echo(f"\n✅ Content generated: {total_lessons} lessons across {len(structure.modules)} modules")
-    typer.echo(f"✅ Assessments generated: {total_mcq} MCQ, {total_tf} T/F, {total_match} matching questions")
+        total_mcq = sum(len(a.mcq) for a in course_assessment.assessments)
+        total_tf = sum(len(a.true_false) for a in course_assessment.assessments)
+        total_match = sum(len(a.matching) for a in course_assessment.assessments)
+
+        typer.echo(f"\n✅ Content generated: {total_lessons} lessons across {len(structure.modules)} modules")
+        typer.echo(f"✅ Assessments generated: {total_mcq} MCQ, {total_tf} T/F, {total_match} matching questions")
+        typer.echo(f"   ({_format_elapsed(stage_elapsed)})")
+    except LLMError as e:
+        typer.echo(f"\n❌ Content generation failed (LLM error): {e}")
+        raise typer.Exit(code=1)
+
     # --- Stage 4: SCORM Packaging ---
-    typer.echo("\n═══ Stage 4: SCORM Packaging ═══")
+    try:
+        typer.echo("\n═══ Stage 4: SCORM Packaging ═══")
+        stage_start = time.time()
 
-    from scorm_agents.scorm.packager import package_course
-    from scorm_agents.scorm.renderer import create_renderer
+        from scorm_agents.scorm.packager import package_course
+        from scorm_agents.scorm.renderer import create_renderer
 
-    renderer = create_renderer()
-    zip_path = package_course(
-        output_dir=output,
-        course_structure=structure,
-        course_content=course_content,
-        course_assessment=course_assessment,
-        mastery_score=mastery_score,
-        html_renderer=renderer,
-    )
+        renderer = create_renderer()
+        zip_path = package_course(
+            output_dir=output,
+            course_structure=structure,
+            course_content=course_content,
+            course_assessment=course_assessment,
+            mastery_score=mastery_score,
+            html_renderer=renderer,
+        )
 
-    zip_size_mb = zip_path.stat().st_size / (1024 * 1024)
-    typer.echo(f"\n✅ SCORM package created: {total_lessons} SCOs")
-    typer.echo(f"📦 ZIP: {zip_path} ({zip_size_mb:.2f} MB)")
+        stage_elapsed = time.time() - stage_start
+
+        zip_size_mb = zip_path.stat().st_size / (1024 * 1024)
+        typer.echo(f"\n✅ SCORM package created: {total_lessons} SCOs ({_format_elapsed(stage_elapsed)})")
+        typer.echo(f"📦 ZIP: {zip_path} ({zip_size_mb:.2f} MB)")
+    except PackagingError as e:
+        typer.echo(f"\n❌ Packaging failed: {e}")
+        raise typer.Exit(code=1)
+    except Exception as e:
+        typer.echo(f"\n❌ Packaging failed (unexpected): {e}")
+        raise typer.Exit(code=1)
+
+    total_elapsed = time.time() - pipeline_start
     typer.echo(f"\n🎉 Done! Upload {zip_path.name} to your LMS.")
+    typer.echo(f"⏱️  Total pipeline time: {_format_elapsed(total_elapsed)}")
 
 
 @app.command()
