@@ -1,0 +1,26 @@
+[project]
+name = "scorm-agents"
+version = "0.1.0"
+description = "AI-powered SCORM course generator from corporate documents"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "langchain-openai",
+    "langgraph",
+    "typer",
+    "pydantic-settings",
+    "httpx",
+]
+
+[project.scripts]
+scorm-agents = "scorm_agents.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.0,<0.11.0"]
+build-backend = "uv_build"

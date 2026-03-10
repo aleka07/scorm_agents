@@ -41,3 +41,52 @@
 **Context**: Need multilingual embedding model with strong Russian support.
 **Decision**: Qwen3-Embedding-8B served via separate vLLM instance.
 **Rationale**: State-of-the-art MTEB multilingual score (70.58), 100+ languages, served via OpenAI-compatible `/v1/embeddings` endpoint.
+
+---
+
+## Phase 1 Decisions
+
+### ADR-007: Async-First Client Wrappers
+**Date**: 2026-03-10
+**Status**: Accepted
+**Context**: SPEC mandates asyncio throughout; clients will be used in async LangGraph nodes and parallel processing.
+**Decision**: All client wrappers are async from day one.
+**Rationale**: Avoids painful sync-to-async retrofit. LangChain wrappers support async natively.
+
+### ADR-008: LangChain Wrappers for LLM/Embeddings + Custom Reranker Client
+**Date**: 2026-03-10
+**Status**: Accepted
+**Context**: Need LangGraph-compatible clients. Reranker uses non-standard `/v1/score` endpoint.
+**Decision**: Use `ChatOpenAI` and `OpenAIEmbeddings` from `langchain-openai` for LLM and embeddings. Build a custom async `httpx` client for the reranker.
+**Rationale**: LangChain wrappers are LangGraph-compatible out of the box. Reranker's `/v1/score` API is vLLM-specific and not covered by any LangChain integration.
+
+### ADR-009: .env Configuration with pydantic-settings
+**Date**: 2026-03-10
+**Status**: Accepted
+**Context**: Need a configuration system for service endpoints and settings.
+**Decision**: `.env` file with `pydantic-settings` for configuration.
+**Rationale**: Simple, 12-factor compliant, widely understood. Sufficient for MVP.
+
+### ADR-010: Thinking Mode Disabled by Default
+**Date**: 2026-03-10
+**Status**: Accepted
+**Context**: Qwen3 supports `/no_think` to disable chain-of-thought. Writer/Assessment agents need structured output, not thinking traces.
+**Decision**: Thinking mode disabled by default in LLM client configuration. Can be enabled per-call if needed.
+**Rationale**: Reduces token usage and latency. Architect Agent may enable it selectively for complex reasoning.
+
+### ADR-011: Phase-Scoped Dependencies
+**Date**: 2026-03-10
+**Status**: Accepted
+**Context**: Full dependency set (docling, chromadb, etc.) is heavy and not needed for Phase 1.
+**Decision**: Install only Phase 1 dependencies: `langchain-openai`, `langgraph`, `typer`, `pydantic-settings`, `httpx`.
+**Rationale**: Faster setup, smaller environment, clearer dependency tracking per phase.
+
+### ADR-012: Service Infrastructure Endpoints
+**Date**: 2026-03-10
+**Status**: Accepted
+**Context**: Three vLLM services needed. User provided Docker launch commands.
+**Decision**: Default endpoints:
+- LLM: `http://192.168.8.7:8000/v1` (Qwen3.5-122B)
+- Embedding: `http://192.168.8.7:8001/v1` (Qwen3-Embedding-8B, `--runner pooling`)
+- Reranker: `http://192.168.8.7:8002/v1` (Qwen3-Reranker-8B, `--runner pooling`)
+**Rationale**: All services run on the same host via Docker with `--network host`, different ports. Health check on startup to verify availability.

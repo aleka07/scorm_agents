@@ -1,0 +1,50 @@
+"""Configuration management using pydantic-settings (ADR-009)."""
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment / .env file.
+
+    All settings can be overridden via environment variables
+    prefixed with SCORM_ (e.g. SCORM_LLM_BASE_URL).
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_prefix="SCORM_",
+        case_sensitive=False,
+    )
+
+    # LLM Service (ADR-012)
+    llm_base_url: str = "http://192.168.8.7:8000/v1"
+    llm_model: str = "Qwen3.5-122B-A10B-NVFP4"
+    llm_api_key: str = "EMPTY"
+    llm_temperature: float = 0.7
+    llm_max_tokens: int = 8192
+    llm_enable_thinking: bool = False  # ADR-010
+
+    # Embedding Service (ADR-012)
+    embedding_base_url: str = "http://192.168.8.7:8001/v1"
+    embedding_model: str = "Qwen/Qwen3-Embedding-8B"
+    embedding_api_key: str = "EMPTY"
+
+    # Reranker Service (ADR-012)
+    reranker_base_url: str = "http://192.168.8.7:8002/v1"
+    reranker_model: str = "Qwen/Qwen3-Reranker-8B"
+    reranker_api_key: str = "EMPTY"
+    reranker_top_n: int = 10
+
+    # ChromaDB (future phases)
+    chroma_persist_dir: str = "./data/chroma"
+
+    # Output
+    output_dir: str = "./output"
+
+    # Course defaults
+    default_mastery_score: int = 70
+
+
+def get_settings() -> Settings:
+    """Create and return a Settings instance."""
+    return Settings()
