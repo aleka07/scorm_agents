@@ -1,8 +1,52 @@
 # ROADMAP.md
 
-> **Current Milestone**: _(none — run `/new-milestone` to start next)_
+> **Current Milestone**: v2.0 — Telegram Bot Client
+> **Goal**: Deliver a Telegram bot that lets users register, upload documents, generate SCORM courses via LLM-guided conversation, and receive the ZIP — 1 free run, then "contact us" for more.
 > **Previous Milestone**: v1.1 — Observability & UX ✅ Complete (2026-03-11)
+
+## Must-Haves
+- [ ] Telegram bot (`@digitalegiz_lms_bot`) with Rus/Kaz interface
+- [ ] User registration with phone number via Telegram contact sharing
+- [ ] SQLite database for users, sessions, course history
+- [ ] LLM-powered conversational layer (onboarding, goal elicitation, structure review, FAQ)
+- [ ] Token streaming responses via Qwen3.5-122B
+- [ ] Persistent conversation memory across sessions
+- [ ] Document upload directly in Telegram chat (multi-file → one course)
+- [ ] Async pipeline execution with progress updates in chat
+- [ ] Multiple simultaneous course generations
+- [ ] SCORM ZIP delivery directly in Telegram
+- [ ] Free tier: 1 successful pipeline run, then "contact us" (phone/email)
+- [ ] Inline keyboard navigation (📚 Create Course, 📊 My Courses, ❓ Help)
+- [ ] Notification when course is ready
+- [ ] Admin commands (user listing, usage stats, course logs)
+
+## Nice-to-Haves
+- [ ] Kazakh language interface (can start with Russian, add Kaz later)
+- [ ] Inline course preview before full generation
+- [ ] Course quality rating after delivery
 
 ## Phases
 
-_(No phases defined — run `/new-milestone` to plan next work)_
+### Phase 1: Bot Foundation & Registration
+**Status**: ⬜ Not Started
+**Objective**: Set up the Telegram bot skeleton using `aiogram 3`, SQLite database schema (users, courses, conversations), registration flow with contact sharing, and basic command handlers (/start, /help, /menu). Inline keyboard navigation scaffold.
+
+### Phase 2: LLM Conversational Layer
+**Status**: ⬜ Not Started
+**Objective**: Build a LangGraph-powered conversational agent for the bot. Integrate Qwen3.5-122B with token streaming to Telegram. Implement persistent conversation memory (SQLite-backed). Support onboarding wizard, goal elicitation, course structure review, and FAQ — all in Russian/Kazakh. Route commands vs. free-text to the appropriate handler.
+
+### Phase 3: Document Upload & Pipeline Integration
+**Status**: ⬜ Not Started
+**Objective**: Handle multi-file document uploads in Telegram chat (PDF, DOCX, PPTX). Download files, trigger the existing SCORM pipeline asynchronously. Send real-time progress updates to the user's chat. Support multiple concurrent pipeline runs across different users. Track course generation jobs in SQLite.
+
+### Phase 4: Course Delivery & Free Tier
+**Status**: ⬜ Not Started
+**Objective**: Deliver the generated SCORM ZIP directly in Telegram when the pipeline completes. Implement free-tier tracking (1 successful run per user). After the free run, show "contact us" info (phone/email) instead of generating. Build "My Courses" history view. Notify users when their course is ready.
+
+### Phase 5: Admin Commands & Polish
+**Status**: ⬜ Not Started
+**Objective**: Implement admin-only Telegram commands: user listing, usage stats, course generation logs, user management. Polish inline keyboards, error handling, edge cases, and UX. Ensure graceful handling of Telegram file size limits, failed pipelines, and concurrent users.
+
+### Phase 6: E2E Testing & Launch
+**Status**: ⬜ Not Started
+**Objective**: Full end-to-end testing of the complete flow: registration → onboarding → upload → generation → delivery. Multi-user concurrency testing. Edge case testing (large files, bad formats, mid-generation cancellation). Final polish and deploy.

@@ -1,17 +1,27 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T17:44
+> **Last Updated**: 2026-03-11T18:07
 > **Current Phase**: —
-> **Status**: Between milestones — v1.1 archived
+> **Status**: Milestone v2.0 planned — ready for Phase 1
 
 ## Current Position
-- **Milestone**: _(none — run `/new-milestone` to start next)_
-- **Previous Milestone**: v1.1 — Observability & UX ✅ Complete (2026-03-11)
-- **Status**: Idle — ready for next milestone
+- **Milestone**: v2.0 — Telegram Bot Client
+- **Phase**: Not started
+- **Status**: Milestone planned, 6 phases defined
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
 - **v1.1** — Observability & UX ✅ (2026-03-11) — archived in `.gsd/milestones/v1.1-observability-ux/`
+
+## Telegram Bot Config
+```
+Bot: @digitalegiz_lms_bot
+URL: t.me/digitalegiz_lms_bot
+Interface Languages: Russian, Kazakh
+Course Languages: Russian, Kazakh, English
+Free Tier: 1 successful pipeline run
+Post-Free: "Contact us" (lead generation)
+```
 
 ## Langfuse Credentials
 ```
@@ -34,7 +44,7 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Next Steps
-1. `/new-milestone` — Define next milestone
+1. `/plan 1` — Create Phase 1 execution plans
 
 ## Blockers
 - None
