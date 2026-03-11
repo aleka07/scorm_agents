@@ -1,29 +1,29 @@
 # STATE.md — Project Memory
 
 > **Last Updated**: 2026-03-11
-> **Current Phase**: —
-> **Status**: Milestone v1.1 — Observability & UX planned
+> **Current Phase**: 1
+> **Status**: Phase 1 planned — ready for execution
 
 ## Current Position
 - **Milestone**: v1.1 — Observability & UX
-- **Phase**: Not started
-- **Status**: Milestone planned, ready for `/plan 1`
+- **Phase**: 1 — Pipeline Transparency / Progress Visibility
+- **Status**: Planning complete, 2 plans created
 
 ## Last Session Summary
-Milestone v1.0 — MVP CLI completed and archived. Created milestone v1.1 with 5 phases:
-1. Pipeline Transparency / Progress Visibility
-2. Langfuse Integration for Observability
-3. User-Defined Course Goals / Topic Guidance
-4. Light Theme for Generated SCORM Courses
-5. Integration Testing & Verification
+Created Phase 1 execution plans:
+- **Plan 1.1** (wave 1): Progress module — ProgressEvent dataclass, StageType enum, StageTracker helper, ConsoleReporter class
+- **Plan 1.2** (wave 2): Wire progress into ingestion, pipeline, packager, and CLI. Add unit tests.
+
+Discovery level 0 (no research needed — existing callback patterns in codebase).
 
 ## Next Steps
-1. `/plan 1` — Create Phase 1 execution plan (Pipeline Transparency)
+1. `/execute 1` — Execute Phase 1 plans
 
 ## Key Decisions
-- Phase 1 is progress visibility (foundation for all other phases)
-- Langfuse in Phase 2 builds on progress infrastructure
-- Light theme is Phase 4 (independent, can be done in parallel)
+- No external dependencies (no `rich` library) — using stdlib + typer.echo only
+- Single `progress.py` module for events + reporter (no separate package)
+- ProgressCallback threaded as parameter, not global state
+- ConsoleReporter produces timing summary table at end
 
 ## Blockers
 - None
