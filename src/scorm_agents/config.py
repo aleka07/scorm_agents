@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # Output
     output_dir: str = "./output"
 
+    # Langfuse Observability (optional — disabled by default)
+    langfuse_enabled: bool = False
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "http://localhost:3000"
+
     # Course defaults
     default_mastery_score: int = 70
 
