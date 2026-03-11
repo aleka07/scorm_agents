@@ -1,5 +1,6 @@
 """Tests for Langfuse tracing integration."""
 
+import os
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -39,20 +40,13 @@ def test_handler_none_when_missing_keys():
     assert get_langfuse_handler(settings) is None
 
 
-@patch("scorm_agents.tracing.CallbackHandler", create=True)
-def test_handler_created_when_enabled(mock_handler_cls):
+@patch("langfuse.langchain.CallbackHandler")
+def test_handler_created_when_enabled(MockCB):
     """Langfuse handler is created when enabled with valid keys."""
     from scorm_agents.tracing import get_langfuse_handler
 
-    mock_handler_cls.return_value = MagicMock()
+    MockCB.return_value = MagicMock()
 
-    with patch("scorm_agents.tracing.CallbackHandler", mock_handler_cls):
-        # Re-import to pick up mock
-        import importlib
-        import scorm_agents.tracing as tracing_mod
-        importlib.reload(tracing_mod)
-
-    # Since get_langfuse_handler uses a lazy import, let's mock at call time
     settings = _make_settings(
         langfuse_enabled=True,
         langfuse_public_key="pk-test-123",
@@ -60,16 +54,14 @@ def test_handler_created_when_enabled(mock_handler_cls):
         langfuse_host="http://test:3000",
     )
 
-    with patch("langfuse.langchain.CallbackHandler") as MockCB:
-        MockCB.return_value = MagicMock()
-        handler = get_langfuse_handler(settings)
+    handler = get_langfuse_handler(settings)
 
     assert handler is not None
-    MockCB.assert_called_once_with(
-        public_key="pk-test-123",
-        secret_key="sk-test-456",
-        host="http://test:3000",
-    )
+    # Verify env vars were set
+    assert os.environ.get("LANGFUSE_PUBLIC_KEY") == "pk-test-123"
+    assert os.environ.get("LANGFUSE_SECRET_KEY") == "sk-test-456"
+    assert os.environ.get("LANGFUSE_HOST") == "http://test:3000"
+    MockCB.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
@@ -84,21 +76,31 @@ def test_trace_url_none_when_no_handler():
 
 
 def test_trace_url_returns_url():
-    """get_trace_url extracts URL from handler."""
+    """get_trace_url builds URL from last_trace_id and settings host."""
     from scorm_agents.tracing import get_trace_url
 
     handler = MagicMock()
-    handler.get_trace_url.return_value = "https://langfuse.example.com/trace/123"
-    assert get_trace_url(handler) == "https://langfuse.example.com/trace/123"
+    handler.last_trace_id = "abc-123"
+    settings = _make_settings(langfuse_host="http://langfuse.example.com:3000")
+    assert get_trace_url(handler, settings) == "http://langfuse.example.com:3000/trace/abc-123"
 
 
-def test_trace_url_handles_exception():
-    """get_trace_url returns None on exception."""
+def test_trace_url_none_when_no_trace_id():
+    """get_trace_url returns None when no trace was recorded."""
     from scorm_agents.tracing import get_trace_url
 
     handler = MagicMock()
-    handler.get_trace_url.side_effect = RuntimeError("no trace")
+    handler.last_trace_id = None
     assert get_trace_url(handler) is None
+
+
+def test_trace_url_default_host_when_no_settings():
+    """get_trace_url uses default host when settings not provided."""
+    from scorm_agents.tracing import get_trace_url
+
+    handler = MagicMock()
+    handler.last_trace_id = "trace-456"
+    assert get_trace_url(handler) == "http://localhost:3000/trace/trace-456"
 
 
 # ---------------------------------------------------------------------------
@@ -106,7 +108,7 @@ def test_trace_url_handles_exception():
 # ---------------------------------------------------------------------------
 
 def test_create_llm_accepts_callbacks():
-    """create_llm accepts callbacks parameter."""
+    """create_llm accepts callbacks parameter without error."""
     from scorm_agents.clients.llm import create_llm
 
     settings = _make_settings()
@@ -116,13 +118,13 @@ def test_create_llm_accepts_callbacks():
         MockChat.return_value = MagicMock()
         create_llm(settings, callbacks=[mock_cb])
 
-    # Verify callbacks kwarg was passed
+    # callbacks should NOT be forwarded to constructor (Langfuse v4 uses OTEL)
     call_kwargs = MockChat.call_args[1]
-    assert call_kwargs["callbacks"] == [mock_cb]
+    assert "callbacks" not in call_kwargs
 
 
 def test_create_embeddings_accepts_callbacks():
-    """create_embeddings accepts callbacks parameter."""
+    """create_embeddings accepts callbacks parameter without error."""
     from scorm_agents.clients.embeddings import create_embeddings
 
     settings = _make_settings()
@@ -132,8 +134,9 @@ def test_create_embeddings_accepts_callbacks():
         MockEmb.return_value = MagicMock()
         create_embeddings(settings, callbacks=[mock_cb])
 
+    # callbacks should NOT be forwarded to constructor (Langfuse v4 uses OTEL)
     call_kwargs = MockEmb.call_args[1]
-    assert call_kwargs["callbacks"] == [mock_cb]
+    assert "callbacks" not in call_kwargs
 
 
 def test_pipeline_accepts_none_callbacks():

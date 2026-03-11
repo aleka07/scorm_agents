@@ -28,11 +28,12 @@ def create_llm(
     """
     enable_thinking = overrides.pop("enable_thinking", settings.llm_enable_thinking)
 
+    # Note: callbacks NOT passed to constructor — ChatOpenAI doesn't support it.
+    # Langfuse v4 traces LLM calls via OTEL auto-instrumentation.
     return ChatOpenAI(
         model=settings.llm_model,
         base_url=settings.llm_base_url,
         api_key=settings.llm_api_key,
-        callbacks=callbacks,
         temperature=settings.llm_temperature,
         max_tokens=settings.llm_max_tokens,
         extra_body={

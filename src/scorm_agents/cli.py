@@ -160,10 +160,15 @@ def create(
 
     # Langfuse: print trace URL and flush
     if handler:
-        trace_url = get_trace_url(handler)
+        trace_url = get_trace_url(handler, settings)
         if trace_url:
             typer.echo(f"🔗 Langfuse trace: {trace_url}")
-        handler.flush()
+        # Langfuse v4: flush via the underlying client if available
+        flush_fn = getattr(handler, "flush", None) or getattr(
+            getattr(handler, "_langfuse_client", None), "flush", None
+        )
+        if flush_fn:
+            flush_fn()
 
     reporter.summary()
     typer.echo(f"🎉 Done! Upload {zip_path.name} to your LMS.")

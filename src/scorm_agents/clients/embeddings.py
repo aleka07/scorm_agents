@@ -15,14 +15,16 @@ def create_embeddings(
 
     Args:
         settings: Application settings with embedding endpoint config.
-        callbacks: Optional LangChain callbacks (e.g. Langfuse handler).
+        callbacks: Optional LangChain callbacks (kept for API compat, unused).
 
     Returns:
         Configured OpenAIEmbeddings instance.
     """
+    # Note: callbacks NOT passed to constructor — OpenAIEmbeddings doesn't
+    # support it and it leaks into model_kwargs → API call.
+    # Langfuse v4 traces embeddings via OTEL auto-instrumentation.
     return OpenAIEmbeddings(
         model=settings.embedding_model,
         base_url=settings.embedding_base_url,
         api_key=settings.embedding_api_key,
-        callbacks=callbacks,
     )

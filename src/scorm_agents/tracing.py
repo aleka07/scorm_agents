@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -29,13 +30,15 @@ def get_langfuse_handler(settings: Settings) -> CallbackHandler | None:
         return None
 
     try:
+        # Set env vars so get_client() inside CallbackHandler picks them up
+        os.environ["LANGFUSE_PUBLIC_KEY"] = settings.langfuse_public_key
+        os.environ["LANGFUSE_SECRET_KEY"] = settings.langfuse_secret_key
+        if settings.langfuse_host:
+            os.environ["LANGFUSE_HOST"] = settings.langfuse_host
+
         from langfuse.langchain import CallbackHandler  # noqa: WPS442
 
-        handler = CallbackHandler(
-            public_key=settings.langfuse_public_key,
-            secret_key=settings.langfuse_secret_key,
-            host=settings.langfuse_host,
-        )
+        handler = CallbackHandler()
         logger.info("Langfuse tracing enabled → %s", settings.langfuse_host)
         return handler
     except Exception:
@@ -43,8 +46,8 @@ def get_langfuse_handler(settings: Settings) -> CallbackHandler | None:
         return None
 
 
-def get_trace_url(handler: CallbackHandler | None) -> str | None:
-    """Extract the Langfuse trace URL after a pipeline run.
+def get_trace_url(handler: CallbackHandler | None, settings: Settings | None = None) -> str | None:
+    """Build the Langfuse trace URL after a pipeline run.
 
     Returns None if handler is None or no trace was recorded.
     """
@@ -52,7 +55,16 @@ def get_trace_url(handler: CallbackHandler | None) -> str | None:
         return None
 
     try:
-        return handler.get_trace_url()
+        trace_id = getattr(handler, "last_trace_id", None)
+        if not trace_id:
+            return None
+
+        # Build URL from settings host + trace_id
+        host = "http://localhost:3000"
+        if settings and settings.langfuse_host:
+            host = settings.langfuse_host.rstrip("/")
+
+        return f"{host}/trace/{trace_id}"
     except Exception:
         logger.debug("Could not retrieve Langfuse trace URL", exc_info=True)
         return None
