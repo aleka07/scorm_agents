@@ -23,6 +23,9 @@ def create(
         70, "--mastery-score", help="Passing score (0-100)"
     ),
     verbose: bool = typer.Option(False, "--verbose", help="Enable debug logging"),
+    langfuse: bool | None = typer.Option(
+        None, "--langfuse/--no-langfuse", help="Enable/disable Langfuse tracing"
+    ),
 ) -> None:
     """Create a SCORM course from a folder of documents."""
     import asyncio
@@ -56,11 +59,21 @@ def create(
     typer.echo(f"📦 Output: {output}")
     typer.echo(f"🎯 Mastery: {mastery_score}%")
 
+    # Langfuse tracing setup
+    from scorm_agents.tracing import get_langfuse_handler, get_trace_url
+
+    if langfuse is not None:
+        settings.langfuse_enabled = langfuse
+    handler = get_langfuse_handler(settings)
+    callbacks = [handler] if handler else None
+    if handler:
+        typer.echo("🔍 Langfuse tracing: enabled")
+
     pipeline_start = time.time()
 
     # --- Stage 1: Document Ingestion ---
     try:
-        result = asyncio.run(ingest_documents(docs, settings, on_progress=reporter))
+        result = asyncio.run(ingest_documents(docs, settings, on_progress=reporter, callbacks=callbacks))
     except IngestionError as e:
         tracker = create_stage_tracker(StageType.INGESTION, reporter)
         tracker.error(f"Ingestion failed: {e}")
@@ -86,7 +99,7 @@ def create(
         else:
             # Run Architect Agent with interactive review
             arch_tracker.start("Architect Agent analyzing documents...")
-            structure = _interactive_architect_loop(settings, reporter, doc_ids=doc_ids)
+            structure = _interactive_architect_loop(settings, reporter, doc_ids=doc_ids, callbacks=callbacks)
 
         # Save approved structure
         output.mkdir(parents=True, exist_ok=True)
@@ -106,7 +119,7 @@ def create(
     # --- Stage 3: Content Generation & Assessment ---
     try:
         course_content, course_assessment = asyncio.run(
-            run_pipeline(settings, structure, doc_ids=doc_ids, on_progress=reporter)
+            run_pipeline(settings, structure, doc_ids=doc_ids, on_progress=reporter, callbacks=callbacks)
         )
 
         # Save outputs
@@ -144,6 +157,14 @@ def create(
         raise typer.Exit(code=1)
 
     total_elapsed = time.time() - pipeline_start
+
+    # Langfuse: print trace URL and flush
+    if handler:
+        trace_url = get_trace_url(handler)
+        if trace_url:
+            typer.echo(f"🔗 Langfuse trace: {trace_url}")
+        handler.flush()
+
     reporter.summary()
     typer.echo(f"🎉 Done! Upload {zip_path.name} to your LMS.")
     typer.echo(f"⏱️  Total pipeline time: {_format_elapsed(total_elapsed)}")
@@ -194,7 +215,7 @@ def package(
     typer.echo(f"\n🎉 Done! Upload {zip_path.name} to your LMS.")
 
 
-def _interactive_architect_loop(settings, on_progress, doc_ids: list[str] | None = None) -> "CourseStructure":
+def _interactive_architect_loop(settings, on_progress, doc_ids: list[str] | None = None, callbacks: list | None = None) -> "CourseStructure":
     """Run the Architect Agent and let the user approve/modify the result."""
     import asyncio
 
@@ -212,7 +233,7 @@ def _interactive_architect_loop(settings, on_progress, doc_ids: list[str] | None
                     status="progress",
                     message=msg,
                 ))
-        structure = asyncio.run(run_architect(settings, on_message=_architect_msg_adapter, doc_ids=doc_ids))
+        structure = asyncio.run(run_architect(settings, on_message=_architect_msg_adapter, doc_ids=doc_ids, callbacks=callbacks))
 
         typer.echo("\n── Proposed Course Structure ──")
         _display_structure(structure)
