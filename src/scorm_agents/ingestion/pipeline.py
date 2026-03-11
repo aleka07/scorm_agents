@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +16,7 @@ from scorm_agents.ingestion.converter import (
 from scorm_agents.ingestion.embedder import embed_chunks
 from scorm_agents.ingestion.store import VectorStore
 from scorm_agents.ingestion.summarizer import DocumentSummary, summarize_document
+from scorm_agents.progress import ProgressCallback, StageType, create_stage_tracker
 
 
 @dataclass
@@ -31,7 +31,7 @@ class IngestionResult:
 async def ingest_documents(
     docs_dir: Path,
     settings: Settings,
-    on_progress: Callable[[str], None] | None = None,
+    on_progress: ProgressCallback | None = None,
 ) -> IngestionResult:
     """Full ingestion pipeline: folder → indexed vector store + summaries.
 
@@ -45,16 +45,14 @@ async def ingest_documents(
     7. Summarize new documents (adaptive)
     8. Store summaries to disk for Architect Agent
     """
-
-    def log(msg: str) -> None:
-        if on_progress:
-            on_progress(msg)
+    tracker = create_stage_tracker(StageType.INGESTION, on_progress)
+    tracker.start("Beginning document ingestion")
 
     # 1. Discover
     files = discover_documents(docs_dir)
     if not files:
         raise ValueError(f"No supported documents found in {docs_dir}")
-    log(f"Found {len(files)} documents")
+    tracker.update(f"Found {len(files)} documents")
 
     # Prepare store + summaries dir early for skip checks
     store = VectorStore(settings)
@@ -69,15 +67,15 @@ async def ingest_documents(
         summary_exists = (summaries_dir / f"{doc_id}.json").exists()
         chunks_exist = store.has_document(doc_id)
         if summary_exists and chunks_exist:
-            log(f"⏭ Skipping (already ingested): {file_path.name}")
+            tracker.update(f"⏭ Skipping (already ingested): {file_path.name}")
             skipped += 1
         else:
             new_files.append(file_path)
 
     if skipped:
-        log(f"Skipped {skipped} already-ingested documents")
+        tracker.update(f"Skipped {skipped} already-ingested documents")
     if not new_files:
-        log("All documents already ingested — nothing to do")
+        tracker.complete("All documents already ingested — nothing to do", detail={"total_docs": len(files), "total_chunks": store.count()})
         # Load existing summaries for return value
         existing_summaries = _load_existing_summaries(summaries_dir, files)
         return IngestionResult(
@@ -94,28 +92,28 @@ async def ingest_documents(
     for file_path in new_files:
         doc_id = file_path.stem
         doc_name = file_path.name
-        log(f"Converting: {doc_name}")
+        tracker.update(f"📄 Converting: {doc_name}", detail={"doc_name": doc_name})
 
         result = convert_document(converter, file_path)
 
         # 4. Chunk
         chunks = chunk_document(result.document, doc_id, doc_name)
         all_chunks.extend(chunks)
-        log(f"  → {len(chunks)} chunks")
+        tracker.update(f"  → {len(chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(chunks)})
 
         # Save full text for summarization
         full_text = "\n\n".join(c.text for c in chunks)
         doc_texts[doc_id] = (doc_name, full_text)
 
-    log(f"New: {len(all_chunks)} chunks from {len(new_files)} documents")
+    tracker.update(f"New: {len(all_chunks)} chunks from {len(new_files)} documents")
 
     # 5. Embed
-    log("Embedding chunks...")
+    tracker.update(f"🔢 Embedding {len(all_chunks)} chunks...")
     embeddings_client = create_embeddings(settings)
     embeddings = await embed_chunks(embeddings_client, all_chunks)
 
     # 6. Store in ChromaDB
-    log("Indexing in ChromaDB...")
+    tracker.update("📊 Indexing in ChromaDB...")
     store.add_chunks(
         ids=[f"{c.doc_id}_{c.chunk_index}" for c in all_chunks],
         documents=[c.text for c in all_chunks],
@@ -130,10 +128,10 @@ async def ingest_documents(
             for c in all_chunks
         ],
     )
-    log(f"Indexed {store.count()} total chunks")
+    tracker.update(f"Indexed {store.count()} total chunks")
 
     # 7. Summarize new docs (in parallel)
-    log("Generating summaries...")
+    tracker.update("📝 Generating summaries...")
     llm = create_llm(settings)
     summary_tasks = [
         summarize_document(llm, doc_id, doc_name, full_text)
@@ -150,7 +148,10 @@ async def ingest_documents(
             json.dumps(asdict(summary), ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
-    log(f"Saved {len(new_summaries)} new summaries")
+    tracker.complete(
+        f"Ingestion complete — {len(files)} docs, {store.count()} chunks",
+        detail={"total_docs": len(files), "total_chunks": store.count()},
+    )
 
     # Return combined result (new + existing)
     all_summaries = _load_existing_summaries(summaries_dir, files)

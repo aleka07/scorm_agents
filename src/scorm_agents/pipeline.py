@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import operator
-from typing import Annotated, Any, Callable, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
@@ -13,6 +13,7 @@ from scorm_agents.assessment.agent import generate_lesson_assessment
 from scorm_agents.assessment.schema import CourseAssessment, LessonAssessment
 from scorm_agents.config import Settings
 from scorm_agents.writer.agent import write_lesson
+from scorm_agents.progress import ProgressCallback, StageType, create_stage_tracker
 from scorm_agents.writer.schema import CourseContent, LessonContent, ModuleContent
 
 logger = logging.getLogger(__name__)
@@ -185,7 +186,7 @@ async def run_pipeline(
     settings: Settings,
     structure: Any,
     doc_ids: list[str] | None = None,
-    on_progress: Callable[[str], None] | None = None,
+    on_progress: ProgressCallback | None = None,
 ) -> tuple[CourseContent, CourseAssessment]:
     """Run the full content generation + assessment pipeline.
 
@@ -195,14 +196,16 @@ async def run_pipeline(
         settings: Application settings.
         structure: CourseStructure from the Architect Agent.
         doc_ids: Optional document scope filter.
-        on_progress: Optional callback for progress updates.
+        on_progress: Optional callback for structured progress events.
 
     Returns:
         Tuple of (CourseContent, CourseAssessment).
     """
+    tracker = create_stage_tracker(StageType.CONTENT_GENERATION, on_progress)
     total_lessons = sum(len(m.lessons) for m in structure.modules)
-    if on_progress:
-        on_progress(f"🚀 Starting parallel content generation for {total_lessons} lessons...")
+    tracker.start(
+        f"🚀 Starting parallel content generation for {total_lessons} lessons..."
+    )
 
     graph = _build_graph().compile()
 
@@ -220,13 +223,18 @@ async def run_pipeline(
     course_content = result["course_content"]
     course_assessment = result["course_assessment"]
 
-    if on_progress:
-        total_mcq = sum(len(a.mcq) for a in course_assessment.assessments)
-        total_tf = sum(len(a.true_false) for a in course_assessment.assessments)
-        total_match = sum(len(a.matching) for a in course_assessment.assessments)
-        on_progress(
-            f"✅ Generated {total_lessons} lessons, "
-            f"{total_mcq} MCQ + {total_tf} T/F + {total_match} matching questions"
-        )
+    total_mcq = sum(len(a.mcq) for a in course_assessment.assessments)
+    total_tf = sum(len(a.true_false) for a in course_assessment.assessments)
+    total_match = sum(len(a.matching) for a in course_assessment.assessments)
+    total_q = total_mcq + total_tf + total_match
+    tracker.complete(
+        f"Content complete — {total_lessons} lessons, {total_q} questions",
+        detail={
+            "total_lessons": total_lessons,
+            "total_mcq": total_mcq,
+            "total_tf": total_tf,
+            "total_matching": total_match,
+        },
+    )
 
     return course_content, course_assessment

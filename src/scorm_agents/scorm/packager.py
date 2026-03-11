@@ -8,6 +8,8 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
+from scorm_agents.progress import ProgressCallback, StageType, create_stage_tracker
+
 from scorm_agents.architect.schema import CourseStructure
 from scorm_agents.assessment.schema import CourseAssessment, LessonAssessment
 from scorm_agents.scorm.manifest import generate_manifest
@@ -41,6 +43,7 @@ def package_course(
     course_assessment: CourseAssessment,
     mastery_score: int,
     html_renderer: HtmlRenderer,
+    on_progress: ProgressCallback | None = None,
 ) -> Path:
     """Assemble a SCORM 1.2 ZIP package.
 
@@ -51,10 +54,13 @@ def package_course(
         course_assessment: Generated assessments per lesson.
         mastery_score: Passing score (0-100).
         html_renderer: Callable that renders a lesson to HTML string.
+        on_progress: Optional callback for structured progress events.
 
     Returns:
         Path to the final ZIP file.
     """
+    tracker = create_stage_tracker(StageType.PACKAGING, on_progress)
+    tracker.start("Beginning SCORM packaging")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -79,6 +85,7 @@ def package_course(
         tmp = Path(tmpdir)
 
         # 1. Generate imsmanifest.xml
+        tracker.update("📦 Generating imsmanifest.xml")
         manifest_xml = generate_manifest(course_structure, mastery_score)
         (tmp / "imsmanifest.xml").write_text(manifest_xml, encoding="utf-8")
 
@@ -87,6 +94,7 @@ def package_course(
         shutil.copy2(_STATIC_DIR / "style.css", tmp / "style.css")
 
         # 3. Render lesson HTML files
+        tracker.update(f"🎨 Rendering {total_lessons} lesson pages...")
         for idx, (mi, li, filename) in enumerate(lesson_files):
             prev_file = lesson_files[idx - 1][2] if idx > 0 else None
             next_file = lesson_files[idx + 1][2] if idx < total_lessons - 1 else None
@@ -109,6 +117,7 @@ def package_course(
             (tmp / filename).write_text(html, encoding="utf-8")
 
         # 4. Create ZIP
+        tracker.update("📦 Creating ZIP...")
         safe_title = "".join(
             c if c.isalnum() or c in "-_ " else "_"
             for c in course_structure.title
@@ -121,4 +130,9 @@ def package_course(
                 if file.is_file():
                     zf.write(file, file.name)
 
+    zip_size_mb = zip_path.stat().st_size / (1024 * 1024)
+    tracker.complete(
+        f"Package complete — {zip_path.name} ({zip_size_mb:.2f} MB)",
+        detail={"zip_path": str(zip_path), "size_mb": zip_size_mb, "total_scos": total_lessons},
+    )
     return zip_path

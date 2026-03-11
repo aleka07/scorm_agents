@@ -5,19 +5,13 @@ import time
 import typer
 from pathlib import Path
 
+from scorm_agents.progress import ConsoleReporter, StageType, create_stage_tracker, _format_elapsed
+
 app = typer.Typer(
     name="scorm-agents",
     help="AI-powered SCORM course generator from corporate documents",
 )
 
-
-def _format_elapsed(seconds: float) -> str:
-    """Format elapsed seconds as a human-readable string."""
-    if seconds < 60:
-        return f"{seconds:.1f}s"
-    minutes = int(seconds) // 60
-    secs = seconds - minutes * 60
-    return f"{minutes}m {secs:.0f}s"
 
 
 @app.command()
@@ -42,6 +36,8 @@ def create(
     )
     from scorm_agents.ingestion import ingest_documents
     from scorm_agents.ingestion.converter import discover_documents
+    from scorm_agents.pipeline import run_pipeline
+    from scorm_agents.scorm.packager import package_course
 
     # Configure logging
     if verbose:
@@ -54,28 +50,20 @@ def create(
         raise typer.Exit(code=1)
 
     settings = get_settings()
+    reporter = ConsoleReporter()
 
     typer.echo(f"📄 Documents: {docs}")
     typer.echo(f"📦 Output: {output}")
-    typer.echo(f"🎯 Mastery: {mastery_score}%\n")
-
-    def progress(msg: str) -> None:
-        typer.echo(f"  {msg}")
+    typer.echo(f"🎯 Mastery: {mastery_score}%")
 
     pipeline_start = time.time()
 
     # --- Stage 1: Document Ingestion ---
     try:
-        typer.echo("═══ Stage 1: Document Ingestion ═══")
-        stage_start = time.time()
-        result = asyncio.run(ingest_documents(docs, settings, on_progress=progress))
-        stage_elapsed = time.time() - stage_start
-        typer.echo(
-            f"\n✅ Ingestion complete: {result.total_documents} docs, {result.total_chunks} chunks "
-            f"({_format_elapsed(stage_elapsed)})"
-        )
+        result = asyncio.run(ingest_documents(docs, settings, on_progress=reporter))
     except IngestionError as e:
-        typer.echo(f"\n❌ Ingestion failed: {e}")
+        tracker = create_stage_tracker(StageType.INGESTION, reporter)
+        tracker.error(f"Ingestion failed: {e}")
         raise typer.Exit(code=1)
 
     # Derive scoped doc_ids from the docs folder
@@ -86,21 +74,19 @@ def create(
 
     # --- Stage 2: Architect Agent ---
     try:
-        typer.echo("\n═══ Stage 2: Course Structure Design ═══")
-        stage_start = time.time()
+        arch_tracker = create_stage_tracker(StageType.ARCHITECT, reporter)
 
         from scorm_agents.architect.schema import CourseStructure
 
         if config:
             # YAML override — skip agent entirely
-            typer.echo(f"📋 Loading course structure from: {config}")
+            arch_tracker.start(f"Loading course structure from: {config}")
             structure = CourseStructure.from_yaml(config)
             _display_structure(structure)
         else:
             # Run Architect Agent with interactive review
-            structure = _interactive_architect_loop(settings, progress, doc_ids=doc_ids)
-
-        stage_elapsed = time.time() - stage_start
+            arch_tracker.start("Architect Agent analyzing documents...")
+            structure = _interactive_architect_loop(settings, reporter, doc_ids=doc_ids)
 
         # Save approved structure
         output.mkdir(parents=True, exist_ok=True)
@@ -108,27 +94,20 @@ def create(
         structure_path.write_text(structure.to_json(), encoding="utf-8")
 
         total_lessons = sum(len(m.lessons) for m in structure.modules)
-        typer.echo(
-            f"\n✅ Course structure approved: {len(structure.modules)} modules, "
-            f"{total_lessons} lessons ({_format_elapsed(stage_elapsed)})"
+        arch_tracker.complete(
+            f"Course structure approved — {len(structure.modules)} modules, {total_lessons} lessons",
+            detail={"modules": len(structure.modules), "lessons": total_lessons},
         )
         typer.echo(f"💾 Saved to: {structure_path}")
     except LLMError as e:
-        typer.echo(f"\n❌ Architect Agent failed (LLM connection issue): {e}")
+        arch_tracker.error(f"Architect Agent failed (LLM connection issue): {e}")
         raise typer.Exit(code=1)
 
     # --- Stage 3: Content Generation & Assessment ---
     try:
-        typer.echo("\n═══ Stage 3: Content Generation & Assessment ═══")
-        stage_start = time.time()
-
-        from scorm_agents.pipeline import run_pipeline
-
         course_content, course_assessment = asyncio.run(
-            run_pipeline(settings, structure, doc_ids=doc_ids, on_progress=progress)
+            run_pipeline(settings, structure, doc_ids=doc_ids, on_progress=reporter)
         )
-
-        stage_elapsed = time.time() - stage_start
 
         # Save outputs
         content_path = output / "course_content.json"
@@ -136,24 +115,13 @@ def create(
 
         assessment_path = output / "course_assessment.json"
         assessment_path.write_text(course_assessment.to_json(), encoding="utf-8")
-
-        total_mcq = sum(len(a.mcq) for a in course_assessment.assessments)
-        total_tf = sum(len(a.true_false) for a in course_assessment.assessments)
-        total_match = sum(len(a.matching) for a in course_assessment.assessments)
-
-        typer.echo(f"\n✅ Content generated: {total_lessons} lessons across {len(structure.modules)} modules")
-        typer.echo(f"✅ Assessments generated: {total_mcq} MCQ, {total_tf} T/F, {total_match} matching questions")
-        typer.echo(f"   ({_format_elapsed(stage_elapsed)})")
     except LLMError as e:
-        typer.echo(f"\n❌ Content generation failed (LLM error): {e}")
+        tracker = create_stage_tracker(StageType.CONTENT_GENERATION, reporter)
+        tracker.error(f"Content generation failed (LLM error): {e}")
         raise typer.Exit(code=1)
 
     # --- Stage 4: SCORM Packaging ---
     try:
-        typer.echo("\n═══ Stage 4: SCORM Packaging ═══")
-        stage_start = time.time()
-
-        from scorm_agents.scorm.packager import package_course
         from scorm_agents.scorm.renderer import create_renderer
 
         renderer = create_renderer()
@@ -164,22 +132,20 @@ def create(
             course_assessment=course_assessment,
             mastery_score=mastery_score,
             html_renderer=renderer,
+            on_progress=reporter,
         )
-
-        stage_elapsed = time.time() - stage_start
-
-        zip_size_mb = zip_path.stat().st_size / (1024 * 1024)
-        typer.echo(f"\n✅ SCORM package created: {total_lessons} SCOs ({_format_elapsed(stage_elapsed)})")
-        typer.echo(f"📦 ZIP: {zip_path} ({zip_size_mb:.2f} MB)")
     except PackagingError as e:
-        typer.echo(f"\n❌ Packaging failed: {e}")
+        tracker = create_stage_tracker(StageType.PACKAGING, reporter)
+        tracker.error(f"Packaging failed: {e}")
         raise typer.Exit(code=1)
     except Exception as e:
-        typer.echo(f"\n❌ Packaging failed (unexpected): {e}")
+        tracker = create_stage_tracker(StageType.PACKAGING, reporter)
+        tracker.error(f"Packaging failed (unexpected): {e}")
         raise typer.Exit(code=1)
 
     total_elapsed = time.time() - pipeline_start
-    typer.echo(f"\n🎉 Done! Upload {zip_path.name} to your LMS.")
+    reporter.summary()
+    typer.echo(f"🎉 Done! Upload {zip_path.name} to your LMS.")
     typer.echo(f"⏱️  Total pipeline time: {_format_elapsed(total_elapsed)}")
 
 
@@ -228,15 +194,15 @@ def package(
     typer.echo(f"\n🎉 Done! Upload {zip_path.name} to your LMS.")
 
 
-def _interactive_architect_loop(settings, progress, doc_ids: list[str] | None = None) -> "CourseStructure":
+def _interactive_architect_loop(settings, on_progress, doc_ids: list[str] | None = None) -> "CourseStructure":
     """Run the Architect Agent and let the user approve/modify the result."""
     import asyncio
 
     from scorm_agents.architect.agent import run_architect
 
     while True:
-        typer.echo("\n🤖 Architect Agent is analyzing documents...\n")
-        structure = asyncio.run(run_architect(settings, on_message=progress, doc_ids=doc_ids))
+        typer.echo(f"\n🤖 Architect Agent is analyzing documents...\n")
+        structure = asyncio.run(run_architect(settings, on_message=on_progress, doc_ids=doc_ids))
 
         typer.echo("\n── Proposed Course Structure ──")
         _display_structure(structure)
