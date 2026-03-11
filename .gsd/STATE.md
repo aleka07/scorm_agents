@@ -1,22 +1,20 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T14:48
-> **Current Phase**: 2 (completed)
-> **Status**: Phase 2 complete — ready for Phase 3
+> **Last Updated**: 2026-03-11T15:40
+> **Current Phase**: 3 (planned)
+> **Status**: Phase 3 plans created — ready for execution
 
 ## Current Position
 - **Milestone**: v1.1 — Observability & UX
-- **Phase**: 2 — Langfuse Integration for Observability ✅
-- **Status**: ✅ COMPLETE — all tasks verified, 18/18 tests pass
+- **Phase**: 3 — User-Defined Course Goals / Topic Guidance
+- **Status**: 📋 PLANNED — 2 plans, 2 waves, 4 tasks
 
 ## What Is Done
-- Phase 2 fully implemented across 2 waves (6 tasks total)
-- `langfuse` + `langchain` dependencies added
-- `config.py` extended with 4 Langfuse settings (enabled, public_key, secret_key, host)
-- `tracing.py` module created (`get_langfuse_handler()`, `get_trace_url()`)
-- All 8 LLM/embedding call sites instrumented with explicit `callbacks` threading
-- CLI `--langfuse/--no-langfuse` flag, trace URL output, `handler.flush()`
-- 9 tracing unit tests pass; 18/18 total tests pass
+- Phase 1 ✅ Complete: Pipeline transparency / progress visibility
+- Phase 2 ✅ Complete: Langfuse integration — all LLM/embedding/tool calls traced
+- Phase 3 📋 Planned:
+  - Plan 3.1 (wave 1): `--goal` CLI flag + architect agent prompt injection (2 tasks)
+  - Plan 3.2 (wave 2): Interactive goal prompt + 4 unit tests (2 tasks)
 
 ## Langfuse Credentials
 ```
@@ -35,14 +33,9 @@ SCORM_LANGFUSE_ENABLED=true
 - MinIO: localhost:9090
 - Login: admin@example.com (created during setup)
 
-## Previous Phase Summary
-- **Phase 1** ✅ Complete + Verified: Pipeline transparency / progress visibility
-- **Phase 2** ✅ Complete: Langfuse integration — all LLM/embedding/tool calls traced
-
 ## Next Steps
-1. `/plan 3` — Plan Phase 3: User-Defined Course Goals / Topic Guidance
-2. `/execute 3` — Execute Phase 3
-3. Optionally `/verify 2` with real pipeline run to confirm Langfuse traces appear
+1. `/execute 3` — Execute Phase 3 (both waves)
+2. `/verify 3` — Verify with real pipeline run
 
 ## Blockers
 - None
