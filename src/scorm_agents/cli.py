@@ -202,7 +202,17 @@ def _interactive_architect_loop(settings, on_progress, doc_ids: list[str] | None
 
     while True:
         typer.echo(f"\n🤖 Architect Agent is analyzing documents...\n")
-        structure = asyncio.run(run_architect(settings, on_message=on_progress, doc_ids=doc_ids))
+        # Architect's on_message expects Callable[[str], None], not ProgressCallback.
+        # Wrap string messages as ProgressEvents for the ConsoleReporter.
+        from scorm_agents.progress import ProgressEvent, StageType
+        def _architect_msg_adapter(msg: str) -> None:
+            if on_progress:
+                on_progress(ProgressEvent(
+                    stage=StageType.ARCHITECT,
+                    status="progress",
+                    message=msg,
+                ))
+        structure = asyncio.run(run_architect(settings, on_message=_architect_msg_adapter, doc_ids=doc_ids))
 
         typer.echo("\n── Proposed Course Structure ──")
         _display_structure(structure)

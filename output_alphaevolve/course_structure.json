@@ -1,0 +1,136 @@
+{
+  "title": "Advanced AI Systems: From Algorithmic Discovery to Medical Control",
+  "description": "This course explores cutting-edge applications of Artificial Intelligence in scientific discovery and medical device control. Learners will examine AlphaEvolve, an evolutionary coding agent that uses Large Language Models to solve complex mathematical and engineering problems, and an Event-Triggered Model Predictive Control (ET-MPC) system designed for energy-efficient Automated Insulin Delivery. The curriculum bridges theoretical algorithmic optimization with practical, safety-critical embedded system implementation.",
+  "modules": [
+    {
+      "title": "Module 1: Evolutionary AI for Scientific Discovery",
+      "lessons": [
+        {
+          "title": "Introduction to AlphaEvolve and LLM-Based Agents",
+          "objectives": [
+            {
+              "text": "Explain the core components of the AlphaEvolve system architecture."
+            },
+            {
+              "text": "Differentiate between single-function evolution and full-file code evolution."
+            },
+            {
+              "text": "Describe the role of Large Language Models in generating and refining code solutions."
+            }
+          ],
+          "description": "Overview of AlphaEvolve's architecture, comparing it to previous agents like FunSearch. Understanding the shift from single-function evolution to full codebase optimization using SOTA LLMs."
+        },
+        {
+          "title": "Evolutionary Pipeline and Prompt Engineering",
+          "objectives": [
+            {
+              "text": "Analyze the steps involved in the AlphaEvolve evolutionary pipeline."
+            },
+            {
+              "text": "Evaluate the impact of prompt engineering strategies like meta-prompts and stochastic formatting."
+            },
+            {
+              "text": "Identify how multi-objective optimization is implemented within the system."
+            }
+          ],
+          "description": "Deep dive into the evolutionary process, including creative generation, evaluation mechanisms, and the use of meta-prompts and rich context to guide LLMs."
+        },
+        {
+          "title": "Algorithmic Breakthroughs in Mathematics",
+          "objectives": [
+            {
+              "text": "Summarize the breakthrough in 4x4 complex matrix multiplication discovered by AlphaEvolve."
+            },
+            {
+              "text": "Interpret results related to the kissing number and minimum overlap problems."
+            },
+            {
+              "text": "Assess the significance of finding provably correct algorithms for open problems."
+            }
+          ],
+          "description": "Case studies of AlphaEvolve solving open mathematical problems, including matrix multiplication improvements, combinatorics, and geometric packing problems."
+        },
+        {
+          "title": "Engineering Optimization and Compiler Improvements",
+          "objectives": [
+            {
+              "text": "Describe how AlphaEvolve optimized data center scheduling heuristics."
+            },
+            {
+              "text": "Explain the process of optimizing FlashAttention kernels and TPU arithmetic circuits."
+            },
+            {
+              "text": "Evaluate the potential for integrating AI-discovered optimizations into compiler workflows."
+            }
+          ],
+          "description": "Exploration of AlphaEvolve's application in optimizing real-world engineering systems, including data center scheduling, kernel optimization, and compiler-generated code."
+        }
+      ]
+    },
+    {
+      "title": "Module 2: Energy-Efficient Medical Control Systems",
+      "lessons": [
+        {
+          "title": "Automated Insulin Delivery Systems (AiDS) Overview",
+          "objectives": [
+            {
+              "text": "Identify the physiological challenges in regulating blood glucose for Type 1 Diabetes."
+            },
+            {
+              "text": "Explain the function of the UVA/Padova simulator in testing control strategies."
+            },
+            {
+              "text": "Describe the components of a standard Automated Insulin Delivery System."
+            }
+          ],
+          "description": "Introduction to Type 1 Diabetes management, challenges in glucose regulation, and the role of Model Predictive Control (MPC) in AiDS."
+        },
+        {
+          "title": "Real-Time Parameter Estimation with RLS",
+          "objectives": [
+            {
+              "text": "Demonstrate how RLS is used to estimate insulin sensitivity in real-time."
+            },
+            {
+              "text": "Analyze the impact of RLS on glycemic performance metrics like Time in Range."
+            },
+            {
+              "text": "Compare control strategies with and without adaptive parameter estimation."
+            }
+          ],
+          "description": "Study of Recursive Least Squares (RLS) estimators for dynamically adjusting insulin sensitivity and handling physiological variability."
+        },
+        {
+          "title": "Event-Triggered Model Predictive Control (ET-MPC)",
+          "objectives": [
+            {
+              "text": "Define the Event-Triggered activation strategy and its threshold mechanism."
+            },
+            {
+              "text": "Calculate the reduction in control actions and energy consumption achieved by ET-MPC."
+            },
+            {
+              "text": "Evaluate the trade-off between energy efficiency and glycemic stability."
+            }
+          ],
+          "description": "Detailed examination of the ET-MPC strategy, focusing on reducing energy consumption by limiting control calculations to moments of significant glucose deviation."
+        },
+        {
+          "title": "Hardware-in-the-Loop Implementation and Results",
+          "objectives": [
+            {
+              "text": "Describe the Hardware-in-the-Loop (HIL) framework used for system validation."
+            },
+            {
+              "text": "Interpret experimental data comparing Time-Triggered (TT) and Event-Triggered (ET) strategies."
+            },
+            {
+              "text": "Assess the feasibility of extending device autonomy from 80 to 240 hours."
+            }
+          ],
+          "description": "Review of the experimental setup using Raspberry Pi and virtual patients, analyzing performance metrics and battery life extensions."
+        }
+      ]
+    }
+  ]
+}
