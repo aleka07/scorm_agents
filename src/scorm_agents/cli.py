@@ -49,6 +49,17 @@ def create(
     else:
         logging.basicConfig(level=logging.WARNING)
 
+    # Suppress noisy third-party loggers (harmless warnings that obscure output)
+    for _noisy in (
+        "rapidocr_onnxruntime",       # empty OCR results on non-image pages
+        "rapidocr",                    # same family
+        "docling.pipeline",            # verbose pipeline internals
+        "asyncio",                     # "Event loop is closed" on shutdown
+        "httpx",                       # connection lifecycle noise
+        "httpcore",                    # low-level HTTP noise
+    ):
+        logging.getLogger(_noisy).setLevel(logging.ERROR)
+
     if not docs.exists():
         typer.echo(f"❌ Documents directory not found: {docs}")
         raise typer.Exit(code=1)

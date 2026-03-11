@@ -40,7 +40,8 @@ Context: This is part of module '{module_title}' in course '{course_title}'.
 Output ONLY a JSON array of query strings, nothing else. Example:
 ["query 1", "query 2", "query 3"]"""
 
-    response = await llm.ainvoke(prompt)
+    config = {"callbacks": callbacks} if callbacks else {}
+    response = await llm.ainvoke(prompt, config=config)
 
     try:
         content = response.content

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.7
     llm_max_tokens: int = 8192
     llm_enable_thinking: bool = False  # ADR-010
+    llm_timeout: float = 300.0  # seconds — generous for parallel fan-out
 
     # Embedding Service (ADR-012)
     embedding_base_url: str = "http://192.168.8.7:8001/v1"
