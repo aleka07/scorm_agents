@@ -130,6 +130,7 @@ def _parse_assessment_json(data: dict, lesson_title: str) -> LessonAssessment:
 async def generate_lesson_assessment(
     settings: Settings,
     lesson_content: LessonContent,
+    callbacks: list | None = None,
 ) -> LessonAssessment:
     """Generate grounded assessment questions for a single lesson.
 
@@ -163,11 +164,12 @@ Generate:
 Output format (JSON only):
 {ASSESSMENT_SCHEMA}"""
 
-    llm = create_llm(settings)
+    llm = create_llm(settings, callbacks=callbacks)
+    config = {"callbacks": callbacks} if callbacks else {}
 
     @retry_async(max_retries=3, backoff=1.0)
     async def _invoke_assessment_llm(messages: list[dict]) -> object:
-        return await llm.ainvoke(messages)
+        return await llm.ainvoke(messages, config=config)
 
     for attempt in range(2):
         response = await _invoke_assessment_llm([

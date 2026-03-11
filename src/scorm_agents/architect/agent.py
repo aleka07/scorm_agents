@@ -73,6 +73,7 @@ async def run_architect(
     settings: Settings,
     on_message: Callable[[str], None] | None = None,
     doc_ids: list[str] | None = None,
+    callbacks: list | None = None,
 ) -> CourseStructure:
     """Run the Architect Agent to explore documents and propose a course structure.
 
@@ -88,7 +89,7 @@ async def run_architect(
     Raises:
         ValueError: If the agent output cannot be parsed into a CourseStructure.
     """
-    llm = create_llm(settings)
+    llm = create_llm(settings, callbacks=callbacks)
     tools = create_architect_tools(settings, doc_ids=doc_ids)
 
     agent = create_react_agent(
@@ -97,8 +98,10 @@ async def run_architect(
         prompt=SYSTEM_PROMPT,
     )
 
+    config = {"callbacks": callbacks} if callbacks else {}
     result = await agent.ainvoke(
         {"messages": [HumanMessage(content="Explore the documents and design a course structure.")]},
+        config=config,
     )
 
     # Extract messages and call on_message for progress

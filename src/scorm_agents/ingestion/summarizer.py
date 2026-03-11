@@ -56,6 +56,7 @@ async def summarize_document(
     doc_name: str,
     full_text: str,
     sections: list[str] | None = None,
+    callbacks: list | None = None,
 ) -> DocumentSummary:
     """Adaptively summarize a document.
 
@@ -67,17 +68,18 @@ async def summarize_document(
         doc_name: Original filename.
         full_text: The complete document text (for small docs).
         sections: Optional list of section texts (for map-reduce; from Docling headings).
+        callbacks: Optional LangChain callbacks (e.g. Langfuse handler).
     """
     char_count = len(full_text)
     token_estimate = char_count // CHARS_PER_TOKEN
 
     if token_estimate <= SINGLE_SHOT_THRESHOLD:
-        return await _single_shot_summary(llm, doc_id, doc_name, full_text)
+        return await _single_shot_summary(llm, doc_id, doc_name, full_text, callbacks=callbacks)
     else:
         # Use sections if provided, otherwise split by rough chunks
         if not sections:
             sections = _split_by_size(full_text, MAX_CONTEXT_TOKENS * CHARS_PER_TOKEN // 2)
-        return await _map_reduce_summary(llm, doc_id, doc_name, sections)
+        return await _map_reduce_summary(llm, doc_id, doc_name, sections, callbacks=callbacks)
 
 
 async def _single_shot_summary(
@@ -85,13 +87,15 @@ async def _single_shot_summary(
     doc_id: str,
     doc_name: str,
     text: str,
+    callbacks: list | None = None,
 ) -> DocumentSummary:
     """Summarize a small document in a single LLM call."""
     messages = [
         SystemMessage(content=SUMMARY_SYSTEM_PROMPT),
         HumanMessage(content=text),
     ]
-    response = await llm.ainvoke(messages)
+    config = {"callbacks": callbacks} if callbacks else {}
+    response = await llm.ainvoke(messages, config=config)
     summary_text, toc_text = _parse_summary_response(response.content)
     return DocumentSummary(
         doc_id=doc_id,
@@ -107,14 +111,19 @@ async def _map_reduce_summary(
     doc_id: str,
     doc_name: str,
     sections: list[str],
+    callbacks: list | None = None,
 ) -> DocumentSummary:
     """Summarize a large document via map-reduce: parallel section summaries then merge."""
+    config = {"callbacks": callbacks} if callbacks else {}
     # Map: summarize each section in parallel
     tasks = [
-        llm.ainvoke([
-            SystemMessage(content=SECTION_SUMMARY_PROMPT),
-            HumanMessage(content=section),
-        ])
+        llm.ainvoke(
+            [
+                SystemMessage(content=SECTION_SUMMARY_PROMPT),
+                HumanMessage(content=section),
+            ],
+            config=config,
+        )
         for section in sections
     ]
     section_summaries = await asyncio.gather(*tasks)
@@ -128,7 +137,7 @@ async def _map_reduce_summary(
         SystemMessage(content=REDUCE_PROMPT.format(doc_name=doc_name)),
         HumanMessage(content=combined),
     ]
-    final = await llm.ainvoke(reduce_messages)
+    final = await llm.ainvoke(reduce_messages, config=config)
     summary_text, toc_text = _parse_summary_response(final.content)
 
     return DocumentSummary(

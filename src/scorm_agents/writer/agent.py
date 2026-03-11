@@ -23,9 +23,9 @@ MAX_CHUNK_CHARS = 24_000
 
 
 @retry_async(max_retries=3, backoff=1.0)
-async def _generate_queries(settings: Settings, lesson_title: str, objectives: list[str], module_title: str, course_title: str) -> list[str]:
+async def _generate_queries(settings: Settings, lesson_title: str, objectives: list[str], module_title: str, course_title: str, callbacks: list | None = None) -> list[str]:
     """Generate 3-5 diverse search queries for a lesson using LLM."""
-    llm = create_llm(settings)
+    llm = create_llm(settings, callbacks=callbacks)
 
     objectives_text = "\n".join(f"- {obj}" for obj in objectives) if objectives else "- (no specific objectives)"
 
@@ -68,9 +68,10 @@ async def _retrieve_and_rerank(
     queries: list[str],
     lesson_title: str,
     doc_ids: list[str] | None,
+    callbacks: list | None = None,
 ) -> list[str]:
     """Multi-query retrieval + deduplication + reranking."""
-    embeddings_client = create_embeddings(settings)
+    embeddings_client = create_embeddings(settings, callbacks=callbacks)
     store = VectorStore(settings)
 
     # Build doc_ids filter
@@ -125,17 +126,18 @@ async def write_lesson(
     module_title: str,
     course_title: str,
     doc_ids: list[str] | None = None,
+    callbacks: list | None = None,
 ) -> LessonContent:
     """Generate grounded content for a single lesson using multi-query RAG.
 
     Pipeline: query generation → embed → search → dedupe → rerank → generate.
     """
     # Step 1: Generate diverse search queries
-    queries = await _generate_queries(settings, lesson_title, objectives, module_title, course_title)
+    queries = await _generate_queries(settings, lesson_title, objectives, module_title, course_title, callbacks=callbacks)
     logger.info("Generated %d queries for lesson '%s'", len(queries), lesson_title)
 
     # Step 2-5: Retrieve and rerank
-    source_chunks = await _retrieve_and_rerank(settings, queries, lesson_title, doc_ids)
+    source_chunks = await _retrieve_and_rerank(settings, queries, lesson_title, doc_ids, callbacks=callbacks)
     logger.info("Retrieved %d reranked chunks for lesson '%s'", len(source_chunks), lesson_title)
 
     if not source_chunks:
@@ -176,11 +178,12 @@ Write the lesson content in Markdown format. Start with a level-1 heading."""
     # Step 7: Generate content (with retry for transient failures)
     @retry_async(max_retries=3, backoff=1.0)
     async def _invoke_llm() -> object:
-        llm = create_llm(settings)
+        llm = create_llm(settings, callbacks=callbacks)
+        config = {"callbacks": callbacks} if callbacks else {}
         return await llm.ainvoke([
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
-        ])
+        ], config=config)
 
     response = await _invoke_llm()
 

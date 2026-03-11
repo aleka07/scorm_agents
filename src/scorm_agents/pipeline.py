@@ -29,6 +29,7 @@ class PipelineState(TypedDict):
     settings: Settings
     course_structure: Any  # CourseStructure (avoid circular import)
     doc_ids: list[str] | None
+    callbacks: list | None  # Langfuse / other LangChain callbacks
     lesson_results: Annotated[list[dict], operator.add]  # fan-in reducer
     course_content: CourseContent | None
     course_assessment: CourseAssessment | None
@@ -45,6 +46,7 @@ class LessonState(TypedDict):
     lesson_index: int
     course_title: str
     doc_ids: list[str] | None
+    callbacks: list | None
 
 
 # ---------------------------------------------------------------------------
@@ -71,6 +73,7 @@ def distribute_lessons(state: PipelineState) -> list[Send]:
                         "lesson_index": li,
                         "course_title": structure.title,
                         "doc_ids": state["doc_ids"],
+                        "callbacks": state.get("callbacks"),
                     },
                 )
             )
@@ -91,12 +94,14 @@ async def process_lesson(state: LessonState) -> dict:
         module_title=state["module_title"],
         course_title=state["course_title"],
         doc_ids=state["doc_ids"],
+        callbacks=state.get("callbacks"),
     )
 
     # Generate assessment from written content
     assessment = await generate_lesson_assessment(
         settings=state["settings"],
         lesson_content=content,
+        callbacks=state.get("callbacks"),
     )
 
     return {
@@ -187,6 +192,7 @@ async def run_pipeline(
     structure: Any,
     doc_ids: list[str] | None = None,
     on_progress: ProgressCallback | None = None,
+    callbacks: list | None = None,
 ) -> tuple[CourseContent, CourseAssessment]:
     """Run the full content generation + assessment pipeline.
 
@@ -214,6 +220,7 @@ async def run_pipeline(
             "settings": settings,
             "course_structure": structure,
             "doc_ids": doc_ids,
+            "callbacks": callbacks,
             "lesson_results": [],
             "course_content": None,
             "course_assessment": None,

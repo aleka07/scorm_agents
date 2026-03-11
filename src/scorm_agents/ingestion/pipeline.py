@@ -32,6 +32,7 @@ async def ingest_documents(
     docs_dir: Path,
     settings: Settings,
     on_progress: ProgressCallback | None = None,
+    callbacks: list | None = None,
 ) -> IngestionResult:
     """Full ingestion pipeline: folder → indexed vector store + summaries.
 
@@ -109,7 +110,7 @@ async def ingest_documents(
 
     # 5. Embed
     tracker.update(f"🔢 Embedding {len(all_chunks)} chunks...")
-    embeddings_client = create_embeddings(settings)
+    embeddings_client = create_embeddings(settings, callbacks=callbacks)
     embeddings = await embed_chunks(embeddings_client, all_chunks)
 
     # 6. Store in ChromaDB
@@ -132,9 +133,9 @@ async def ingest_documents(
 
     # 7. Summarize new docs (in parallel)
     tracker.update("📝 Generating summaries...")
-    llm = create_llm(settings)
+    llm = create_llm(settings, callbacks=callbacks)
     summary_tasks = [
-        summarize_document(llm, doc_id, doc_name, full_text)
+        summarize_document(llm, doc_id, doc_name, full_text, callbacks=callbacks)
         for doc_id, (doc_name, full_text) in doc_texts.items()
     ]
     new_summaries = await asyncio.gather(*summary_tasks)
