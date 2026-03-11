@@ -26,7 +26,7 @@ Enhance the pipeline with observability, transparency, user guidance, and visual
 **Objective**: Replace black-box CLI output with structured, real-time progress reporting. Each stage (ingestion → architect → writer → assessment → packaging) emits clear status updates including lesson name, stage, token usage, and timing. This is the foundation that all other phases benefit from.
 
 ### Phase 2: Langfuse Integration for Observability
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Integrate Langfuse as the tracing backend. Instrument every LLM call, retrieval, reranking, and tool invocation with Langfuse spans. Expose trace URLs in CLI output. Configure via `.env` variables (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`).
 
 ### Phase 3: User-Defined Course Goals / Topic Guidance
