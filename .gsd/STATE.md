@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T18:35
-> **Current Phase**: 2 — LLM Conversational Layer (planned)
-> **Status**: Plans created — ready for execution
+> **Last Updated**: 2026-03-11T18:45
+> **Current Phase**: 2 (completed)
+> **Status**: All tasks verified
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 2 — LLM Conversational Layer (planned)
-- **Status**: 2 plans created across 2 waves
+- **Phase**: 2 — LLM Conversational Layer (completed)
+- **Status**: 2 plans executed, 5 tasks complete, live-tested
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -44,12 +44,15 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 2 planned. 2 plans (5 tasks) across 2 waves.
-- Wave 1 (Plan 2.1): LangGraph agent, streaming conversation handler, main.py wiring
-- Wave 2 (Plan 2.2): Routing guards, ConversationStates, unit tests
+Phase 2 executed successfully. 2 plans, 5 tasks across 2 waves.
+- Wave 1: `bot/agent.py` (stream_response), `handlers/conversation.py` (streaming handler), main.py wiring, BotSettings LLM config
+- Wave 2: ConversationStates, routing guards, 9 unit tests
+- Fix: model name corrected to full vLLM path, Settings extra='ignore'
+- Live test: bot streams LLM responses in Telegram ✅
 
 ## Next Steps
-1. `/execute 2` — Execute Phase 2 plans
+1. `/plan 3` — Plan Phase 3 (Document Upload & Pipeline Integration)
+2. `/execute 3` — Execute Phase 3
 
 ## Blockers
 - None

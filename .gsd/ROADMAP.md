@@ -33,7 +33,7 @@
 **Objective**: Set up the Telegram bot skeleton using `aiogram 3` inside a Docker container (Dockerfile + docker compose). SQLite database schema (users, courses, conversations), registration flow with contact sharing, and basic command handlers (/start, /help, /menu). Inline keyboard navigation scaffold. The bot connects to the host's vLLM and ChromaDB services via Docker networking.
 
 ### Phase 2: LLM Conversational Layer
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Build a LangGraph-powered conversational agent for the bot. Integrate Qwen3.5-122B with token streaming to Telegram. Implement persistent conversation memory (SQLite-backed). Support onboarding wizard, goal elicitation, course structure review, and FAQ — all in Russian/Kazakh. Route commands vs. free-text to the appropriate handler.
 
 ### Phase 3: Document Upload & Pipeline Integration
