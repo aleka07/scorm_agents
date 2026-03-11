@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T18:25
-> **Current Phase**: 1 — Bot Foundation & Registration (completed)
-> **Status**: Phase 1 complete — ready for Phase 2
+> **Last Updated**: 2026-03-11T18:35
+> **Current Phase**: 2 — LLM Conversational Layer (planned)
+> **Status**: Plans created — ready for execution
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 1 — Bot Foundation & Registration (completed)
-- **Status**: All 6 tasks verified, 13 tests passing
+- **Phase**: 2 — LLM Conversational Layer (planned)
+- **Status**: 2 plans created across 2 waves
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -44,12 +44,12 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 1 executed successfully. 2 plans (6 tasks) completed across 2 waves.
-- Wave 1: Bot package structure, SQLite DB schema, Docker infrastructure
-- Wave 2: Registration FSM, command handlers, inline keyboards, 13 unit tests
+Phase 2 planned. 2 plans (5 tasks) across 2 waves.
+- Wave 1 (Plan 2.1): LangGraph agent, streaming conversation handler, main.py wiring
+- Wave 2 (Plan 2.2): Routing guards, ConversationStates, unit tests
 
 ## Next Steps
-1. `/plan 2` — Create plans for Phase 2 (LLM Conversational Layer)
+1. `/execute 2` — Execute Phase 2 plans
 
 ## Blockers
 - None
