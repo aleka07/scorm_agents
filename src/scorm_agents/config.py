@@ -14,6 +14,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_prefix="SCORM_",
         case_sensitive=False,
+        extra="ignore",
     )
 
     # LLM Service (ADR-012)
