@@ -29,8 +29,8 @@
 ## Phases
 
 ### Phase 1: Bot Foundation & Registration
-**Status**: ⬜ Not Started
-**Objective**: Set up the Telegram bot skeleton using `aiogram 3` inside a Docker container (Dockerfile + docker-compose). SQLite database schema (users, courses, conversations), registration flow with contact sharing, and basic command handlers (/start, /help, /menu). Inline keyboard navigation scaffold. The bot connects to the host's vLLM and ChromaDB services via Docker networking.
+**Status**: 🔵 Planned
+**Objective**: Set up the Telegram bot skeleton using `aiogram 3` inside a Docker container (Dockerfile + docker compose). SQLite database schema (users, courses, conversations), registration flow with contact sharing, and basic command handlers (/start, /help, /menu). Inline keyboard navigation scaffold. The bot connects to the host's vLLM and ChromaDB services via Docker networking.
 
 ### Phase 2: LLM Conversational Layer
 **Status**: ⬜ Not Started

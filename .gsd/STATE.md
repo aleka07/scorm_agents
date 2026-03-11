@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T18:07
-> **Current Phase**: —
-> **Status**: Milestone v2.0 planned — ready for Phase 1
+> **Last Updated**: 2026-03-11T18:11
+> **Current Phase**: 1 — Bot Foundation & Registration
+> **Status**: Phase 1 planned — 2 plans, 2 waves, ready for execution
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: Not started
-- **Status**: Milestone planned, 6 phases defined
+- **Phase**: 1 — Bot Foundation & Registration
+- **Status**: Planning complete, 2 plans created
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -44,7 +44,7 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Next Steps
-1. `/plan 1` — Create Phase 1 execution plans
+1. `/execute 1` — Run Phase 1 plans
 
 ## Blockers
 - None
