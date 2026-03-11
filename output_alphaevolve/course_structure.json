@@ -1,134 +1,169 @@
 {
-  "title": "Advanced AI Systems: From Algorithmic Discovery to Medical Control",
-  "description": "This course explores cutting-edge applications of Artificial Intelligence in scientific discovery and medical device control. Learners will examine AlphaEvolve, an evolutionary coding agent that uses Large Language Models to solve complex mathematical and engineering problems, and an Event-Triggered Model Predictive Control (ET-MPC) system designed for energy-efficient Automated Insulin Delivery. The curriculum bridges theoretical algorithmic optimization with practical, safety-critical embedded system implementation.",
+  "title": "AI-Driven Scientific Discovery and Engineering Optimization",
+  "description": "This course explores the cutting-edge application of Artificial Intelligence in solving complex scientific and engineering problems. Learners will examine how evolutionary coding agents like AlphaEvolve automate algorithm discovery and optimization, and how advanced control strategies like Event-Triggered Model Predictive Control (ET-MPC) enhance medical devices. The curriculum bridges theoretical AI advancements with practical implementations in mathematics, computational infrastructure, and automated insulin delivery systems.",
   "modules": [
     {
-      "title": "Module 1: Evolutionary AI for Scientific Discovery",
+      "title": "Foundations of AI-Driven Scientific Discovery",
       "lessons": [
         {
-          "title": "Introduction to AlphaEvolve and LLM-Based Agents",
+          "title": "Introduction to Evolutionary Coding Agents",
           "objectives": [
             {
-              "text": "Explain the core components of the AlphaEvolve system architecture."
+              "text": "Define the core architecture of evolutionary coding agents."
             },
             {
-              "text": "Differentiate between single-function evolution and full-file code evolution."
+              "text": "Explain how LLMs are integrated into autonomous code generation pipelines."
             },
             {
-              "text": "Describe the role of Large Language Models in generating and refining code solutions."
+              "text": "Compare AlphaEvolve with previous agents like FunSearch."
             }
           ],
-          "description": "Overview of AlphaEvolve's architecture, comparing it to previous agents like FunSearch. Understanding the shift from single-function evolution to full codebase optimization using SOTA LLMs."
+          "description": "Overview of AlphaEvolve and its role in automating scientific discovery using Large Language Models (LLMs)."
         },
         {
-          "title": "Evolutionary Pipeline and Prompt Engineering",
+          "title": "The Evolutionary Pipeline: Generation to Evaluation",
           "objectives": [
             {
-              "text": "Analyze the steps involved in the AlphaEvolve evolutionary pipeline."
+              "text": "Describe the steps of the evolutionary pipeline: generation, execution, and evaluation."
             },
             {
-              "text": "Evaluate the impact of prompt engineering strategies like meta-prompts and stochastic formatting."
+              "text": "Analyze the role of meta-prompts and stochastic formatting in guiding LLMs."
             },
             {
-              "text": "Identify how multi-objective optimization is implemented within the system."
+              "text": "Evaluate the impact of multi-objective optimization on solution diversity."
             }
           ],
-          "description": "Deep dive into the evolutionary process, including creative generation, evaluation mechanisms, and the use of meta-prompts and rich context to guide LLMs."
+          "description": "Deep dive into the mechanism of iterative code refinement, including prompt engineering, model ensembles, and evaluation strategies."
         },
         {
-          "title": "Algorithmic Breakthroughs in Mathematics",
+          "title": "Test-Time Compute and Self-Improvement",
+          "objectives": [
+            {
+              "text": "Explain the concept of 'test-time compute' as an engine for discovery."
+            },
+            {
+              "text": "Discuss the potential for distillation and self-improvement in AI agents."
+            },
+            {
+              "text": "Identify limitations in automated evaluation and current constraints."
+            }
+          ],
+          "description": "Exploration of how test-time compute resources are leveraged to scale discovery and the potential for self-improving systems."
+        }
+      ]
+    },
+    {
+      "title": "Algorithmic Breakthroughs and Infrastructure Optimization",
+      "lessons": [
+        {
+          "title": "Solving Mathematical Puzzles with AI",
           "objectives": [
             {
               "text": "Summarize the breakthrough in 4x4 complex matrix multiplication discovered by AlphaEvolve."
             },
             {
-              "text": "Interpret results related to the kissing number and minimum overlap problems."
+              "text": "Analyze how AI agents tackle problems with vast search spaces."
             },
             {
-              "text": "Assess the significance of finding provably correct algorithms for open problems."
+              "text": "Evaluate the significance of discovering new constructions for over 50 open problems."
             }
           ],
-          "description": "Case studies of AlphaEvolve solving open mathematical problems, including matrix multiplication improvements, combinatorics, and geometric packing problems."
+          "description": "Case studies of AlphaEvolve solving open problems in mathematics, including matrix multiplication and combinatorics."
         },
         {
-          "title": "Engineering Optimization and Compiler Improvements",
+          "title": "Optimizing Computational Infrastructure",
           "objectives": [
             {
-              "text": "Describe how AlphaEvolve optimized data center scheduling heuristics."
+              "text": "Describe the scheduling heuristic improvements for data centers (Borg)."
             },
             {
-              "text": "Explain the process of optimizing FlashAttention kernels and TPU arithmetic circuits."
+              "text": "Explain how kernel optimization reduced training time for Gemini."
             },
             {
-              "text": "Evaluate the potential for integrating AI-discovered optimizations into compiler workflows."
+              "text": "Analyze the impact of TPU arithmetic circuit and FlashAttention optimizations."
             }
           ],
-          "description": "Exploration of AlphaEvolve's application in optimizing real-world engineering systems, including data center scheduling, kernel optimization, and compiler-generated code."
+          "description": "Examination of AI-driven optimizations in data centers, training kernels, and hardware circuits."
+        },
+        {
+          "title": "Evolutionary Database and Search Strategies",
+          "objectives": [
+            {
+              "text": "Differentiate between MAP-Elites and Island Models in evolutionary databases."
+            },
+            {
+              "text": "Explain the concept of evolving search algorithms rather than just solutions."
+            },
+            {
+              "text": "Assess the role of asynchronous pipeline implementation in scalability."
+            }
+          ],
+          "description": "Understanding the underlying data structures and search algorithms that enable efficient exploration."
         }
       ]
     },
     {
-      "title": "Module 2: Energy-Efficient Medical Control Systems",
+      "title": "AI in Medical Devices: Automated Insulin Delivery",
       "lessons": [
         {
-          "title": "Automated Insulin Delivery Systems (AiDS) Overview",
+          "title": "Challenges in Automated Insulin Delivery Systems (AiDS)",
           "objectives": [
             {
-              "text": "Identify the physiological challenges in regulating blood glucose for Type 1 Diabetes."
+              "text": "Identify key physiological challenges in glucose regulation (circadian variations, unannounced meals)."
             },
             {
-              "text": "Explain the function of the UVA/Padova simulator in testing control strategies."
+              "text": "Explain the role of the UVA/Padova simulator in testing control strategies."
             },
             {
-              "text": "Describe the components of a standard Automated Insulin Delivery System."
+              "text": "Describe the components of a Hardware-in-the-Loop (HIL) framework."
             }
           ],
-          "description": "Introduction to Type 1 Diabetes management, challenges in glucose regulation, and the role of Model Predictive Control (MPC) in AiDS."
+          "description": "Introduction to the physiological challenges of Type 1 Diabetes and the need for adaptive control systems."
         },
         {
           "title": "Real-Time Parameter Estimation with RLS",
           "objectives": [
             {
-              "text": "Demonstrate how RLS is used to estimate insulin sensitivity in real-time."
+              "text": "Explain the function of Recursive Least Squares (RLS) in parameter estimation."
             },
             {
-              "text": "Analyze the impact of RLS on glycemic performance metrics like Time in Range."
+              "text": "Analyze the impact of RLS on time-in-range metrics compared to static models."
             },
             {
-              "text": "Compare control strategies with and without adaptive parameter estimation."
+              "text": "Evaluate the reduction in hypoglycemic episodes achieved by adaptive estimation."
             }
           ],
-          "description": "Study of Recursive Least Squares (RLS) estimators for dynamically adjusting insulin sensitivity and handling physiological variability."
+          "description": "Detailed look at Recursive Least Squares (RLS) for dynamic insulin sensitivity estimation."
         },
         {
           "title": "Event-Triggered Model Predictive Control (ET-MPC)",
           "objectives": [
             {
-              "text": "Define the Event-Triggered activation strategy and its threshold mechanism."
+              "text": "Define Event-Triggered (ET) activation strategies versus Time-Triggered (TT) methods."
             },
             {
-              "text": "Calculate the reduction in control actions and energy consumption achieved by ET-MPC."
+              "text": "Calculate the energy savings and battery life extension achieved by ET-MPC."
             },
             {
-              "text": "Evaluate the trade-off between energy efficiency and glycemic stability."
+              "text": "Analyze the trade-off between energy efficiency and glucose control performance."
             }
           ],
-          "description": "Detailed examination of the ET-MPC strategy, focusing on reducing energy consumption by limiting control calculations to moments of significant glucose deviation."
+          "description": "Exploration of energy-efficient control strategies that activate only when necessary."
         },
         {
-          "title": "Hardware-in-the-Loop Implementation and Results",
+          "title": "System Integration and Future Directions",
           "objectives": [
             {
-              "text": "Describe the Hardware-in-the-Loop (HIL) framework used for system validation."
+              "text": "Describe the integration of Raspberry Pi, insulin pumps, and virtual patient models."
             },
             {
-              "text": "Interpret experimental data comparing Time-Triggered (TT) and Event-Triggered (ET) strategies."
+              "text": "Identify current limitations, such as the conflict between offset-free control and RLS."
             },
             {
-              "text": "Assess the feasibility of extending device autonomy from 80 to 240 hours."
+              "text": "Propose future research directions for adaptive thresholding and decoupled estimation."
             }
           ],
-          "description": "Review of the experimental setup using Raspberry Pi and virtual patients, analyzing performance metrics and battery life extensions."
+          "description": "Review of the complete system implementation on embedded hardware and future research paths."
         }
       ]
     }

@@ -1,0 +1,1210 @@
+{
+  "assessments": [
+    {
+      "lesson_title": "Introduction to Evolutionary Coding Agents",
+      "mcq": [
+        {
+          "question": "According to the lesson, how does the scope of code evolution in AlphaEvolve differ from that of FunSearch?",
+          "options": [
+            {
+              "text": "AlphaEvolve evolves single functions, while FunSearch evolves entire code files.",
+              "is_correct": false
+            },
+            {
+              "text": "AlphaEvolve evolves entire code files, while FunSearch evolves single functions.",
+              "is_correct": true
+            },
+            {
+              "text": "Both AlphaEvolve and FunSearch are limited to evolving only single functions.",
+              "is_correct": false
+            },
+            {
+              "text": "AlphaEvolve evolves code in Python only, while FunSearch supports any language.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The lesson states in Section 3.1 and Table 3 that FunSearch evolves a 'single function', whereas AlphaEvolve evolves 'entire code files'."
+        },
+        {
+          "question": "What is a key difference in the Large Language Model (LLM) requirements between AlphaEvolve and previous agents like FunSearch?",
+          "options": [
+            {
+              "text": "Previous agents required thousands of samples, while AlphaEvolve requires millions.",
+              "is_correct": false
+            },
+            {
+              "text": "AlphaEvolve requires millions of samples, while previous agents required thousands.",
+              "is_correct": false
+            },
+            {
+              "text": "Previous agents required millions of samples and used small LLMs, while AlphaEvolve requires thousands of samples and benefits from SOTA LLMs.",
+              "is_correct": true
+            },
+            {
+              "text": "Both agents require millions of samples, but only AlphaEvolve benefits from larger models.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Section 2.1 and Table 3 indicate that previous agents required 'millions of LLM samples' and used 'small LLMs' with no benefit from larger ones, whereas AlphaEvolve achieves results with 'thousands of LLM samples' and 'benefits significantly from SOTA LLMs'."
+        },
+        {
+          "question": "Which of the following best describes the evaluation capabilities of AlphaEvolve compared to FunSearch?",
+          "options": [
+            {
+              "text": "AlphaEvolve is limited to fast evaluations of 20 minutes on a single CPU, similar to FunSearch.",
+              "is_correct": false
+            },
+            {
+              "text": "FunSearch can evaluate for hours in parallel, while AlphaEvolve is limited to 20 minutes.",
+              "is_correct": false
+            },
+            {
+              "text": "AlphaEvolve can evaluate for hours in parallel on accelerators, whereas FunSearch requires fast evaluation (≤ 20 mins) on 1 CPU.",
+              "is_correct": true
+            },
+            {
+              "text": "Both agents can only perform single-metric optimization within a 20-minute window.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Section 1.2 and Table 3 specify that FunSearch requires 'fast evaluation (≤ 20min on 1 CPU)', while AlphaEvolve can 'evaluate for hours, in parallel on accelerators'."
+        },
+        {
+          "question": "What is a primary advantage of AlphaEvolve's prompting mechanism over previous agents?",
+          "options": [
+            {
+              "text": "It relies solely on minimal context containing only previous solutions.",
+              "is_correct": false
+            },
+            {
+              "text": "It uses rich context and feedback from evaluation metrics to guide iterative refinement.",
+              "is_correct": true
+            },
+            {
+              "text": "It eliminates the need for feedback loops entirely by using static prompts.",
+              "is_correct": false
+            },
+            {
+              "text": "It focuses exclusively on single-metric optimization without considering other performance factors.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Section 2.2 and Table 3 highlight that AlphaEvolve utilizes 'rich context and feedback' in prompts, contrasting with the 'minimal context' of previous agents."
+        }
+      ],
+      "true_false": [
+        {
+          "statement": "AlphaEvolve is restricted to evolving code only in the Python programming language.",
+          "is_true": false,
+          "explanation": "The lesson explicitly states in Section 1.1 and Table 3 that AlphaEvolve is 'language agnostic' and can evolve code in 'any language', whereas FunSearch was restricted to Python."
+        },
+        {
+          "statement": "AlphaEvolve is capable of simultaneously optimizing multiple metrics, unlike its predecessor FunSearch which optimized a single metric.",
+          "is_true": true,
+          "explanation": "Section 1.2 and Table 3 confirm that AlphaEvolve is designed to 'simultaneously optimize multiple metrics', while FunSearch was limited to optimizing a 'single metric'."
+        },
+        {
+          "statement": "Previous agents like FunSearch showed significant performance improvements when using larger, State-of-the-Art LLMs.",
+          "is_true": false,
+          "explanation": "According to Section 2.1 and Table 3, previous agents 'showed no benefit from larger models' and utilized small LLMs, whereas AlphaEvolve explicitly benefits from SOTA LLMs."
+        }
+      ],
+      "matching": []
+    },
+    {
+      "lesson_title": "The Evolutionary Pipeline: Generation to Evaluation",
+      "mcq": [
+        {
+          "question": "According to the lesson, what percentage of mathematical problems did AlphaEvolve surpass the State-of-the-Art (SOTA) on?",
+          "options": [
+            {
+              "text": "Approximately 75%",
+              "is_correct": false
+            },
+            {
+              "text": "Approximately 20%",
+              "is_correct": true
+            },
+            {
+              "text": "Approximately 50%",
+              "is_correct": false
+            },
+            {
+              "text": "Approximately 100%",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The text states that AlphaEvolve matches the best known constructions on approximately 75% of problems and surpasses SOTA on approximately 20% of problems."
+        },
+        {
+          "question": "In the context of the glucose regulation execution phase, which variable represents the rate of carbohydrates ingested?",
+          "options": [
+            {
+              "text": "x1",
+              "is_correct": false
+            },
+            {
+              "text": "u",
+              "is_correct": false
+            },
+            {
+              "text": "r",
+              "is_correct": true
+            },
+            {
+              "text": "x4",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Source 9 and the lesson content define 'r' as the rate of carbohydrates ingested (g/min), while 'u' is the rate of exogenous insulin and 'x1' is glycemia."
+        },
+        {
+          "question": "How does the Evolutionary (ET) strategy compare to the Time-Trial (TT) strategy regarding the number of calculated controls and battery levels?",
+          "options": [
+            {
+              "text": "ET calculates more controls and results in lower battery levels.",
+              "is_correct": false
+            },
+            {
+              "text": "ET calculates fewer controls and results in higher battery levels.",
+              "is_correct": true
+            },
+            {
+              "text": "Both strategies calculate the same number of controls, but ET uses more insulin.",
+              "is_correct": false
+            },
+            {
+              "text": "ET calculates fewer controls but results in lower battery levels.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The text and Source 6 indicate that TT consistently calculates 864 controls with low final battery levels (e.g., 11-16%), whereas ET calculates significantly fewer controls (e.g., 389-485) and maintains higher battery levels (e.g., 46-57%)."
+        },
+        {
+          "question": "What is the primary function of stochastic formatting in the evolutionary pipeline?",
+          "options": [
+            {
+              "text": "To ensure the LLM always produces the same output format.",
+              "is_correct": false
+            },
+            {
+              "text": "To reduce the computational cost of the execution phase.",
+              "is_correct": false
+            },
+            {
+              "text": "To introduce variation and avoid premature convergence on a single solution type.",
+              "is_correct": true
+            },
+            {
+              "text": "To eliminate the need for meta-prompts.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The lesson states that stochastic formatting introduces randomness to avoid converging prematurely on a single solution type, allowing the pipeline to explore a broader search space."
+        },
+        {
+          "question": "Which metric is NOT explicitly listed as part of the clinical evaluation for glucose regulation in the lesson?",
+          "options": [
+            {
+              "text": "Average Blood Glucose (BG)",
+              "is_correct": false
+            },
+            {
+              "text": "Time in Range (80–180 mg/dL)",
+              "is_correct": false
+            },
+            {
+              "text": "Total Insulin Used (Units)",
+              "is_correct": false
+            },
+            {
+              "text": "Maximum Heart Rate",
+              "is_correct": true
+            }
+          ],
+          "explanation": "The lesson lists Average Blood Glucose, Time in Range, Hyper/Hypoglycemia percentages, Resource Efficiency (insulin/battery), and Control Frequency. Maximum Heart Rate is not mentioned."
+        }
+      ],
+      "true_false": [
+        {
+          "statement": "The Evolutionary (ET) strategy in glucose regulation consistently requires more calculated controls than the Time-Trial (TT) strategy.",
+          "is_true": false,
+          "explanation": "The text and Source 6 show that the TT strategy calculates 864 controls, while the ET strategy calculates significantly fewer (e.g., 389 to 601), indicating ET is more efficient in control frequency."
+        },
+        {
+          "statement": "In the compartmental model for glucose regulation, x1 represents the insulin rate in the interstitial space.",
+          "is_true": false,
+          "explanation": "According to Source 9 and the lesson, x1 represents glycemia (mg/dL). The insulin rates in blood and interstitial space are represented by x2 and x3."
+        },
+        {
+          "statement": "Multi-objective optimization in this context aims to balance conflicting goals such as glucose stability and resource conservation.",
+          "is_true": true,
+          "explanation": "The lesson explicitly states that multi-objective optimization balances conflicting metrics like glucose stability (time in range) and resource conservation (battery life, insulin usage)."
+        }
+      ],
+      "matching": []
+    },
+    {
+      "lesson_title": "Test-Time Compute and Self-Improvement",
+      "mcq": [
+        {
+          "question": "According to the lesson, what is the principal role of the Large Language Model (LLM) within the AlphaEvolve system?",
+          "options": [
+            {
+              "text": "To serve as a static database of pre-trained mathematical proofs.",
+              "is_correct": false
+            },
+            {
+              "text": "To digest information about previously developed solutions and propose new, diverse ways to improve them.",
+              "is_correct": true
+            },
+            {
+              "text": "To replace the need for human verification of all mathematical discoveries.",
+              "is_correct": false
+            },
+            {
+              "text": "To solely optimize the computational resources used during the training phase.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Source 8 states that the LLM's principal role is to 'digest information about previously developed solutions and propose new, diverse ways to improve the solutions'."
+        },
+        {
+          "question": "Which specific optimization strategy was implemented in the AlphaEvolve code to improve stability, as shown in the source material?",
+          "options": [
+            {
+              "text": "Switching from AdamW to standard Adam with increased learning rates.",
+              "is_correct": false
+            },
+            {
+              "text": "Removing all noise injection to ensure deterministic results.",
+              "is_correct": false
+            },
+            {
+              "text": "Switching from standard Adam to AdamW with weight decay.",
+              "is_correct": true
+            },
+            {
+              "text": "Using a cyclical annealing strategy for the learning rate only.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Source 2 shows the code change from `optax.adam` to `optax.adamw` with `weight_decay`, and the lesson text confirms this was done to 'improve stability'."
+        },
+        {
+          "question": "What was the result of AlphaEvolve's application to the problem of packing 21 disjoint circles inside a rectangle of perimeter 4?",
+          "options": [
+            {
+              "text": "It improved the state-of-the-art bound from 2.364 to 2.3658.",
+              "is_correct": true
+            },
+            {
+              "text": "It found a construction with a minimum area larger than 0.0365.",
+              "is_correct": false
+            },
+            {
+              "text": "It established a lower bound of 1.1584 for C6.",
+              "is_correct": false
+            },
+            {
+              "text": "It discovered a faster algorithm for 4x4 matrix multiplication.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Source 9 explicitly states that for n=21, AlphaEvolve improved the state of the art from 2.364 to 2.3658."
+        },
+        {
+          "question": "Which of the following is identified as a primary limitation of test-time compute systems like AlphaEvolve?",
+          "options": [
+            {
+              "text": "The inability of LLMs to propose diverse variations.",
+              "is_correct": false
+            },
+            {
+              "text": "The reliance on automated evaluation metrics which may not perfectly capture mathematical truth.",
+              "is_correct": true
+            },
+            {
+              "text": "The system's inability to run on modern hardware.",
+              "is_correct": false
+            },
+            {
+              "text": "The complete replacement of the need for human verification.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The 'Limitations and Current Constraints' section states that 'the system is only as good as the metrics provided' and if the evaluation function does not capture mathematical truth, the system may optimize for the wrong objective."
+        }
+      ],
+      "true_false": [
+        {
+          "statement": "AlphaEvolve's performance is model-agnostic, but ablation studies show that it performs increasingly better as the underlying LLM improves.",
+          "is_true": true,
+          "explanation": "Source 8 confirms that 'Although AlphaEvolve is model-agnostic, in ablations we observe that AlphaEvolve performs increasingly better as the underlying LLM improves'."
+        },
+        {
+          "statement": "The FunSearch approach uses LLM-guided evolution primarily to find formal proofs of mathematical statements, replacing traditional proof methods.",
+          "is_true": false,
+          "explanation": "Source 4 clarifies that FunSearch is a tool for 'discovering witnesses for, and counterexamples to, mathematical statements,' which is described as 'complementary to that of finding formal and informal proofs,' not a replacement."
+        },
+        {
+          "statement": "In the context of test-time compute, the system relies solely on pre-trained weights to solve complex problems without active generation or refinement during inference.",
+          "is_true": false,
+          "explanation": "The 'Concept' section of the lesson states that test-time compute involves allocating resources 'during the inference or problem-solving phase to generate, evaluate, and refine solutions,' rather than relying solely on pre-trained weights."
+        }
+      ],
+      "matching": []
+    },
+    {
+      "lesson_title": "Solving Mathematical Puzzles with AI",
+      "mcq": [
+        {
+          "question": "What specific breakthrough did AlphaEvolve achieve regarding 4x4 complex matrix multiplication?",
+          "options": [
+            {
+              "text": "It discovered an algorithm requiring 48 multiplications, improving upon Strassen's 1969 benchmark.",
+              "is_correct": true
+            },
+            {
+              "text": "It reduced the number of multiplications to 32, surpassing all previous human-designed algorithms.",
+              "is_correct": false
+            },
+            {
+              "text": "It proved that matrix multiplication cannot be optimized further than Strassen's algorithm.",
+              "is_correct": false
+            },
+            {
+              "text": "It solved the problem using only 10 lines of Python code without any parallel evaluation.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The lesson states that AlphaEvolve discovered a new algorithm for 4x4 complex matrices that reduces the number of multiplications to 48, improving upon the long-standing benchmark set by Strassen's algorithm (1969)."
+        },
+        {
+          "question": "Which optimization technique is used in AlphaEvolve to encourage the discovery of low-rank solutions during initialization?",
+          "options": [
+            {
+              "text": "Initializing parameters with a smaller scale (specifically scale * 0.2).",
+              "is_correct": true
+            },
+            {
+              "text": "Using a standard normal initialization with a large scale factor.",
+              "is_correct": false
+            },
+            {
+              "text": "Applying a cyclical annealing strategy to the learning rate only.",
+              "is_correct": false
+            },
+            {
+              "text": "Removing all weight decay to allow for maximum parameter growth.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "According to the 'Technical Implementation Details' section, the system initializes parameters with a 'smaller scale (specifically scale * 0.2)' rather than standard normal initialization to encourage the discovery of low-rank solutions."
+        },
+        {
+          "question": "How does AlphaEvolve's approach to code evolution differ from its predecessor, FunSearch?",
+          "options": [
+            {
+              "text": "AlphaEvolve evolves entire code files up to hundreds of lines, whereas FunSearch evolved single functions up to 10-20 lines.",
+              "is_correct": true
+            },
+            {
+              "text": "AlphaEvolve is limited to Python, while FunSearch supports any programming language.",
+              "is_correct": false
+            },
+            {
+              "text": "AlphaEvolve requires millions of LLM samples, while FunSearch only needs thousands.",
+              "is_correct": false
+            },
+            {
+              "text": "AlphaEvolve optimizes a single metric, while FunSearch optimizes multiple metrics simultaneously.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The comparison table in the lesson highlights that FunSearch evolves a single function (up to 10-20 lines of code), whereas AlphaEvolve evolves entire code files (up to hundreds of lines of code)."
+        },
+        {
+          "question": "What role does 'cyclical annealing' play in AlphaEvolve's search process?",
+          "options": [
+            {
+              "text": "It varies the clipping threshold between minimum and maximum values over a cycle to ensure valid bounds while allowing periodic expansion.",
+              "is_correct": true
+            },
+            {
+              "text": "It reduces the learning rate to zero after a fixed number of steps to stop training.",
+              "is_correct": false
+            },
+            {
+              "text": "It adds noise to the gradient updates to prevent the model from overfitting.",
+              "is_correct": false
+            },
+            {
+              "text": "It switches the programming language used for code generation every 2000 steps.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The text explains that cyclical annealing is used for the clipping threshold, employing a sinusoidal curve to vary the threshold between min and max values, ensuring the search remains within valid bounds while allowing for periodic expansion."
+        }
+      ],
+      "true_false": [
+        {
+          "statement": "AlphaEvolve has successfully improved the state-of-the-art for 14 different matrix multiplication algorithms.",
+          "is_true": true,
+          "explanation": "The lesson explicitly states: 'AlphaEvolve has successfully improved the state-of-the-art for 14 different matrix multiplication algorithms.'"
+        },
+        {
+          "statement": "AlphaEvolve relies on minimal context and only previous solutions to guide its search, similar to FunSearch.",
+          "is_true": false,
+          "explanation": "The comparison table indicates that while FunSearch uses 'minimal context (only previous solutions),' AlphaEvolve utilizes 'Rich context and feedback in prompts'."
+        },
+        {
+          "statement": "The discoveries made by AlphaEvolve are limited to matrix multiplication and have not addressed other open mathematical problems.",
+          "is_true": false,
+          "explanation": "The lesson states that the system has discovered new constructions for 'over 50 open problems,' demonstrating a general capability beyond just matrix multiplication."
+        }
+      ],
+      "matching": []
+    },
+    {
+      "lesson_title": "Optimizing Computational Infrastructure",
+      "mcq": [
+        {
+          "question": "How does AlphaEvolve's approach to code evolution differ from previous agents like FunSearch?",
+          "options": [
+            {
+              "text": "It evolves single functions using only Python code.",
+              "is_correct": false
+            },
+            {
+              "text": "It evolves entire code files and supports any programming language.",
+              "is_correct": true
+            },
+            {
+              "text": "It requires millions of LLM samples to function effectively.",
+              "is_correct": false
+            },
+            {
+              "text": "It is limited to evaluating candidates within 20 minutes on a single CPU.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "According to the comparison table in the text, previous agents like FunSearch evolved single functions in Python with limited code length, whereas AlphaEvolve evolves entire code files, supports any programming language, and can handle hundreds of lines of code."
+        },
+        {
+          "question": "What specific improvement did AlphaEvolve achieve regarding the Kissing Numbers problem?",
+          "options": [
+            {
+              "text": "It solved the problem for 24 dimensions.",
+              "is_correct": false
+            },
+            {
+              "text": "It improved the solution for the Minimum Overlap Problem set by Erdős.",
+              "is_correct": false
+            },
+            {
+              "text": "It discovered an improved construction for the problem in 11 dimensions.",
+              "is_correct": true
+            },
+            {
+              "text": "It reduced the number of multiplications for 4x4 matrices to 48.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The text explicitly states under 'Kissing Numbers and Overlap Problems' that AlphaEvolve discovered an improved construction for the Kissing Numbers problem in 11 dimensions."
+        },
+        {
+          "question": "Which of the following best describes the role of 'Grounded Evaluation' in the AlphaEvolve framework?",
+          "options": [
+            {
+              "text": "It allows the system to generate code without human intervention.",
+              "is_correct": false
+            },
+            {
+              "text": "It ensures accuracy by using code execution to filter out incorrect LLM suggestions.",
+              "is_correct": true
+            },
+            {
+              "text": "It replaces the need for Large Language Models in the evolution process.",
+              "is_correct": false
+            },
+            {
+              "text": "It limits the system to evaluating only single-metric optimization tasks.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The text explains that the LLM-directed evolution process is 'grounded using code execution and automatic evaluation,' which allows AlphaEvolve to 'filter out and avoid incorrect suggestions that may arise from the base LLM.'"
+        },
+        {
+          "question": "For the problem of packing 21 disjoint circles inside a rectangle of perimeter 4, what was the new state-of-the-art value found by AlphaEvolve?",
+          "options": [
+            {
+              "text": "2.364",
+              "is_correct": false
+            },
+            {
+              "text": "2.3658",
+              "is_correct": true
+            },
+            {
+              "text": "0.8962",
+              "is_correct": false
+            },
+            {
+              "text": "12.889266112",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The text states that for n=21 in the circle packing problem, AlphaEvolve improved the state of the art from 2.364 to 2.3658."
+        }
+      ],
+      "true_false": [
+        {
+          "statement": "AlphaEvolve requires millions of LLM samples to achieve high performance, similar to previous agents.",
+          "is_true": false,
+          "explanation": "The text states that unlike previous systems requiring millions of samples, AlphaEvolve achieves high performance with thousands of samples."
+        },
+        {
+          "statement": "AlphaEvolve improved the state of the art for 14 matrix multiplication algorithms, including a new algorithm for 4x4 complex-valued matrices using 48 multiplications.",
+          "is_true": true,
+          "explanation": "The text confirms that AlphaEvolve improved the SOTA for 14 matrix multiplication algorithms and specifically found an algorithm for 4x4 complex-valued matrices requiring only 48 multiplications, improving upon Strassen's algorithm."
+        },
+        {
+          "statement": "On approximately 20% of the mathematical problems tested, AlphaEvolve matched the best known constructions.",
+          "is_true": false,
+          "explanation": "The text indicates that AlphaEvolve matched the best known constructions on approximately 75% of the problems, while it surpassed the SOTA on approximately 20%."
+        }
+      ],
+      "matching": [
+        {
+          "instruction": "Match the AlphaEvolve achievement or feature with its corresponding description or statistic.",
+          "pairs": [
+            {
+              "left": "Circle Packing (n=21)",
+              "right": "Improved state of the art to 2.3658"
+            },
+            {
+              "left": "Step Function Construction",
+              "right": "Found 50 equally-spaced intervals with a lower bound of 0.8962"
+            },
+            {
+              "left": "2D Point Ratios",
+              "right": "Found 16 points with a ratio of approx. sqrt(12.889266112)"
+            },
+            {
+              "left": "4x4 Complex Matrices",
+              "right": "Discovered an algorithm using 48 multiplications"
+            },
+            {
+              "left": "Sample Efficiency",
+              "right": "Thousands of samples suffice"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson_title": "Evolutionary Database and Search Strategies",
+      "mcq": [
+        {
+          "question": "According to the lesson, what specific optimization technique was discovered that outperforms standard methods for 4x4 matrix multiplication?",
+          "options": [
+            {
+              "text": "A program that completes the task in 1/3 of the standard time.",
+              "is_correct": true
+            },
+            {
+              "text": "A program that doubles the speed of standard approaches.",
+              "is_correct": false
+            },
+            {
+              "text": "A program that reduces memory usage by 50%.",
+              "is_correct": false
+            },
+            {
+              "text": "A program that eliminates the need for weight decay.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The text states that a specific algorithm was discovered that multiplies 4x4 matrices significantly faster, specifically noted as 1/3 of the standard time."
+        },
+        {
+          "question": "In the context of virtual patient simulations, how did Event-Triggered (ET) strategies with Recursive Least Squares (RLS) compare to Time-Triggered (TT) strategies regarding battery efficiency?",
+          "options": [
+            {
+              "text": "ET strategies resulted in significantly lower final battery percentages than TT strategies.",
+              "is_correct": false
+            },
+            {
+              "text": "ET strategies demonstrated superior energy efficiency with final battery levels ranging from 39.91% to 57.37%, compared to TT levels as low as 9.02% to 16.06%.",
+              "is_correct": true
+            },
+            {
+              "text": "Both strategies resulted in identical final battery percentages.",
+              "is_correct": false
+            },
+            {
+              "text": "TT strategies were more efficient because they required fewer computed controls.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The source material explicitly states that ET strategies demonstrated superior energy efficiency, with final battery levels ranging from 39.91% to 57.37%, whereas TT with RLS resulted in final battery levels as low as 9.02% to 16.06%."
+        },
+        {
+          "question": "What is the primary function of 'cyclical annealing' as described in the implementation details of the optimization process?",
+          "options": [
+            {
+              "text": "To initialize the system with a smaller scale for low-rank solutions.",
+              "is_correct": false
+            },
+            {
+              "text": "To inject gradient noise that decreases linearly over time.",
+              "is_correct": false
+            },
+            {
+              "text": "To dynamically adjust clipping thresholds using a sinusoidal curve within defined cycles.",
+              "is_correct": true
+            },
+            {
+              "text": "To switch between hard and soft clipping based on the imaginary part of complex numbers.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The text explains that the system employs cyclical annealing for clipping thresholds, where a sinusoidal curve maps progress within a cycle to a multiplier, dynamically adjusting the threshold between minimum and maximum values."
+        },
+        {
+          "question": "Which metric showed a significant decrease when comparing Time-Triggered (TT) with RLS to TT without RLS in the provided data?",
+          "options": [
+            {
+              "text": "The number of computed controls.",
+              "is_correct": false
+            },
+            {
+              "text": "The percentage of time in hyperglycemia (>180 mg/dL).",
+              "is_correct": true
+            },
+            {
+              "text": "The final battery percentage.",
+              "is_correct": false
+            },
+            {
+              "text": "The average blood glucose level.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "According to the text and Table 2 data, the percentage of time in hyperglycemia (>180 mg/dL) decreased significantly from 29.9% (without RLS context implied in the comparison text) to 16.7% with RLS. The number of controls remained at 864 for TT in the table, and average BG increased slightly."
+        }
+      ],
+      "true_false": [
+        {
+          "statement": "The lesson states that the evolution of search algorithms focuses on discovering static solutions rather than evolving the algorithms themselves.",
+          "is_true": false,
+          "explanation": "The text explicitly describes a paradigm shift 'moving beyond the evolution of static solutions to the evolution of the search algorithms themselves'."
+        },
+        {
+          "statement": "Asynchronous pipeline implementation is identified as a critical factor for scaling evolutionary systems by preventing idle time and allowing parallel processing.",
+          "is_true": true,
+          "explanation": "The section on Scalability states that asynchronous pipelines ensure computational resources are utilized efficiently, preventing idle time, and are crucial for scaling these systems."
+        },
+        {
+          "statement": "In the virtual patient simulations, Event-Triggered (ET) strategies consistently required more computed controls than Time-Triggered (TT) strategies.",
+          "is_true": false,
+          "explanation": "The text states that 'ET strategies generally require fewer computed controls compared to TT,' citing an example where TT required 864 controls while ET required significantly fewer (e.g., 129 to 601)."
+        }
+      ],
+      "matching": []
+    },
+    {
+      "lesson_title": "Challenges in Automated Insulin Delivery Systems (AiDS)",
+      "mcq": [
+        {
+          "question": "According to the lesson, what was the observed change in the percentage of time spent in hypoglycemia (below 70 mg/dL) after implementing the Recursive Least Squares (RLS) control strategy?",
+          "options": [
+            {
+              "text": "It decreased from 29.9% to 16.7%.",
+              "is_correct": false
+            },
+            {
+              "text": "It increased from 2.58% to 5.8%.",
+              "is_correct": true
+            },
+            {
+              "text": "It remained constant at 2.58%.",
+              "is_correct": false
+            },
+            {
+              "text": "It dropped to 0% due to improved safety features.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Source 1 and Section 1.1 state that the percentage of time spent in hypoglycemia (below 70 mg/dL) increased from 2.58 ± 11 mg/dL to 5.8 ± 2 mg/dL following the implementation of the control strategy."
+        },
+        {
+          "question": "Which variable represents the rate of carbohydrates ingested in the compartmental model described in the lesson?",
+          "options": [
+            {
+              "text": "u",
+              "is_correct": false
+            },
+            {
+              "text": "x1",
+              "is_correct": false
+            },
+            {
+              "text": "r",
+              "is_correct": true
+            },
+            {
+              "text": "theta_1",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Section 1.2 and Source 6 explicitly define 'r' as the rate of carbohydrates ingested (g/min), while 'u' is the rate of exogenous insulin."
+        },
+        {
+          "question": "What is the primary function of the 'Virtual Patient' component within the Hardware-in-the-Loop (HIL) framework?",
+          "options": [
+            {
+              "text": "To physically administer insulin to a real human subject.",
+              "is_correct": false
+            },
+            {
+              "text": "To act as the biological system (plant) running in real-time to simulate physiological responses.",
+              "is_correct": true
+            },
+            {
+              "text": "To calculate the battery consumption of the physical controller.",
+              "is_correct": false
+            },
+            {
+              "text": "To optimize the learning rate of the AI algorithm.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Section 3.1 describes the 'Virtual Patient' as the UVA/Padova simulator acting as the 'plant' or biological system that runs in real-time, receiving insulin commands and sending back glucose readings."
+        },
+        {
+          "question": "What was the average battery level reached at the end of the simulation, indicating the impact of increased computational load?",
+          "options": [
+            {
+              "text": "100%",
+              "is_correct": false
+            },
+            {
+              "text": "75%",
+              "is_correct": false
+            },
+            {
+              "text": "48%",
+              "is_correct": true
+            },
+            {
+              "text": "12%",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Section 1.1 and Source 1 state that at the end of the simulation, battery levels reached an average of 48%, highlighting the trade-off between control improvements and power consumption."
+        },
+        {
+          "question": "Which of the following is NOT listed as a key parameter in the compartmental model for glucose regulation?",
+          "options": [
+            {
+              "text": "Hepatic autoregulation (theta_0)",
+              "is_correct": false
+            },
+            {
+              "text": "Insulin sensitivity (theta_1)",
+              "is_correct": false
+            },
+            {
+              "text": "Carbohydrate bioavailability (theta_2)",
+              "is_correct": false
+            },
+            {
+              "text": "Maximum insulin peak rate (theta_6)",
+              "is_correct": true
+            }
+          ],
+          "explanation": "Section 1.2 and Source 6 list parameters theta_0 through theta_5 (including hepatic autoregulation, insulin sensitivity, and carbohydrate bioavailability). There is no mention of a 'theta_6' or a parameter named 'Maximum insulin peak rate' in the provided text."
+        }
+      ],
+      "true_false": [
+        {
+          "statement": "The UVA/Padova simulator is used to test control strategies on human subjects directly to ensure immediate safety.",
+          "is_true": false,
+          "explanation": "Section 2.1 states that testing on human subjects directly is 'ethically risky and impractical,' which is why the UVA/Padova simulator is used as a virtual platform to evaluate algorithms before real-world deployment."
+        },
+        {
+          "statement": "The implementation of the RLS control strategy resulted in a reduction of the average glucose values from 158 mg/dL to 128 mg/dL.",
+          "is_true": true,
+          "explanation": "Section 1.1 and Source 1 confirm that the average glucose values dropped from 158 mg/dL to 128 mg/dL with the implementation of the control strategy."
+        },
+        {
+          "statement": "In the Hardware-in-the-Loop framework, the physical controller sends glucose readings to the virtual patient.",
+          "is_true": false,
+          "explanation": "Section 3.1 explains the data flow: the physical controller sends insulin commands (u) to the virtual patient, and the virtual patient sends back glucose readings (x1) to the controller."
+        }
+      ],
+      "matching": [
+        {
+          "instruction": "Match the model variable or parameter with its correct definition based on the lesson content.",
+          "pairs": [
+            {
+              "left": "x1",
+              "right": "Output model representing glycemia (mg/dL)"
+            },
+            {
+              "left": "u",
+              "right": "Rate of exogenous insulin (U/min)"
+            },
+            {
+              "left": "theta_1",
+              "right": "Insulin sensitivity (mg/dL/U)"
+            },
+            {
+              "left": "x4",
+              "right": "Glucose rate in the stomach (g/min)"
+            },
+            {
+              "left": "theta_0",
+              "right": "Hepatic autoregulation (1/min)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "lesson_title": "Real-Time Parameter Estimation with RLS",
+      "mcq": [
+        {
+          "question": "What is the primary function of Recursive Least Squares (RLS) in the context of Type 1 Diabetes Mellitus management described in the lesson?",
+          "options": [
+            {
+              "text": "To replace the need for insulin injections entirely by using static models.",
+              "is_correct": false
+            },
+            {
+              "text": "To provide real-time estimation of insulin sensitivity and adapt model parameters dynamically.",
+              "is_correct": true
+            },
+            {
+              "text": "To increase the computational load by running simulations on virtual patients only.",
+              "is_correct": false
+            },
+            {
+              "text": "To eliminate the need for Event-Triggered control strategies.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The lesson states that the primary function of RLS is the 'real-time estimation of insulin sensitivity' and that it allows the controller to 'adjust to variations in insulin sensitivity' unlike static models."
+        },
+        {
+          "question": "According to the comparative analysis, how did the percentage of Time in Range (70–180 mg/dL) change when RLS was added to Time-Triggered (TT) control?",
+          "options": [
+            {
+              "text": "It decreased from 91.08% to 75.97%.",
+              "is_correct": false
+            },
+            {
+              "text": "It remained constant at 75.97%.",
+              "is_correct": false
+            },
+            {
+              "text": "It increased from 75.97% to 91.08%.",
+              "is_correct": true
+            },
+            {
+              "text": "It increased from 69.86% to 76.72%.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The table in the 'Comparative Analysis: Time-Triggered (TT) Control' section shows that % Time in Range for 'TT without RLS' is 75.97% and for 'TT with RLS' is 91.08%."
+        },
+        {
+          "question": "What is the consequence of using a very high trigger threshold (e.g., ε = 5) in Event-Triggered (ET) control, even when RLS is active?",
+          "options": [
+            {
+              "text": "It significantly improves Time in Range to over 90%.",
+              "is_correct": false
+            },
+            {
+              "text": "It eliminates hyperglycemia completely.",
+              "is_correct": false
+            },
+            {
+              "text": "It leads to poor glucose regulation with a significant drop in Time in Range and a rise in hyperglycemia.",
+              "is_correct": true
+            },
+            {
+              "text": "It reduces the controller active time to 100%.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The lesson notes that for very high thresholds like ε = 5, 'TIR drops significantly (19.25% for ε=5), and hyperglycemia rises to 80.75%,' highlighting that the lack of frequent control updates negates RLS benefits."
+        },
+        {
+          "question": "Which control strategy demonstrated the lowest Standard Deviation (SD) for blood glucose levels, indicating tighter regulation?",
+          "options": [
+            {
+              "text": "Event-Triggered (ET) control with RLS",
+              "is_correct": false
+            },
+            {
+              "text": "Time-Triggered (TT) control without RLS",
+              "is_correct": false
+            },
+            {
+              "text": "Time-Triggered (TT) control with RLS",
+              "is_correct": true
+            },
+            {
+              "text": "Event-Triggered (ET) control with a threshold of ε = 0.1",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The 'Glycemic Stability' section states that 'TT with RLS shows a lower Standard Deviation (SD) of 30.5 ± 6.2 mg/dL compared to ET with RLS (48.5 ± 5.2 mg/dL).'"
+        }
+      ],
+      "true_false": [
+        {
+          "statement": "The introduction of RLS in Time-Triggered control resulted in a reduction of hypoglycemic episodes from 23.37% to 7.42%.",
+          "is_true": true,
+          "explanation": "The table in the lesson explicitly lists '% Hypoglycemia (<70 mg/dL)' as 23.37% for 'TT without RLS' and 7.42% for 'TT with RLS'."
+        },
+        {
+          "statement": "Event-Triggered control with RLS requires 100% controller active time, whereas Time-Triggered control only activates when necessary.",
+          "is_true": false,
+          "explanation": "The lesson states the opposite: 'TT with RLS' has 100.0% controller active time (continuous), while 'ET with RLS' has 57.8% active time (activated only when necessary)."
+        },
+        {
+          "statement": "In the Hardware-in-the-Loop (HIL) environment, the RLS algorithm operates by connecting a virtual T1DM patient with an artificial pancreas.",
+          "is_true": true,
+          "explanation": "The 'Implementation Context' section confirms that the algorithm operates within an HIL environment 'connecting a virtual T1DM patient (PC) with an artificial pancreas (embedded systems)'."
+        }
+      ],
+      "matching": []
+    },
+    {
+      "lesson_title": "Event-Triggered Model Predictive Control (ET-MPC)",
+      "mcq": [
+        {
+          "question": "What is the primary operational difference between Event-Triggered (ET) and Time-Triggered (TT) control strategies described in the lesson?",
+          "options": [
+            {
+              "text": "TT strategies activate only when specific physiological conditions are met, while ET strategies run on a fixed clock.",
+              "is_correct": false
+            },
+            {
+              "text": "ET strategies solve the optimization problem at fixed periodic intervals regardless of the system state.",
+              "is_correct": false
+            },
+            {
+              "text": "ET strategies activate the control algorithm only when specific conditions or events occur, whereas TT strategies operate on a fixed schedule.",
+              "is_correct": true
+            },
+            {
+              "text": "TT strategies are designed specifically for impulsive AiDS, while ET strategies are used for continuous glucose monitoring only.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The lesson states that unlike traditional Time-Triggered (TT) methods which operate on a fixed schedule, Event-Triggered (ET) MPC activates the control algorithm only when specific conditions are met."
+        },
+        {
+          "question": "According to the simulation results, what was the average battery retention level at the end of the simulation for the ET-MPC strategy?",
+          "options": [
+            {
+              "text": "29.9%",
+              "is_correct": false
+            },
+            {
+              "text": "128%",
+              "is_correct": false
+            },
+            {
+              "text": "5.8%",
+              "is_correct": false
+            },
+            {
+              "text": "48%",
+              "is_correct": true
+            }
+          ],
+          "explanation": "Source 5 and the lesson content explicitly state that 'the battery levels at the end of the simulation reached an average of 48%.' The other numbers correspond to hypoglycemia percentages, average glucose levels, or hyperglycemia percentages."
+        },
+        {
+          "question": "Which variables are considered by the optimization process when the event-trigger algorithm is activated, as described in the implementation of Algorithm 1?",
+          "options": [
+            {
+              "text": "Only the current glucose level and the last insulin dose.",
+              "is_correct": false
+            },
+            {
+              "text": "State variables, control inputs, disturbances, and estimated parameters.",
+              "is_correct": true
+            },
+            {
+              "text": "Only the estimated insulin sensitivity parameter and the time of day.",
+              "is_correct": false
+            },
+            {
+              "text": "The patient's age, weight, and historical meal data.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Source 7 and the lesson content list the variables considered during the optimization process as: State variables (x, xa, xt), Control inputs (ux, ua, ut), Disturbances (d), and Estimated parameters (θ̂)."
+        },
+        {
+          "question": "How did the implementation of ET-MPC affect the percentage of time spent in hyperglycemia (above 180 mg/dL)?",
+          "options": [
+            {
+              "text": "It increased from 2.58% to 5.8%.",
+              "is_correct": false
+            },
+            {
+              "text": "It remained unchanged at 29.9%.",
+              "is_correct": false
+            },
+            {
+              "text": "It decreased from 29.9% to 16.7%.",
+              "is_correct": true
+            },
+            {
+              "text": "It decreased from 158 mg/dL to 128 mg/dL.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Source 5 and the lesson content state that 'the percentage of time in hyperglycemia (above 180 mg/dL) decreased from 29.9% to 16.7%.' The other options refer to hypoglycemia statistics or average glucose levels."
+        }
+      ],
+      "true_false": [
+        {
+          "statement": "The Event-Triggered (ET) strategy increases the number of optimal insulin dosage computations to ensure tighter glucose control.",
+          "is_true": false,
+          "explanation": "The lesson states that the primary goal of the ET strategy is to 'decrease the number of optimal insulin dosage computations' to lower energy expenditure, not increase them."
+        },
+        {
+          "statement": "In the ET-MPC framework, real-time insulin sensitivity parameter estimation is coupled directly to the event-trigger algorithm.",
+          "is_true": true,
+          "explanation": "Source 7 and the lesson content confirm that 'The real-time insulin sensitivity parameter estimation is also coupled to the event-trigger algorithm' to ensure updates occur when clinically necessary."
+        },
+        {
+          "statement": "The reduction in battery consumption achieved by ET-MPC comes at the cost of increased time in hyperglycemia.",
+          "is_true": false,
+          "explanation": "The lesson explicitly states that the energy efficiency 'does not compromise glucose control; rather, it enhances it by reducing average glucose levels and time in hyperglycemia'."
+        }
+      ],
+      "matching": []
+    },
+    {
+      "lesson_title": "System Integration and Future Directions",
+      "mcq": [
+        {
+          "question": "What was the primary outcome regarding battery levels for the Threshold-based (TT) strategy compared to the Event-Triggered (ET) strategy in the virtual patient simulations?",
+          "options": [
+            {
+              "text": "TT strategy resulted in critically low battery levels (9-16%), while ET strategy preserved significantly more battery (approx. 39-57%).",
+              "is_correct": true
+            },
+            {
+              "text": "Both strategies resulted in similar battery depletion, averaging around 25% remaining.",
+              "is_correct": false
+            },
+            {
+              "text": "The ET strategy drained the battery faster, leaving only 10-15% remaining, while TT preserved 48%.",
+              "is_correct": false
+            },
+            {
+              "text": "The TT strategy maintained 100% battery life, while the ET strategy depleted to 0%.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "According to the 'Battery Consumption' section and Table 1, the TT strategy resulted in final battery levels ranging from 9.02% to 16.06%, whereas the ET strategy resulted in levels ranging from 39.91% to 57.37%."
+        },
+        {
+          "question": "How did the implementation of the Event-Triggered (ET) strategy affect the number of computed controls (events) compared to the Threshold-based (TT) strategy?",
+          "options": [
+            {
+              "text": "The ET strategy required significantly fewer controls, ranging from 389 to 601, compared to a constant 864 for the TT strategy.",
+              "is_correct": true
+            },
+            {
+              "text": "The ET strategy required more controls, averaging over 1000 events per patient.",
+              "is_correct": false
+            },
+            {
+              "text": "Both strategies required exactly 864 computed controls for all virtual patients.",
+              "is_correct": false
+            },
+            {
+              "text": "The TT strategy required fewer controls (389-601) while the ET strategy required a constant 864.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The section 'Computed Controls (Events)' states that TT with RLS consistently required 864 controls, while ET with RLS required significantly fewer, ranging from 389 to 601 events depending on the patient."
+        },
+        {
+          "question": "What is the fundamental conflict identified in the system integration regarding the Recursive Least Squares (RLS) method?",
+          "options": [
+            {
+              "text": "The conflict between achieving offset-free control (precision) and the high computational load required by RLS, which depletes battery life.",
+              "is_correct": true
+            },
+            {
+              "text": "The conflict between using a Raspberry Pi controller and the inability to simulate virtual patient models.",
+              "is_correct": false
+            },
+            {
+              "text": "The conflict between the ET strategy causing severe hypoglycemia and the TT strategy causing hyperglycemia.",
+              "is_correct": false
+            },
+            {
+              "text": "The conflict between the need for adaptive thresholding and the inability to decouple estimation from control actions.",
+              "is_correct": false
+            }
+          ],
+          "explanation": "The section 'Current Limitations' explicitly identifies the conflict between 'offset-free control' and the 'Recursive Least Squares (RLS)' estimation method, noting that the high frequency of calculations required for precision drains the battery rapidly."
+        },
+        {
+          "question": "Which future research direction is proposed to separate the state estimation process from the control action calculation?",
+          "options": [
+            {
+              "text": "Decoupled Estimation",
+              "is_correct": true
+            },
+            {
+              "text": "Adaptive Thresholding",
+              "is_correct": false
+            },
+            {
+              "text": "Static Thresholding",
+              "is_correct": false
+            },
+            {
+              "text": "Matrix Multiplication Optimization",
+              "is_correct": false
+            }
+          ],
+          "explanation": "Under 'Future Research Directions', the text states that 'Decoupled Estimation' techniques aim to 'Separate the state estimation process from the control action calculation' to reduce computational burden."
+        }
+      ],
+      "true_false": [
+        {
+          "statement": "The implementation of the Event-Triggered (ET) strategy resulted in a slight increase in the percentage of time spent in hypoglycemia (below 70 mg/dL) compared to the Threshold-based (TT) strategy.",
+          "is_true": true,
+          "explanation": "The 'Hypoglycemia Risks' section states that the percentage of time in hypoglycemia increased slightly from 2.58 ± 11 mg/dL (TT) to 5.8 ± 2 mg/dL (ET)."
+        },
+        {
+          "statement": "The Threshold-based (TT) strategy demonstrated a higher controller active time (100%) compared to the Event-Triggered (ET) strategy (57.8%).",
+          "is_true": true,
+          "explanation": "The 'Control Activity' section confirms that the controller active time for the TT strategy was 100.0 ± 0.0%, while for the ET strategy it was reduced to 57.8 ± 0.1%."
+        },
+        {
+          "statement": "Future research directions suggest abandoning the Recursive Least Squares (RLS) method entirely to solve the battery consumption issue.",
+          "is_true": false,
+          "explanation": "The text does not suggest abandoning RLS. Instead, it proposes 'Decoupled Estimation' to reduce the computational burden of RLS and 'Adaptive Thresholding' to optimize the balance, aiming to retain the glycemic benefits of RLS while improving efficiency."
+        }
+      ],
+      "matching": []
+    }
+  ]
+}
