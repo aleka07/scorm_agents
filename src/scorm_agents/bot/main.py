@@ -7,10 +7,20 @@ import sys
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.types import BotCommand
 
 from scorm_agents.bot.config import get_bot_settings
+from scorm_agents.bot.db import init_db
+from scorm_agents.bot.handlers.commands import commands_router
+from scorm_agents.bot.handlers.registration import registration_router
 
 logger = logging.getLogger(__name__)
+
+_BOT_COMMANDS = [
+    BotCommand(command="start", description="Начать / регистрация"),
+    BotCommand(command="menu", description="Главное меню"),
+    BotCommand(command="help", description="Помощь"),
+]
 
 
 async def main() -> None:
@@ -32,21 +42,30 @@ async def main() -> None:
     )
     dp = Dispatcher()
 
-    # ── Register routers (added in Plan 1.2) ─────────────────────────
-    # from scorm_agents.bot.handlers.registration import registration_router
-    # from scorm_agents.bot.handlers.commands import commands_router
-    # dp.include_router(registration_router)
-    # dp.include_router(commands_router)
+    # ── Register routers ─────────────────────────────────────────────
+    dp.include_router(registration_router)
+    dp.include_router(commands_router)
 
     # ── Startup hook ─────────────────────────────────────────────────
     @dp.startup()
     async def on_startup() -> None:
+        # Initialize database
+        db = await init_db(settings.db_path)
+        dp["db"] = db  # available to handlers via middleware/data
+        logger.info("Database initialized: %s", settings.db_path)
+
+        # Register bot commands with Telegram
+        await bot.set_my_commands(_BOT_COMMANDS)
+
         me = await bot.get_me()
         logger.info("Bot started: @%s (id=%d)", me.username, me.id)
 
     # ── Shutdown hook ────────────────────────────────────────────────
     @dp.shutdown()
     async def on_shutdown() -> None:
+        if "db" in dp:
+            await dp["db"].close()
+            logger.info("Database connection closed.")
         logger.info("Bot shutting down…")
 
     logger.info("Starting polling…")
