@@ -21,15 +21,15 @@
   --color-text-muted: #9ca3af;
   --color-heading: #1a1a2e;
 
-  /* Accent — rich teal/emerald */
-  --color-accent: #0d9488;
-  --color-accent-hover: #0f766e;
-  --color-accent-subtle: rgba(13, 148, 136, 0.08);
-  --color-accent-glow: rgba(13, 148, 136, 0.15);
+  /* Accent — rich teal/emerald (WCAG AA on #fafaf8) */
+  --color-accent: #0f766e;
+  --color-accent-hover: #115e59;
+  --color-accent-subtle: rgba(15, 118, 110, 0.08);
+  --color-accent-glow: rgba(15, 118, 110, 0.15);
 
   /* Status colors — adjusted for light backgrounds */
-  --color-success: #16a34a;
-  --color-success-bg: rgba(22, 163, 74, 0.08);
+  --color-success: #15803d;
+  --color-success-bg: rgba(21, 128, 61, 0.08);
   --color-error: #dc2626;
   --color-error-bg: rgba(220, 38, 38, 0.06);
   --color-warning: #d97706;
@@ -157,7 +157,7 @@ body {
 
 .objectives-box {
   background: var(--color-accent-subtle);
-  border: 1px solid rgba(13, 148, 136, 0.18);
+  border: 1px solid rgba(15, 118, 110, 0.18);
   border-radius: var(--radius-lg);
   padding: var(--space-lg);
   margin-bottom: var(--space-2xl);
@@ -571,7 +571,7 @@ body {
   display: block;
   background: var(--color-success-bg);
   color: var(--color-success);
-  border: 1px solid rgba(22, 163, 74, 0.2);
+  border: 1px solid rgba(21, 128, 61, 0.2);
 }
 
 .feedback.incorrect {
@@ -644,7 +644,7 @@ body {
 .score-badge.passed {
   background: var(--color-success-bg);
   color: var(--color-success);
-  border: 1px solid rgba(22, 163, 74, 0.2);
+  border: 1px solid rgba(21, 128, 61, 0.2);
 }
 
 .score-badge.failed {
@@ -663,7 +663,7 @@ body {
 .btn-submit {
   display: inline-block;
   padding: var(--space-md) var(--space-2xl);
-  background: linear-gradient(135deg, var(--color-accent), #0891b2);
+  background: linear-gradient(135deg, var(--color-accent), #0e7490);
   color: #fff;
   font-size: var(--text-base);
   font-weight: 700;

@@ -39,3 +39,5 @@ SCORM_LANGFUSE_ENABLED=true
 
 ## Blockers
 - None
+
+Always use `uv` — activate with `uv venv` before running commands.
