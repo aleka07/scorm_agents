@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T17:08
-> **Current Phase**: 4 (completed)
-> **Status**: Phase 4 complete — light theme deployed
+> **Last Updated**: 2026-03-11T17:10
+> **Current Phase**: 5 (planning)
+> **Status**: Phase 5 planned — 2 plans created
 
 ## Current Position
 - **Milestone**: v1.1 — Observability & UX
-- **Phase**: 4 — Light Theme for Generated SCORM Courses (completed)
-- **Status**: All tasks complete, WCAG AA verified
+- **Phase**: 5 — Integration Testing & Verification (planning complete)
+- **Status**: 2 plans created, ready for execution
 
 ## What Is Done
 - Phase 1 ✅ Complete: Pipeline transparency / progress visibility
@@ -18,6 +18,9 @@
 - Phase 4 ✅ Complete: Light theme for SCORM courses
   - Plan 4.1: CSS design tokens rewritten (warm off-white, deep charcoal text, teal accents)
   - WCAG AA contrast verified programmatically — all color pairs pass 4.5:1
+- Phase 5 📋 Planned:
+  - Plan 5.1 (wave 1): V1.1 integration test suite — 6 offline tests
+  - Plan 5.2 (wave 2): Live E2E pipeline with `--langfuse` + `--goal` + visual verification
 
 ## Langfuse Credentials
 ```
@@ -36,9 +39,11 @@ SCORM_LANGFUSE_ENABLED=true
 - MinIO: localhost:9090
 - Login: admin@example.com (created during setup)
 
+## Environment Notes
+- Always use `uv` for virtual environments and running commands
+
 ## Next Steps
-1. `/plan 5` — Plan Phase 5 (Integration Testing & Verification)
-2. `/execute 5` — Execute Phase 5
+1. `/execute 5` — Execute Phase 5
 
 ## Blockers
 - None
