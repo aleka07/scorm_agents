@@ -88,6 +88,20 @@ def create(
     for s in result.summaries:
         typer.echo(f"  📋 {s.doc_name} ({s.method})")
 
+    # --- Interactive Goal Collection ---
+    if not goal and not config:
+        typer.echo("\n📋 Enter learning goals to guide the course structure.")
+        typer.echo("   (Enter one per line, blank line to finish, or press Enter to skip)\n")
+        collected_goals: list[str] = []
+        while True:
+            line = typer.prompt("  Goal", default="", show_default=False)
+            if not line:
+                break
+            collected_goals.append(line)
+        if collected_goals:
+            goal = collected_goals
+            typer.echo(f"\n🎯 Goals: {', '.join(goal)}")
+
     # --- Stage 2: Architect Agent ---
     try:
         arch_tracker = create_stage_tracker(StageType.ARCHITECT, reporter)
