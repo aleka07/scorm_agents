@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import logging
+import re
 
 from aiogram import Router, types
+from aiogram.enums import ParseMode
 from aiogram.filters import Command
 
 from scorm_agents.bot.agent import stream_response
@@ -18,6 +21,38 @@ conversation_router = Router(name="conversation")
 
 # Telegram message character limit
 _TG_MAX_LEN = 4096
+
+
+def _md_to_html(text: str) -> str:
+    """Convert common Markdown formatting to Telegram-safe HTML.
+
+    Handles: **bold**, *italic*, `inline code`, ```code blocks```,
+    and escapes HTML special characters.
+    """
+    # First, escape HTML entities in the raw text
+    text = html.escape(text)
+
+    # Code blocks (```...```) → <pre>...</pre>  (must come before inline code)
+    text = re.sub(
+        r"```(?:\w+)?\n?(.*?)```",
+        r"<pre>\1</pre>",
+        text,
+        flags=re.DOTALL,
+    )
+
+    # Inline code (`...`) → <code>...</code>
+    text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
+
+    # Bold (**...**) → <b>...</b>
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+
+    # Italic (*...*) → <i>...</i>  (only single asterisks, not inside bold)
+    text = re.sub(r"(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)", r"<i>\1</i>", text)
+
+    # Markdown headers (### Title) → <b>Title</b>
+    text = re.sub(r"^#{1,6}\s+(.+)$", r"<b>\1</b>", text, flags=re.MULTILINE)
+
+    return text
 
 
 def _split_message(text: str, max_len: int = _TG_MAX_LEN) -> list[str]:
@@ -60,8 +95,8 @@ async def handle_conversation(message: types.Message, db) -> None:
 
     settings = get_bot_settings()
 
-    # Send initial "thinking" indicator
-    sent = await message.answer("⏳")
+    # Send initial "thinking" indicator — no parse_mode for plain emoji
+    sent = await message.answer("⏳", parse_mode=None)
 
     try:
         accumulated = ""
@@ -78,9 +113,9 @@ async def handle_conversation(message: types.Message, db) -> None:
             # Edit message every ~15 tokens or every stream_edit_interval seconds
             if token_count % 15 == 0 or elapsed >= settings.stream_edit_interval:
                 try:
-                    # Truncate display if exceeding Telegram limit
+                    # During streaming, send as plain text (partial MD is unparseable)
                     display = accumulated[:_TG_MAX_LEN]
-                    await sent.edit_text(display)
+                    await sent.edit_text(display, parse_mode=None)
                     last_edit_time = now
                 except Exception:
                     # "message not modified" or rate-limit — safe to ignore
@@ -92,16 +127,24 @@ async def handle_conversation(message: types.Message, db) -> None:
             )
             return
 
-        # Final edit with the complete response
-        chunks = _split_message(accumulated)
+        # Convert final Markdown to HTML and send
+        formatted = _md_to_html(accumulated)
+        chunks = _split_message(formatted)
         try:
-            await sent.edit_text(chunks[0])
+            await sent.edit_text(chunks[0], parse_mode=ParseMode.HTML)
         except Exception:
-            pass
+            # Fallback: send as plain text if HTML parsing fails
+            try:
+                await sent.edit_text(accumulated[:_TG_MAX_LEN], parse_mode=None)
+            except Exception:
+                pass
 
         # Send remaining chunks as new messages
         for chunk in chunks[1:]:
-            await message.answer(chunk)
+            try:
+                await message.answer(chunk, parse_mode=ParseMode.HTML)
+            except Exception:
+                await message.answer(chunk, parse_mode=None)
 
     except Exception:
         logger.exception("Error streaming LLM response for user %d", user_id)
