@@ -12,6 +12,7 @@ from aiogram.types import BotCommand
 from scorm_agents.bot.config import get_bot_settings
 from scorm_agents.bot.db import init_db
 from scorm_agents.bot.handlers.commands import commands_router
+from scorm_agents.bot.handlers.conversation import conversation_router
 from scorm_agents.bot.handlers.registration import registration_router
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ async def main() -> None:
     # ── Register routers ─────────────────────────────────────────────
     dp.include_router(registration_router)
     dp.include_router(commands_router)
+    dp.include_router(conversation_router)  # LAST — catches all free-text
 
     # ── Startup hook ─────────────────────────────────────────────────
     @dp.startup()
