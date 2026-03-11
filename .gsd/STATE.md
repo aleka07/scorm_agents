@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T16:55
-> **Current Phase**: 4 (planned)
-> **Status**: Phase 4 planned — ready for execution
+> **Last Updated**: 2026-03-11T17:08
+> **Current Phase**: 4 (completed)
+> **Status**: Phase 4 complete — light theme deployed
 
 ## Current Position
 - **Milestone**: v1.1 — Observability & UX
-- **Phase**: 4 — Light Theme for Generated SCORM Courses (planned)
-- **Status**: Planning complete — 1 plan created, ready for `/execute 4`
+- **Phase**: 4 — Light Theme for Generated SCORM Courses (completed)
+- **Status**: All tasks complete, WCAG AA verified
 
 ## What Is Done
 - Phase 1 ✅ Complete: Pipeline transparency / progress visibility
@@ -15,6 +15,9 @@
 - Phase 3 ✅ Complete: User-defined course goals
   - Plan 3.1 (wave 1): `--goal` CLI flag + `build_system_prompt()` + architect prompt injection
   - Plan 3.2 (wave 2): Interactive goal prompt + 4 unit tests (23 total tests pass)
+- Phase 4 ✅ Complete: Light theme for SCORM courses
+  - Plan 4.1: CSS design tokens rewritten (warm off-white, deep charcoal text, teal accents)
+  - WCAG AA contrast verified programmatically — all color pairs pass 4.5:1
 
 ## Langfuse Credentials
 ```
@@ -34,10 +37,8 @@ SCORM_LANGFUSE_ENABLED=true
 - Login: admin@example.com (created during setup)
 
 ## Next Steps
-1. `/plan 4` — Plan Phase 4 (Light Theme for SCORM courses)
-2. `/execute 4` — Execute Phase 4
+1. `/plan 5` — Plan Phase 5 (Integration Testing & Verification)
+2. `/execute 5` — Execute Phase 5
 
 ## Blockers
 - None
-
-Always use `uv` — activate with `uv venv` before running commands.

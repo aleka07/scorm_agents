@@ -34,7 +34,7 @@ Enhance the pipeline with observability, transparency, user guidance, and visual
 **Objective**: Add `--goal` CLI flag and interactive prompt for learning objectives. Pass goals to Architect Agent system prompt so it prioritizes relevant topics, scopes modules to stated objectives, and filters irrelevant document content. Validate that course structures reflect user intent.
 
 ### Phase 4: Light Theme for Generated SCORM Courses
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Redesign SCORM HTML templates to use a clean, professional light color scheme by default. Update `style.css` and Jinja2 templates. Ensure readability, accessibility (WCAG AA contrast), and corporate-appropriate aesthetics. Optionally support `--theme` flag for dark mode.
 
 ### Phase 5: Integration Testing & Verification
