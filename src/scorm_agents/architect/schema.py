@@ -108,7 +108,11 @@ class CourseStructure:
         for m in raw.get("modules", []):
             lessons = []
             for l in m.get("lessons", []):
-                objs = [LearningObjective(**o) for o in l.get("objectives", [])]
+                objs = [
+                    LearningObjective(text=o) if isinstance(o, str)
+                    else LearningObjective(**o)
+                    for o in l.get("objectives", [])
+                ]
                 lessons.append(
                     Lesson(
                         title=l.get("title", ""),

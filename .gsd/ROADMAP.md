@@ -9,9 +9,9 @@ Enhance the pipeline with observability, transparency, user guidance, and visual
 
 ## Must-Haves
 - [x] Architect Agent accepts user-defined course goals / topic guidance (`--goal` flag or interactive prompt)
-- [ ] Langfuse tracing on all LLM calls, tool invocations, retrieval queries, and reranking steps
-- [ ] Light theme as default for generated SCORM HTML pages
-- [ ] Structured real-time progress output during pipeline execution
+- [x] Langfuse tracing on all LLM calls, tool invocations, retrieval queries, and reranking steps
+- [x] Light theme as default for generated SCORM HTML pages
+- [x] Structured real-time progress output during pipeline execution
 
 ## Nice-to-Haves
 - [ ] Langfuse cost tracking per pipeline run
@@ -38,5 +38,5 @@ Enhance the pipeline with observability, transparency, user guidance, and visual
 **Objective**: Redesign SCORM HTML templates to use a clean, professional light color scheme by default. Update `style.css` and Jinja2 templates. Ensure readability, accessibility (WCAG AA contrast), and corporate-appropriate aesthetics. Optionally support `--theme` flag for dark mode.
 
 ### Phase 5: Integration Testing & Verification
-**Status**: ⬜ Not Started
-**Objective**: End-to-end validation of all v1.1 features. Verify Langfuse traces appear in dashboard, progress output is correct, goal-guided architect produces focused structures, and light theme renders properly in browser and Chamilo LMS.
+**Status**: ✅ Complete
+**Objective**: End-to-end validation of all v1.1 features. Verified Langfuse traces appear in dashboard, progress output is correct, goal-guided architect produces focused structures, and light theme renders properly. Live E2E with `lets-go.pdf` passed all checks.

@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T17:10
-> **Current Phase**: 5 (planning)
-> **Status**: Phase 5 planned — 2 plans created
+> **Last Updated**: 2026-03-11T17:35
+> **Current Phase**: 5 (complete)
+> **Status**: Milestone v1.1 complete — all 5 phases done
 
 ## Current Position
-- **Milestone**: v1.1 — Observability & UX
-- **Phase**: 5 — Integration Testing & Verification (planning complete)
-- **Status**: 2 plans created, ready for execution
+- **Milestone**: v1.1 — Observability & UX ✅ Complete
+- **Phase**: 5 — Integration Testing & Verification (complete)
+- **Status**: All phases verified and complete
 
 ## What Is Done
 - Phase 1 ✅ Complete: Pipeline transparency / progress visibility
@@ -18,9 +18,12 @@
 - Phase 4 ✅ Complete: Light theme for SCORM courses
   - Plan 4.1: CSS design tokens rewritten (warm off-white, deep charcoal text, teal accents)
   - WCAG AA contrast verified programmatically — all color pairs pass 4.5:1
-- Phase 5 📋 Planned:
-  - Plan 5.1 (wave 1): V1.1 integration test suite — 6 offline tests
-  - Plan 5.2 (wave 2): Live E2E pipeline with `--langfuse` + `--goal` + visual verification
+- Phase 5 ✅ Complete: Integration testing & verification
+  - Plan 5.1 (wave 1): 6 offline integration tests — all pass (29 total)
+  - Plan 5.2 (wave 2): Live E2E with `lets-go.pdf` — 3 modules, 10 lessons, 77 questions, 11m 32s
+  - Bug fix: `_from_dict` now handles string objectives from LLM
+  - Langfuse traces confirmed in dashboard
+  - Light theme ZIP validated
 
 ## Langfuse Credentials
 ```
@@ -43,7 +46,7 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Next Steps
-1. `/execute 5` — Execute Phase 5
+1. `/complete-milestone` — Mark milestone v1.1 as complete
 
 ## Blockers
 - None
