@@ -26,6 +26,7 @@ def create(
     langfuse: bool | None = typer.Option(
         None, "--langfuse/--no-langfuse", help="Enable/disable Langfuse tracing"
     ),
+    goal: list[str] | None = typer.Option(None, "--goal", help="Learning goal(s) to guide the architect (repeatable)"),
 ) -> None:
     """Create a SCORM course from a folder of documents."""
     import asyncio
@@ -58,6 +59,8 @@ def create(
     typer.echo(f"📄 Documents: {docs}")
     typer.echo(f"📦 Output: {output}")
     typer.echo(f"🎯 Mastery: {mastery_score}%")
+    if goal:
+        typer.echo(f"🎯 Goals: {', '.join(goal)}")
 
     # Langfuse tracing setup
     from scorm_agents.tracing import get_langfuse_handler, get_trace_url
@@ -99,7 +102,7 @@ def create(
         else:
             # Run Architect Agent with interactive review
             arch_tracker.start("Architect Agent analyzing documents...")
-            structure = _interactive_architect_loop(settings, reporter, doc_ids=doc_ids, callbacks=callbacks)
+            structure = _interactive_architect_loop(settings, reporter, doc_ids=doc_ids, callbacks=callbacks, goals=goal)
 
         # Save approved structure
         output.mkdir(parents=True, exist_ok=True)
@@ -220,7 +223,7 @@ def package(
     typer.echo(f"\n🎉 Done! Upload {zip_path.name} to your LMS.")
 
 
-def _interactive_architect_loop(settings, on_progress, doc_ids: list[str] | None = None, callbacks: list | None = None) -> "CourseStructure":
+def _interactive_architect_loop(settings, on_progress, doc_ids: list[str] | None = None, callbacks: list | None = None, goals: list[str] | None = None) -> "CourseStructure":
     """Run the Architect Agent and let the user approve/modify the result."""
     import asyncio
 
@@ -238,7 +241,7 @@ def _interactive_architect_loop(settings, on_progress, doc_ids: list[str] | None
                     status="progress",
                     message=msg,
                 ))
-        structure = asyncio.run(run_architect(settings, on_message=_architect_msg_adapter, doc_ids=doc_ids, callbacks=callbacks))
+        structure = asyncio.run(run_architect(settings, on_message=_architect_msg_adapter, doc_ids=doc_ids, callbacks=callbacks, goals=goals))
 
         typer.echo("\n── Proposed Course Structure ──")
         _display_structure(structure)

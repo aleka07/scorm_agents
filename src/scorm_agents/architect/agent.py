@@ -69,11 +69,36 @@ Output ONLY the JSON block as your final answer — no additional commentary.
 """
 
 
+def build_system_prompt(goals: list[str] | None = None) -> str:
+    """Build the architect system prompt, optionally augmented with learning goals.
+
+    Args:
+        goals: Optional list of user-defined learning goals.
+
+    Returns:
+        The system prompt string (SYSTEM_PROMPT unchanged when no goals).
+    """
+    if not goals:
+        return SYSTEM_PROMPT
+
+    numbered = "\n".join(f"{i}. {g}" for i, g in enumerate(goals, 1))
+    goals_section = (
+        "\n\n## User-Defined Learning Goals\n\n"
+        "The user has specified the following learning goals for this course.\n"
+        "You MUST prioritise these topics when structuring the course:\n\n"
+        f"{numbered}\n\n"
+        "Focus modules and lessons on content that directly addresses these goals.\n"
+        "Filter out document content that is not relevant to these objectives."
+    )
+    return SYSTEM_PROMPT + goals_section
+
+
 async def run_architect(
     settings: Settings,
     on_message: Callable[[str], None] | None = None,
     doc_ids: list[str] | None = None,
     callbacks: list | None = None,
+    goals: list[str] | None = None,
 ) -> CourseStructure:
     """Run the Architect Agent to explore documents and propose a course structure.
 
@@ -82,6 +107,8 @@ async def run_architect(
         on_message: Optional callback for progress updates (called with each
             intermediate agent message for CLI display).
         doc_ids: Optional list of doc_ids to scope tools to.
+        callbacks: Optional LangChain callbacks (e.g. Langfuse handler).
+        goals: Optional user-defined learning goals to inject into the prompt.
 
     Returns:
         Proposed CourseStructure.
@@ -92,15 +119,23 @@ async def run_architect(
     llm = create_llm(settings, callbacks=callbacks)
     tools = create_architect_tools(settings, doc_ids=doc_ids)
 
+    prompt = build_system_prompt(goals)
+
     agent = create_react_agent(
         model=llm,
         tools=tools,
-        prompt=SYSTEM_PROMPT,
+        prompt=prompt,
     )
+
+    # Build the human message — mention goals if provided
+    if goals:
+        human_content = f"Explore the documents and design a course structure focused on: {', '.join(goals)}"
+    else:
+        human_content = "Explore the documents and design a course structure."
 
     config = {"callbacks": callbacks} if callbacks else {}
     result = await agent.ainvoke(
-        {"messages": [HumanMessage(content="Explore the documents and design a course structure.")]},
+        {"messages": [HumanMessage(content=human_content)]},
         config=config,
     )
 
