@@ -57,8 +57,10 @@ class RerankerClient:
         """
         top_n = top_n or self.top_n
 
+        # vLLM serves Score API at /score (not /v1/score)
+        score_url = self.base_url.replace("/v1", "") + "/score"
         response = await self._client.post(
-            f"{self.base_url}/score",
+            score_url,
             json={
                 "model": self.model,
                 "text_1": query,
