@@ -46,6 +46,10 @@ class BotSettings(BaseSettings):
     conversation_history_limit: int = 20  # last N messages for context
     stream_edit_interval: float = 1.5  # seconds between Telegram message edits
 
+    # Queue / upload settings
+    queue_workers: int = 1  # concurrent pipeline jobs (keep at 1 to prevent vLLM collapse)
+    upload_dir: str = "./data/uploads"  # temp storage for uploaded documents
+
 
 def get_bot_settings() -> BotSettings:
     """Create and return a BotSettings instance."""

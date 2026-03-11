@@ -139,7 +139,9 @@ scorm-agents create --docs ./company_docs/ --mastery-score 80 --output ./output/
 
 ## Parallelism Strategy
 
-vLLM handles concurrent requests efficiently via continuous batching. The pipeline maximizes parallelism at every stage:
+vLLM handles concurrent requests efficiently via continuous batching. **Within a single pipeline run**, stages maximize parallelism. **Across users/requests**, a task queue enforces sequential execution to prevent resource collapse.
+
+### Intra-Pipeline Parallelism (within one course generation)
 
 | Stage | Strategy | Sequential? |
 |-------|----------|-------------|
@@ -153,6 +155,17 @@ vLLM handles concurrent requests efficiently via continuous batching. The pipeli
 | **SCORM Packaging** | ZIP assembly (fast, single-threaded) | Sequential |
 
 Python `asyncio` with `aiohttp` for LLM calls; `asyncio.gather()` / `asyncio.TaskGroup` for fan-out. LangGraph's `Send` API for parallel lesson processing.
+
+### Inter-Request Queue (across users)
+
+| Concern | Strategy |
+|---------|----------|
+| **Queue type** | `asyncio.Queue` — FIFO, in-process |
+| **Concurrency** | 1 worker (sequential) by default; configurable via `SCORM_QUEUE_WORKERS` |
+| **Why not parallel** | A single pipeline run already saturates vLLM (parallel writer + assessment). Running 2+ pipelines simultaneously causes OOM / extreme latency |
+| **Queue position** | Users see their position in the queue and estimated wait time |
+| **Failure isolation** | Failed jobs don't block the queue; errors reported to the requesting user, next job starts |
+| **Persistence** | Job metadata in SQLite (`jobs` table: id, user_id, status, queue_position, created_at, started_at, completed_at) |
 
 ## Constraints
 

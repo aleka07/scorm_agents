@@ -40,12 +40,6 @@ async def cmd_help(message: types.Message) -> None:
 # ── Inline button callbacks ──────────────────────────────────────────
 
 
-@commands_router.callback_query(F.data == "create_course")
-async def cb_create_course(callback: types.CallbackQuery) -> None:
-    """Placeholder for course creation (Phase 3)."""
-    await callback.message.answer("🚧 Создание курсов — в разработке (Phase 3)")
-    await callback.answer()
-
 
 @commands_router.callback_query(F.data == "my_courses")
 async def cb_my_courses(callback: types.CallbackQuery) -> None:

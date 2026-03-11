@@ -14,6 +14,8 @@ from scorm_agents.bot.db import init_db
 from scorm_agents.bot.handlers.commands import commands_router
 from scorm_agents.bot.handlers.conversation import conversation_router
 from scorm_agents.bot.handlers.registration import registration_router
+from scorm_agents.bot.handlers.upload import upload_router
+from scorm_agents.bot.queue import JobQueue
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +45,12 @@ async def main() -> None:
     )
     dp = Dispatcher()
 
+    # ── Job queue ────────────────────────────────────────────────────
+    job_queue = JobQueue()
+
     # ── Register routers ─────────────────────────────────────────────
     dp.include_router(registration_router)
+    dp.include_router(upload_router)  # BEFORE commands — intercepts create_course
     dp.include_router(commands_router)
     dp.include_router(conversation_router)  # LAST — catches all free-text
 
@@ -56,6 +62,14 @@ async def main() -> None:
         dp["db"] = db  # available to handlers via middleware/data
         logger.info("Database initialized: %s", settings.db_path)
 
+        # Store db and queue on bot for handler access
+        bot._dp_db = db  # type: ignore[attr-defined]
+        bot._dp_queue = job_queue  # type: ignore[attr-defined]
+
+        # Start queue worker
+        job_queue.start_worker(db, bot, settings)
+        logger.info("Job queue started (workers=%d)", settings.queue_workers)
+
         # Register bot commands with Telegram
         await bot.set_my_commands(_BOT_COMMANDS)
 
@@ -65,6 +79,10 @@ async def main() -> None:
     # ── Shutdown hook ────────────────────────────────────────────────
     @dp.shutdown()
     async def on_shutdown() -> None:
+        # Stop queue worker first
+        await job_queue.stop()
+        logger.info("Job queue stopped.")
+
         if "db" in dp:
             await dp["db"].close()
             logger.info("Database connection closed.")

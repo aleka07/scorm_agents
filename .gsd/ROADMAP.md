@@ -13,8 +13,9 @@
 - [ ] Token streaming responses via Qwen3.5-122B
 - [ ] Persistent conversation memory across sessions
 - [ ] Document upload directly in Telegram chat (multi-file → one course)
-- [ ] Async pipeline execution with progress updates in chat
-- [ ] Multiple simultaneous course generations
+- [ ] Task queue for sequential pipeline execution (no parallel SCORM generation — prevents vLLM/resource collapse)
+- [ ] Async queue processing with progress updates in chat
+- [ ] Configurable concurrency limit (default: 1 — sequential queue)
 - [ ] SCORM ZIP delivery directly in Telegram
 - [ ] Free tier: 1 successful pipeline run, then "contact us" (phone/email)
 - [ ] Inline keyboard navigation (📚 Create Course, 📊 My Courses, ❓ Help)
@@ -38,7 +39,7 @@
 
 ### Phase 3: Document Upload & Pipeline Integration
 **Status**: ⬜ Not Started
-**Objective**: Handle multi-file document uploads in Telegram chat (PDF, DOCX, PPTX). Download files, trigger the existing SCORM pipeline asynchronously. Send real-time progress updates to the user's chat. Support multiple concurrent pipeline runs across different users. Track course generation jobs in SQLite.
+**Objective**: Handle multi-file document uploads in Telegram chat (PDF, DOCX, PPTX). Download files, enqueue SCORM pipeline jobs into a **task queue** (asyncio.Queue or similar). Jobs execute **sequentially** (one at a time) to prevent vLLM/ChromaDB resource collapse under concurrent load. Send real-time progress updates to the user's chat via queue position and pipeline stage callbacks. Track course generation jobs and queue status in SQLite.
 
 ### Phase 4: Course Delivery & Free Tier
 **Status**: ⬜ Not Started

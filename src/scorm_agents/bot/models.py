@@ -30,6 +30,21 @@ class Course(BaseModel):
     zip_path: str | None = None
 
 
+class Job(BaseModel):
+    """Pipeline job record for the task queue."""
+
+    id: int
+    user_id: int
+    status: str = "queued"  # queued | processing | completed | failed
+    docs_dir: str  # temp path to uploaded files
+    title: str | None = None
+    zip_path: str | None = None
+    error_message: str | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
 class Conversation(BaseModel):
     """Single conversation message for LLM memory."""
 

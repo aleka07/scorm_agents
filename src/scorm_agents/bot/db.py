@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import aiosqlite
 
-from scorm_agents.bot.models import Conversation, Course, User
+from scorm_agents.bot.models import Conversation, Course, Job, User
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -37,8 +37,23 @@ CREATE TABLE IF NOT EXISTS conversations (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS jobs (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER NOT NULL REFERENCES users(id),
+    status        TEXT NOT NULL DEFAULT 'queued',
+    docs_dir      TEXT NOT NULL,
+    title         TEXT,
+    zip_path      TEXT,
+    error_message TEXT,
+    created_at    TEXT NOT NULL,
+    started_at    TEXT,
+    completed_at  TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_courses_user ON courses(user_id);
 CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_jobs_user ON jobs(user_id);
+CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
 """
 
 
@@ -164,6 +179,78 @@ async def get_free_runs_used(db: aiosqlite.Connection, user_id: int) -> int:
     return row[0] if row else 0
 
 
+# ── Jobs ─────────────────────────────────────────────────────────────
+
+
+async def create_job(
+    db: aiosqlite.Connection, user_id: int, docs_dir: str, title: str | None = None
+) -> Job:
+    """Create a new job record and return it."""
+    now = _now_iso()
+    cursor = await db.execute(
+        "INSERT INTO jobs (user_id, docs_dir, title, status, created_at) VALUES (?, ?, ?, 'queued', ?)",
+        (user_id, docs_dir, title, now),
+    )
+    await db.commit()
+    return Job(
+        id=cursor.lastrowid,  # type: ignore[arg-type]
+        user_id=user_id,
+        docs_dir=docs_dir,
+        title=title,
+        status="queued",
+        created_at=datetime.fromisoformat(now),
+    )
+
+
+async def update_job_status(
+    db: aiosqlite.Connection,
+    job_id: int,
+    status: str,
+    **kwargs: str | None,
+) -> None:
+    """Update job status and optional fields (zip_path, error_message, started_at, completed_at)."""
+    sets = ["status = ?"]
+    params: list[str | None] = [status]
+    for col in ("zip_path", "error_message", "started_at", "completed_at", "title"):
+        if col in kwargs:
+            sets.append(f"{col} = ?")
+            params.append(kwargs[col])
+    params.append(str(job_id))  # type: ignore[arg-type]
+    await db.execute(
+        f"UPDATE jobs SET {', '.join(sets)} WHERE id = ?",
+        params,
+    )
+    await db.commit()
+
+
+async def get_job(db: aiosqlite.Connection, job_id: int) -> Job | None:
+    """Fetch a job by ID, or None."""
+    cursor = await db.execute("SELECT * FROM jobs WHERE id = ?", (job_id,))
+    row = await cursor.fetchone()
+    return _row_to_job(row) if row else None
+
+
+async def get_user_jobs(
+    db: aiosqlite.Connection, user_id: int
+) -> list[Job]:
+    """Return all jobs for a user, newest first."""
+    cursor = await db.execute(
+        "SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC",
+        (user_id,),
+    )
+    rows = await cursor.fetchall()
+    return [_row_to_job(r) for r in rows]
+
+
+async def get_queued_jobs_count(db: aiosqlite.Connection) -> int:
+    """Count jobs with status='queued' or status='processing'."""
+    cursor = await db.execute(
+        "SELECT COUNT(*) FROM jobs WHERE status IN ('queued', 'processing')"
+    )
+    row = await cursor.fetchone()
+    return row[0] if row else 0
+
+
 # ── Conversations ────────────────────────────────────────────────────
 
 
@@ -230,4 +317,19 @@ def _row_to_conversation(row: aiosqlite.Row) -> Conversation:
         role=row["role"],
         content=row["content"],
         created_at=datetime.fromisoformat(row["created_at"]),
+    )
+
+
+def _row_to_job(row: aiosqlite.Row) -> Job:
+    return Job(
+        id=row["id"],
+        user_id=row["user_id"],
+        status=row["status"],
+        docs_dir=row["docs_dir"],
+        title=row["title"],
+        zip_path=row["zip_path"],
+        error_message=row["error_message"],
+        created_at=datetime.fromisoformat(row["created_at"]),
+        started_at=datetime.fromisoformat(row["started_at"]) if row["started_at"] else None,
+        completed_at=datetime.fromisoformat(row["completed_at"]) if row["completed_at"] else None,
     )
