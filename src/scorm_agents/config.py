@@ -41,8 +41,8 @@ class Settings(BaseSettings):
     # Output
     output_dir: str = "./output"
 
-    # Langfuse Observability (optional — disabled by default)
-    langfuse_enabled: bool = False
+    # Langfuse Observability (enabled by default)
+    langfuse_enabled: bool = True
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = "http://localhost:3000"

@@ -14,7 +14,7 @@ def _make_settings(**overrides):
     from scorm_agents.config import Settings
 
     defaults = {
-        "langfuse_enabled": False,
+        "langfuse_enabled": True,
         "langfuse_public_key": "",
         "langfuse_secret_key": "",
         "langfuse_host": "http://localhost:3000",
