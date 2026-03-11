@@ -8,7 +8,7 @@
 Enhance the pipeline with observability, transparency, user guidance, and visual polish. After this milestone the user can steer course generation with learning goals, monitor every pipeline step in real-time, inspect full LLM traces in Langfuse, and deliver courses with a clean light theme suitable for corporate LMS environments.
 
 ## Must-Haves
-- [ ] Architect Agent accepts user-defined course goals / topic guidance (`--goal` flag or interactive prompt)
+- [x] Architect Agent accepts user-defined course goals / topic guidance (`--goal` flag or interactive prompt)
 - [ ] Langfuse tracing on all LLM calls, tool invocations, retrieval queries, and reranking steps
 - [ ] Light theme as default for generated SCORM HTML pages
 - [ ] Structured real-time progress output during pipeline execution
@@ -30,7 +30,7 @@ Enhance the pipeline with observability, transparency, user guidance, and visual
 **Objective**: Integrate Langfuse as the tracing backend. Instrument every LLM call, retrieval, reranking, and tool invocation with Langfuse spans. Expose trace URLs in CLI output. Configure via `.env` variables (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`).
 
 ### Phase 3: User-Defined Course Goals / Topic Guidance
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Add `--goal` CLI flag and interactive prompt for learning objectives. Pass goals to Architect Agent system prompt so it prioritizes relevant topics, scopes modules to stated objectives, and filters irrelevant document content. Validate that course structures reflect user intent.
 
 ### Phase 4: Light Theme for Generated SCORM Courses

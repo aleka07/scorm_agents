@@ -1,20 +1,20 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T15:40
-> **Current Phase**: 3 (planned)
-> **Status**: Phase 3 plans created — ready for execution
+> **Last Updated**: 2026-03-11T15:55
+> **Current Phase**: 3 (completed)
+> **Status**: Phase 3 verified — ready for Phase 4
 
 ## Current Position
 - **Milestone**: v1.1 — Observability & UX
 - **Phase**: 3 — User-Defined Course Goals / Topic Guidance
-- **Status**: 📋 PLANNED — 2 plans, 2 waves, 4 tasks
+- **Status**: ✅ COMPLETE — 2 plans, 4 tasks, 4 new tests
 
 ## What Is Done
 - Phase 1 ✅ Complete: Pipeline transparency / progress visibility
 - Phase 2 ✅ Complete: Langfuse integration — all LLM/embedding/tool calls traced
-- Phase 3 📋 Planned:
-  - Plan 3.1 (wave 1): `--goal` CLI flag + architect agent prompt injection (2 tasks)
-  - Plan 3.2 (wave 2): Interactive goal prompt + 4 unit tests (2 tasks)
+- Phase 3 ✅ Complete: User-defined course goals
+  - Plan 3.1 (wave 1): `--goal` CLI flag + `build_system_prompt()` + architect prompt injection
+  - Plan 3.2 (wave 2): Interactive goal prompt + 4 unit tests (23 total tests pass)
 
 ## Langfuse Credentials
 ```
@@ -34,8 +34,8 @@ SCORM_LANGFUSE_ENABLED=true
 - Login: admin@example.com (created during setup)
 
 ## Next Steps
-1. `/execute 3` — Execute Phase 3 (both waves)
-2. `/verify 3` — Verify with real pipeline run
+1. `/plan 4` — Plan Phase 4 (Light Theme for SCORM courses)
+2. `/execute 4` — Execute Phase 4
 
 ## Blockers
 - None
