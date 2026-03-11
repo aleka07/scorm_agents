@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T18:45
-> **Current Phase**: 2 (completed)
-> **Status**: All tasks verified
+> **Last Updated**: 2026-03-11T18:54
+> **Current Phase**: 3 (planned)
+> **Status**: 3 plans created, ready for execution
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 2 — LLM Conversational Layer (completed)
-- **Status**: 2 plans executed, 5 tasks complete, live-tested
+- **Phase**: 3 — Document Upload & Pipeline Integration (planned)
+- **Status**: 3 plans across 2 waves, ready for `/execute 3`
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -44,15 +44,13 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 2 executed successfully. 2 plans, 5 tasks across 2 waves.
-- Wave 1: `bot/agent.py` (stream_response), `handlers/conversation.py` (streaming handler), main.py wiring, BotSettings LLM config
-- Wave 2: ConversationStates, routing guards, 9 unit tests
-- Fix: model name corrected to full vLLM path, Settings extra='ignore'
-- Live test: bot streams LLM responses in Telegram ✅
+Phase 3 planned. 3 plans across 2 waves:
+- Plan 3.1 (wave 1): Task queue engine (asyncio.Queue) + document upload handler
+- Plan 3.2 (wave 1): Pipeline integration + TelegramReporter progress-to-chat
+- Plan 3.3 (wave 2): Live E2E test — upload PDF → receive SCORM ZIP in Telegram
 
 ## Next Steps
-1. `/plan 3` — Plan Phase 3 (Document Upload & Pipeline Integration)
-2. `/execute 3` — Execute Phase 3
+1. `/execute 3` — Execute Phase 3 plans
 
 ## Blockers
 - None
