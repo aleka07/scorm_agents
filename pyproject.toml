@@ -17,6 +17,8 @@ dependencies = [
     "markdown>=3.5",
     "langfuse",
     "langchain",
+    "aiogram>=3.14",
+    "aiosqlite>=0.20",
 ]
 
 [project.scripts]

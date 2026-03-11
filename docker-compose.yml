@@ -1,0 +1,10 @@
+services:
+  bot:
+    build: .
+    # host networking — access vLLM (192.168.8.7:8000), ChromaDB, Langfuse
+    network_mode: host
+    volumes:
+      - ./data:/app/data
+    env_file:
+      - .env
+    restart: unless-stopped

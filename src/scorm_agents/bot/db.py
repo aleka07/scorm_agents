@@ -1,0 +1,233 @@
+"""Async SQLite database layer for the Telegram bot."""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+
+import aiosqlite
+
+from scorm_agents.bot.models import Conversation, Course, User
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY,   -- Telegram user_id
+    phone         TEXT,
+    full_name     TEXT NOT NULL,
+    language_code TEXT,
+    registered_at TEXT NOT NULL,
+    free_runs_used INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS courses (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id),
+    title        TEXT NOT NULL,
+    status       TEXT NOT NULL DEFAULT 'pending',
+    created_at   TEXT NOT NULL,
+    completed_at TEXT,
+    zip_path     TEXT
+);
+
+CREATE TABLE IF NOT EXISTS conversations (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id   INTEGER NOT NULL REFERENCES users(id),
+    role      TEXT NOT NULL,
+    content   TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_courses_user ON courses(user_id);
+CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, created_at);
+"""
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+async def init_db(db_path: str) -> aiosqlite.Connection:
+    """Open (or create) the database and ensure schema exists.
+
+    WAL mode is enabled for concurrent reads.
+    """
+    os.makedirs(os.path.dirname(db_path) or ".", exist_ok=True)
+    db = await aiosqlite.connect(db_path)
+    db.row_factory = aiosqlite.Row
+    await db.execute("PRAGMA journal_mode=WAL")
+    await db.executescript(_SCHEMA)
+    await db.commit()
+    return db
+
+
+# ── Users ────────────────────────────────────────────────────────────
+
+
+async def get_or_create_user(
+    db: aiosqlite.Connection,
+    telegram_id: int,
+    full_name: str,
+    phone: str | None = None,
+) -> User:
+    """Return existing user or create a new one."""
+    row = await _fetch_user_row(db, telegram_id)
+    if row:
+        return _row_to_user(row)
+
+    now = _now_iso()
+    await db.execute(
+        "INSERT INTO users (id, phone, full_name, registered_at) VALUES (?, ?, ?, ?)",
+        (telegram_id, phone, full_name, now),
+    )
+    await db.commit()
+    return User(
+        id=telegram_id,
+        phone=phone,
+        full_name=full_name,
+        registered_at=datetime.fromisoformat(now),
+    )
+
+
+async def update_user_phone(
+    db: aiosqlite.Connection, telegram_id: int, phone: str
+) -> None:
+    """Set the phone number for a user."""
+    await db.execute(
+        "UPDATE users SET phone = ? WHERE id = ?",
+        (phone, telegram_id),
+    )
+    await db.commit()
+
+
+async def get_user(db: aiosqlite.Connection, telegram_id: int) -> User | None:
+    """Fetch a user by Telegram ID, or None."""
+    row = await _fetch_user_row(db, telegram_id)
+    return _row_to_user(row) if row else None
+
+
+# ── Courses ──────────────────────────────────────────────────────────
+
+
+async def create_course(
+    db: aiosqlite.Connection, user_id: int, title: str
+) -> Course:
+    """Create a new course record and return it."""
+    now = _now_iso()
+    cursor = await db.execute(
+        "INSERT INTO courses (user_id, title, status, created_at) VALUES (?, ?, 'pending', ?)",
+        (user_id, title, now),
+    )
+    await db.commit()
+    return Course(
+        id=cursor.lastrowid,  # type: ignore[arg-type]
+        user_id=user_id,
+        title=title,
+        status="pending",
+        created_at=datetime.fromisoformat(now),
+    )
+
+
+async def update_course_status(
+    db: aiosqlite.Connection,
+    course_id: int,
+    status: str,
+    zip_path: str | None = None,
+) -> None:
+    """Update course status and optionally the zip_path."""
+    completed_at = _now_iso() if status == "completed" else None
+    await db.execute(
+        "UPDATE courses SET status = ?, completed_at = ?, zip_path = ? WHERE id = ?",
+        (status, completed_at, zip_path, course_id),
+    )
+    await db.commit()
+
+
+async def get_user_courses(
+    db: aiosqlite.Connection, user_id: int
+) -> list[Course]:
+    """Return all courses for a user, newest first."""
+    cursor = await db.execute(
+        "SELECT * FROM courses WHERE user_id = ? ORDER BY created_at DESC",
+        (user_id,),
+    )
+    rows = await cursor.fetchall()
+    return [_row_to_course(r) for r in rows]
+
+
+async def get_free_runs_used(db: aiosqlite.Connection, user_id: int) -> int:
+    """Count completed courses for a user (= free runs consumed)."""
+    cursor = await db.execute(
+        "SELECT COUNT(*) FROM courses WHERE user_id = ? AND status = 'completed'",
+        (user_id,),
+    )
+    row = await cursor.fetchone()
+    return row[0] if row else 0
+
+
+# ── Conversations ────────────────────────────────────────────────────
+
+
+async def save_message(
+    db: aiosqlite.Connection, user_id: int, role: str, content: str
+) -> None:
+    """Persist a single conversation message."""
+    await db.execute(
+        "INSERT INTO conversations (user_id, role, content, created_at) VALUES (?, ?, ?, ?)",
+        (user_id, role, content, _now_iso()),
+    )
+    await db.commit()
+
+
+async def get_conversation(
+    db: aiosqlite.Connection, user_id: int, limit: int = 50
+) -> list[Conversation]:
+    """Retrieve recent conversation messages for a user."""
+    cursor = await db.execute(
+        "SELECT * FROM conversations WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+        (user_id, limit),
+    )
+    rows = await cursor.fetchall()
+    return [_row_to_conversation(r) for r in reversed(rows)]  # chronological
+
+
+# ── Internal helpers ─────────────────────────────────────────────────
+
+
+async def _fetch_user_row(
+    db: aiosqlite.Connection, telegram_id: int
+) -> aiosqlite.Row | None:
+    cursor = await db.execute("SELECT * FROM users WHERE id = ?", (telegram_id,))
+    return await cursor.fetchone()
+
+
+def _row_to_user(row: aiosqlite.Row) -> User:
+    return User(
+        id=row["id"],
+        phone=row["phone"],
+        full_name=row["full_name"],
+        language_code=row["language_code"],
+        registered_at=datetime.fromisoformat(row["registered_at"]),
+        free_runs_used=row["free_runs_used"],
+    )
+
+
+def _row_to_course(row: aiosqlite.Row) -> Course:
+    return Course(
+        id=row["id"],
+        user_id=row["user_id"],
+        title=row["title"],
+        status=row["status"],
+        created_at=datetime.fromisoformat(row["created_at"]),
+        completed_at=datetime.fromisoformat(row["completed_at"]) if row["completed_at"] else None,
+        zip_path=row["zip_path"],
+    )
+
+
+def _row_to_conversation(row: aiosqlite.Row) -> Conversation:
+    return Conversation(
+        id=row["id"],
+        user_id=row["user_id"],
+        role=row["role"],
+        content=row["content"],
+        created_at=datetime.fromisoformat(row["created_at"]),
+    )

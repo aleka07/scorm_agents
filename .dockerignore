@@ -1,0 +1,16 @@
+.venv/
+.git/
+.gsd/
+.agent/
+.agents/
+__pycache__/
+*.pyc
+output/
+data/chroma/
+data/bot.db
+*.egg-info/
+dist/
+build/
+.env
+.pytest_cache/
+tests/
