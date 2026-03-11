@@ -5,6 +5,7 @@
 > **Previous Milestone**: v1.1 — Observability & UX ✅ Complete (2026-03-11)
 
 ## Must-Haves
+- [ ] Docker containerization (Dockerfile + docker compose for the bot service)
 - [ ] Telegram bot (`@digitalegiz_lms_bot`) with Rus/Kaz interface
 - [ ] User registration with phone number via Telegram contact sharing
 - [ ] SQLite database for users, sessions, course history
@@ -29,7 +30,7 @@
 
 ### Phase 1: Bot Foundation & Registration
 **Status**: ⬜ Not Started
-**Objective**: Set up the Telegram bot skeleton using `aiogram 3`, SQLite database schema (users, courses, conversations), registration flow with contact sharing, and basic command handlers (/start, /help, /menu). Inline keyboard navigation scaffold.
+**Objective**: Set up the Telegram bot skeleton using `aiogram 3` inside a Docker container (Dockerfile + docker-compose). SQLite database schema (users, courses, conversations), registration flow with contact sharing, and basic command handlers (/start, /help, /menu). Inline keyboard navigation scaffold. The bot connects to the host's vLLM and ChromaDB services via Docker networking.
 
 ### Phase 2: LLM Conversational Layer
 **Status**: ⬜ Not Started
