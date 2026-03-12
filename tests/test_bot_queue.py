@@ -209,8 +209,11 @@ async def test_reporter_formats_started_event():
 
     bot.send_message.assert_called_once()
     call_args = bot.send_message.call_args
-    assert "Этап 1/4" in call_args.kwargs["text"]
-    assert "Document Ingestion" in call_args.kwargs["text"]
+    text = call_args.kwargs["text"]
+    # Plan 4.3 consolidated format: header + stage lines with Russian labels
+    assert "📦" in text
+    assert "Обработка документов" in text
+    assert "⏳" in text  # current stage marker
 
 
 @pytest.mark.asyncio
