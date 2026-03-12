@@ -45,16 +45,13 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 6 executed (3 plans, 7 tasks):
-- Plan 6.1 (wave 1): conftest.py fixtures, 5 registration flow tests, 6 upload/queue tests — all pass
-- Plan 6.2 (wave 1): 7 edge case tests, 5 concurrency/admin tests — all pass
-- Plan 6.3 (wave 2): Docker image builds, entry point + deps verified, no dev deps in image
-
-Total: 93 tests passing (1 pre-existing failure in test_e2e_pipeline)
+Phases 8-9 added to ROADMAP from live testing feedback:
+- Phase 8: Navigation, Upload Flow & State Management (exit buttons, file persistence, file list/delete, command routing)
+- Phase 9: Admin Real-time Dashboard (live queue, active jobs, cancel/restart)
 
 ## Next Steps
-1. `/complete-milestone` — Finalize v2.0 milestone
-2. Live E2E smoke test via Telegram (manual verification)
+1. `/plan 7` → `/plan 8` → `/plan 9` — Plan phases in order
+2. Phase 7 (event loop blocking) is most urgent — bot freezes during generation
 
 ## Blockers
 - None

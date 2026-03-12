@@ -69,3 +69,29 @@
 
 **Verification**:
 - TBD
+
+---
+
+### Phase 8: Navigation, Upload Flow & State Management
+**Status**: ⬜ Not Started
+**Objective**: Major UX overhaul based on live testing. Issues: (1) No exit/back buttons — admin panel, Мои курсы, upload flow all lack a way to return to main menu, cluttering the chat. (2) Upload files are lost when user navigates away and comes back — files should persist until course is created. (3) No file list/delete UI — user can't see which files are loaded or remove unwanted ones. (4) Commands (/help, /admin) don't work properly during upload state — bot stays in upload mode and shows upload prompts instead of the command result. Fix: add "◀ Назад" / "🏠 Меню" buttons to ALL screens (admin, courses, upload), implement persistent file storage per user session (survive navigation), add uploaded file list with delete buttons, make commands (/start, /help, /admin, /menu) break out of any FSM state and respond correctly.
+**Depends on**: Phase 7
+
+**Tasks**:
+- [ ] TBD (run /plan 8 to create)
+
+**Verification**:
+- TBD
+
+---
+
+### Phase 9: Admin Real-time Dashboard
+**Status**: ⬜ Not Started
+**Objective**: Give admins visibility into what's happening right now. Current admin panel only shows static user lists and stats. Needed: (1) Live queue status — who's generating, what's in queue, queue position. (2) Active job progress — current pipeline stage, elapsed time. (3) Job history with error details. (4) Ability to cancel/restart stuck jobs. Admin panel should auto-refresh or update on demand.
+**Depends on**: Phase 8
+
+**Tasks**:
+- [ ] TBD (run /plan 9 to create)
+
+**Verification**:
+- TBD
