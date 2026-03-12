@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 from scorm_agents.bot.db import get_job, get_user_jobs
 from scorm_agents.bot.keyboards import main_menu_keyboard
+from scorm_agents.bot.utils import safe_callback_answer
 
 commands_router = Router(name="commands")
 
@@ -75,7 +76,7 @@ async def cb_my_courses(callback: types.CallbackQuery) -> None:
                 await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
         except Exception:
             await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     try:
@@ -104,7 +105,7 @@ async def cb_my_courses(callback: types.CallbackQuery) -> None:
                     "Нажмите «📚 Создать курс», чтобы начать!",
                     reply_markup=main_menu_keyboard(),
                 )
-            await callback.answer()
+            await safe_callback_answer(callback)
             return
 
         # Build formatted list (max 10 recent)
@@ -166,7 +167,7 @@ async def cb_my_courses(callback: types.CallbackQuery) -> None:
                 "❌ Ошибка загрузки курсов.",
                 reply_markup=main_menu_keyboard(),
             )
-    await callback.answer()
+    await safe_callback_answer(callback)
 
 
 @commands_router.callback_query(F.data.startswith("download_"))
@@ -181,18 +182,18 @@ async def cb_download_course(callback: types.CallbackQuery) -> None:
                 await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
         except Exception:
             await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     try:
         job_id = int(callback.data.split("_", 1)[1])  # type: ignore[union-attr]
     except (ValueError, IndexError):
-        await callback.answer("❌ Некорректный запрос")
+        await safe_callback_answer(callback, "❌ Некорректный запрос")
         return
 
     job = await get_job(db, job_id)
     if not job or job.user_id != callback.from_user.id:
-        await callback.answer("❌ Курс не найден")
+        await safe_callback_answer(callback, "❌ Курс не найден")
         return
 
     if not job.zip_path or not os.path.exists(job.zip_path):
@@ -215,7 +216,7 @@ async def cb_download_course(callback: types.CallbackQuery) -> None:
                 "Возможно, он был удалён при очистке. Создайте курс заново.",
                 reply_markup=main_menu_keyboard(),
             )
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     from aiogram.types import FSInputFile
@@ -247,7 +248,7 @@ async def cb_download_course(callback: types.CallbackQuery) -> None:
                 "⚠️ Не удалось отправить файл. Попробуйте позже.",
                 reply_markup=main_menu_keyboard(),
             )
-    await callback.answer()
+    await safe_callback_answer(callback)
 
 
 @commands_router.callback_query(F.data == "back_menu")
@@ -269,7 +270,7 @@ async def cb_back_menu(callback: types.CallbackQuery) -> None:
             "📋 <b>Главное меню</b>",
             reply_markup=main_menu_keyboard(),
         )
-    await callback.answer()
+    await safe_callback_answer(callback)
 
 
 @commands_router.callback_query(F.data == "help")
@@ -291,5 +292,5 @@ async def cb_help(callback: types.CallbackQuery) -> None:
         await callback.message.answer(  # type: ignore[union-attr]
             _HELP_TEXT, reply_markup=back_kb,
         )
-    await callback.answer()
+    await safe_callback_answer(callback)
 

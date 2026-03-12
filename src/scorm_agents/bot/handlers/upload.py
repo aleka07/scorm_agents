@@ -11,6 +11,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 
 from scorm_agents.bot.config import get_bot_settings
+from scorm_agents.bot.utils import safe_callback_answer
 from scorm_agents.bot.db import (
     create_job,
     get_free_runs_used,
@@ -85,7 +86,7 @@ async def cb_start_upload(callback: types.CallbackQuery, state: FSMContext) -> N
                 await callback.message.answer(  # type: ignore[union-attr]
                     limit_text, reply_markup=main_menu_keyboard(),
                 )
-            await callback.answer()
+            await safe_callback_answer(callback)
             return
 
     upload_text = (
@@ -108,7 +109,7 @@ async def cb_start_upload(callback: types.CallbackQuery, state: FSMContext) -> N
         )
     await state.set_state(UploadStates.collecting)
     await state.update_data(uploaded_files=[])
-    await callback.answer()
+    await safe_callback_answer(callback)
 
 
 @upload_router.message(
@@ -219,7 +220,7 @@ async def cb_upload_done(
                 "⚠️ Вы ещё не загрузили ни одного файла.\n"
                 "Отправьте PDF, DOCX или PPTX документ.",
             )
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     # Get DB and queue from bot
@@ -236,7 +237,7 @@ async def cb_upload_done(
                 await callback.message.answer("❌ Ошибка: сервис очереди недоступен.")  # type: ignore[union-attr]
         except Exception:
             await callback.message.answer("❌ Ошибка: сервис очереди недоступен.")  # type: ignore[union-attr]
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     user = await get_user(db, callback.from_user.id)
@@ -255,7 +256,7 @@ async def cb_upload_done(
             await callback.message.answer(  # type: ignore[union-attr]
                 "⚠️ Сначала зарегистрируйтесь: /start"
             )
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     # Create job
@@ -288,7 +289,7 @@ async def cb_upload_done(
     except Exception:
         await callback.message.answer(enqueue_text)  # type: ignore[union-attr]
     await state.clear()
-    await callback.answer()
+    await safe_callback_answer(callback)
 
 
 @upload_router.callback_query(
@@ -297,7 +298,7 @@ async def cb_upload_done(
 )
 async def cb_upload_more(callback: types.CallbackQuery) -> None:
     """Acknowledge 'add more files' button — user just continues sending docs."""
-    await callback.answer("📎 Отправьте следующий файл")
+    await safe_callback_answer(callback, "📎 Отправьте следующий файл")
 
 
 @upload_router.message(UploadStates.collecting)

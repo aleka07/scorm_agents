@@ -28,6 +28,21 @@ class IngestionResult:
     summaries: list[DocumentSummary]
 
 
+def _convert_and_chunk_sync(
+    converter, file_path: Path, max_tokens: int, merge_peers: bool
+) -> tuple:
+    """CPU-bound: convert + chunk a single document (runs in thread)."""
+    result = convert_document(converter, file_path)
+    chunks = chunk_document(
+        result.document,
+        file_path.stem,
+        file_path.name,
+        max_tokens=max_tokens,
+        merge_peers=merge_peers,
+    )
+    return result, chunks
+
+
 async def ingest_documents(
     docs_dir: Path,
     settings: Settings,
@@ -95,15 +110,13 @@ async def ingest_documents(
         doc_name = file_path.name
         tracker.update(f"📄 Converting: {doc_name}", detail={"doc_name": doc_name})
 
-        result = convert_document(converter, file_path)
-
-        # 4. Chunk
-        chunks = chunk_document(
-            result.document,
-            doc_id,
-            doc_name,
-            max_tokens=settings.chunk_max_tokens,
-            merge_peers=settings.chunk_merge_peers,
+        # Run CPU-bound Docling operations in a thread to avoid blocking the event loop
+        result, chunks = await asyncio.to_thread(
+            _convert_and_chunk_sync,
+            converter,
+            file_path,
+            settings.chunk_max_tokens,
+            settings.chunk_merge_peers,
         )
         all_chunks.extend(chunks)
         tracker.update(f"  → {len(chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(chunks)})

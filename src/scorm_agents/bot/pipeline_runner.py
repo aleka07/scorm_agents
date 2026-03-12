@@ -256,6 +256,12 @@ async def run_pipeline_job(
 
     try:
         # --- Stage 1: Ingestion ---
+        # Send immediate progress so user sees activity before potentially slow ingestion
+        reporter(ProgressEvent(
+            stage=StageType.INGESTION,
+            status="started",
+            message="⏳ Подготовка документов...",
+        ))
         result = await ingest_documents(
             docs_path, settings, on_progress=reporter, callbacks=callbacks
         )

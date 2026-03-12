@@ -36,6 +36,17 @@ async def main() -> None:
         stream=sys.stderr,
     )
 
+    # Suppress noisy third-party loggers (mirrors cli.py pattern)
+    for noisy_logger in [
+        "docling.pipeline",
+        "docling.document_converter",
+        "rapidocr_onnxruntime",
+        "rapidocr",
+        "httpx",
+        "httpcore",
+    ]:
+        logging.getLogger(noisy_logger).setLevel(logging.ERROR)
+
     settings = get_bot_settings()
     if not settings.bot_token:
         logger.error("SCORM_TELEGRAM_BOT_TOKEN is not set — aborting.")

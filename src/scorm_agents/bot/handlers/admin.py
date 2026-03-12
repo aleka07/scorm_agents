@@ -10,6 +10,7 @@ from aiogram.filters import BaseFilter, Command
 from scorm_agents.bot.config import get_bot_settings
 from scorm_agents.bot.db import get_recent_jobs, get_usage_stats, list_all_users, reset_free_runs
 from scorm_agents.bot.keyboards import main_menu_keyboard
+from scorm_agents.bot.utils import safe_callback_answer
 
 admin_router = Router(name="admin")
 
@@ -63,7 +64,7 @@ async def cb_admin_users(callback: types.CallbackQuery) -> None:
     db = callback.bot.__dict__.get("_dp_db")
     if not db:
         await callback.message.edit_text("❌ БД недоступна.")  # type: ignore[union-attr]
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     users = await list_all_users(db)
@@ -72,7 +73,7 @@ async def cb_admin_users(callback: types.CallbackQuery) -> None:
             "👥 Нет зарегистрированных пользователей.",
             reply_markup=_admin_panel_keyboard(),
         )
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     lines = ["👥 <b>Пользователи</b>\n"]
@@ -103,7 +104,7 @@ async def cb_admin_users(callback: types.CallbackQuery) -> None:
         "\n".join(lines),
         reply_markup=back_kb,
     )
-    await callback.answer()
+    await safe_callback_answer(callback)
 
 
 @admin_router.callback_query(F.data == "admin_stats")
@@ -112,7 +113,7 @@ async def cb_admin_stats(callback: types.CallbackQuery) -> None:
     db = callback.bot.__dict__.get("_dp_db")
     if not db:
         await callback.message.edit_text("❌ БД недоступна.")  # type: ignore[union-attr]
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     stats = await get_usage_stats(db)
@@ -138,7 +139,7 @@ async def cb_admin_stats(callback: types.CallbackQuery) -> None:
         [types.InlineKeyboardButton(text="◀️ Админ-панель", callback_data="admin_back")],
     ])
     await callback.message.edit_text(text, reply_markup=back_kb)  # type: ignore[union-attr]
-    await callback.answer()
+    await safe_callback_answer(callback)
 
 
 @admin_router.callback_query(F.data == "admin_logs")
@@ -147,7 +148,7 @@ async def cb_admin_logs(callback: types.CallbackQuery) -> None:
     db = callback.bot.__dict__.get("_dp_db")
     if not db:
         await callback.message.edit_text("❌ БД недоступна.")  # type: ignore[union-attr]
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     jobs = await get_recent_jobs(db, limit=20)
@@ -156,7 +157,7 @@ async def cb_admin_logs(callback: types.CallbackQuery) -> None:
             "📋 Нет записей о генерации.",
             reply_markup=_admin_panel_keyboard(),
         )
-        await callback.answer()
+        await safe_callback_answer(callback)
         return
 
     status_emoji = {"completed": "✅", "processing": "⏳", "queued": "🕐", "failed": "❌"}
@@ -184,7 +185,7 @@ async def cb_admin_logs(callback: types.CallbackQuery) -> None:
         "\n".join(lines),
         reply_markup=back_kb,
     )
-    await callback.answer()
+    await safe_callback_answer(callback)
 
 
 @admin_router.callback_query(F.data == "admin_back")
@@ -194,7 +195,7 @@ async def cb_admin_back(callback: types.CallbackQuery) -> None:
         "🔑 <b>Панель администратора</b>",
         reply_markup=_admin_panel_keyboard(),
     )
-    await callback.answer()
+    await safe_callback_answer(callback)
 
 
 @admin_router.callback_query(F.data.startswith("admin_reset_"))
@@ -202,16 +203,16 @@ async def cb_admin_reset_user(callback: types.CallbackQuery) -> None:
     """Reset a user's free_runs_used counter."""
     db = callback.bot.__dict__.get("_dp_db")
     if not db:
-        await callback.answer("❌ БД недоступна.")
+        await safe_callback_answer(callback, "❌ БД недоступна.")
         return
 
     try:
         user_id = int(callback.data.split("admin_reset_", 1)[1])  # type: ignore[union-attr]
     except (ValueError, IndexError):
-        await callback.answer("❌ Некорректный запрос")
+        await safe_callback_answer(callback, "❌ Некорректный запрос")
         return
 
     await reset_free_runs(db, user_id)
-    await callback.answer("✅ Лимит сброшен")
+    await safe_callback_answer(callback, "✅ Лимит сброшен")
     # Refresh the user list
     await cb_admin_users(callback)
