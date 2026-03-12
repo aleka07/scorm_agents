@@ -1,17 +1,18 @@
 # STATE.md — Project Memory
 
 > **Last Updated**: 2026-03-12T16:15
-> **Current Phase**: 9 (complete)
-> **Status**: Phase 9 Admin Real-time Dashboard — complete and verified
+> **Current Phase**: —
+> **Status**: Milestone v2.0 complete
 
 ## Current Position
-- **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 9 — Admin Real-time Dashboard (complete)
-- **Status**: All tasks verified, all tests pass
+- **Milestone**: v2.0 — Telegram Bot Client ✅ Complete (2026-03-12)
+- **Phase**: — (no active phase)
+- **Status**: All v2.0 deliverables shipped
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
 - **v1.1** — Observability & UX ✅ (2026-03-11) — archived in `.gsd/milestones/v1.1-observability-ux/`
+- **v2.0** — Telegram Bot Client ✅ (2026-03-12) — archived in `.gsd/milestones/v2.0-telegram-bot/`
 
 ## Telegram Bot Config
 ```
@@ -45,13 +46,10 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 9 executed with 3 plans across 2 waves:
-- Plan 9.1: JobTracker singleton + cooperative cancellation + DB queries + docs_dir cleanup fix
-- Plan 9.2: Dashboard admin screens — queue, job detail, cancel/restart
-- Plan 9.3: Phase 9 tests (15 passed) + full regression (128 passed, 1 known failure)
+Milestone v2.0 completed. 11 phases across Bot Foundation, LLM Layer, Upload/Pipeline, Delivery, Admin, E2E Testing, Event Loop Fix, Navigation UX, Hotfixes, and Admin Dashboard — all verified and archived.
 
 ## Next Steps
-1. All v2.0 phases complete — consider next milestone
+1. Start next milestone with `/new-milestone`
 
 ## Blockers
 - None
