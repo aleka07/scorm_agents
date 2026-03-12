@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-12T16:15
+> **Last Updated**: 2026-03-12T17:00
 > **Current Phase**: —
-> **Status**: Milestone v2.0 complete
+> **Status**: Milestone v3.0 planned, ready for Phase 10
 
 ## Current Position
-- **Milestone**: v2.0 — Telegram Bot Client ✅ Complete (2026-03-12)
-- **Phase**: — (no active phase)
-- **Status**: All v2.0 deliverables shipped
+- **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
+- **Phase**: Not started
+- **Status**: Milestone planned
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,10 +46,10 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Milestone v2.0 completed. 11 phases across Bot Foundation, LLM Layer, Upload/Pipeline, Delivery, Admin, E2E Testing, Event Loop Fix, Navigation UX, Hotfixes, and Admin Dashboard — all verified and archived.
+Milestone v3.0 planned with 6 new phases (10-15). Covers systemd service packaging, interactive syllabus configuration & editing, smart summarization (Docling TOC + educational Map-Reduce), RAG context isolation, large PDF handling, and final verification.
 
 ## Next Steps
-1. Start next milestone with `/new-milestone`
+1. `/plan 10` — Create Phase 10 (Systemd Service Packaging) execution plans
 
 ## Blockers
 - None

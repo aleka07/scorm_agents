@@ -1,31 +1,25 @@
 # ROADMAP.md
 
-> **Current Milestone**: v2.0 — Telegram Bot Client
-> **Goal**: Deliver a Telegram bot that lets users register, upload documents, generate SCORM courses via LLM-guided conversation, and receive the ZIP — 1 free run, then "contact us" for more.
-> **Previous Milestone**: v1.1 — Observability & UX ✅ Complete (2026-03-11)
+> **Current Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
+> **Goal**: Transform the SCORM pipeline from a basic summarize-and-generate tool into an intelligent, production-ready system: (1) package the bot as a background service, (2) let users interactively configure and edit the course syllabus before generation, (3) replace naive summarization with Docling-native TOC extraction + educational Map-Reduce, (4) isolate RAG context so tests match lessons and searches target the right document, (5) handle 400+ page PDFs without splitting mid-sentence.
+> **Previous Milestone**: v2.0 — Telegram Bot Client ✅ Complete (2026-03-12)
 
 ## Must-Haves
-- [ ] Docker containerization (Dockerfile + docker compose for the bot service)
-- [ ] Telegram bot (`@digitalegiz_lms_bot`) with Rus/Kaz interface
-- [ ] User registration with phone number via Telegram contact sharing
-- [ ] SQLite database for users, sessions, course history
-- [ ] LLM-powered conversational layer (onboarding, goal elicitation, structure review, FAQ)
-- [ ] Token streaming responses via Qwen3.5-122B
-- [ ] Persistent conversation memory across sessions
-- [ ] Document upload directly in Telegram chat (multi-file → one course)
-- [ ] Task queue for sequential pipeline execution (no parallel SCORM generation — prevents vLLM/resource collapse)
-- [ ] Async queue processing with progress updates in chat
-- [ ] Configurable concurrency limit (default: 1 — sequential queue)
-- [ ] SCORM ZIP delivery directly in Telegram
-- [ ] Free tier: 1 successful pipeline run, then "contact us" (phone/email)
-- [ ] Inline keyboard navigation (📚 Create Course, 📊 My Courses, ❓ Help)
-- [ ] Notification when course is ready
-- [ ] Admin commands (user listing, usage stats, course logs)
+- [ ] systemd service unit for running the bot as a background daemon (auto-restart, journal logging)
+- [ ] Interactive syllabus configuration — user answers questions about course preferences (# modules, # lessons, learning goals) or lets AI decide
+- [ ] Syllabus review & natural-language editing — user sees the generated syllabus and can request changes in free text before generation starts
+- [ ] Docling-native TOC extraction — hierarchical headings from DoclingDocument, no LLM hallucination
+- [ ] Educational Map-Reduce summarization — split by chapters (H1), extract concepts/skills/terms per chapter, then reduce to global educational profile
+- [ ] Structured JSON summary output — `summary.json` with `native_toc`, `educational_summary` (target_audience, core_topics, extractable_skills)
+- [ ] Assessment grounded in lesson text only — remove raw source_chunks from assessment prompt
+- [ ] ChromaDB metadata filtering by doc_id — architect passes doc_id to lesson generation
+- [ ] Reranker top_n reduced from 20 to 8 — focused LLM context
+- [ ] Heading context in reranked chunks — `[Контекст: {headings}]\n{text}` format
 
 ## Nice-to-Haves
-- [ ] Kazakh language interface (can start with Russian, add Kaz later)
-- [ ] Inline course preview before full generation
-- [ ] Course quality rating after delivery
+- [ ] Structured Outputs (Pydantic schemas) for assessment and architect JSON
+- [ ] Markdown export from Docling for summarization instead of joining chunks
+- [ ] Kazakh language interface improvements
 
 ## Phases
 
@@ -122,3 +116,46 @@
 - All Phase 9 tests pass (15/15) ✅
 - Full regression: 128 passed, 1 known pre-existing e2e failure ✅
 - Zero new failures ✅
+
+---
+
+### Phase 10: Systemd Service Packaging
+**Status**: ⬜ Not Started
+**Objective**: Package the Telegram bot as a proper background service on the host. Create a systemd unit file that runs the bot via `uv run python -m scorm_agents.bot.main`, configures auto-restart on crash, sends stdout/stderr to journald, sets the working directory and environment file. Add a Makefile (or shell script) with `install`, `start`, `stop`, `status`, `logs` commands for operator convenience.
+**Depends on**: Phase 9
+
+---
+
+### Phase 11: Interactive Syllabus Configuration & Editing
+**Status**: ⬜ Not Started
+**Objective**: After document upload, the bot enters an interactive syllabus configuration flow. Step 1: Bot asks the user how they want to configure the course — "🤖 Let AI decide", "✍ I'll configure manually" (answering questions about # modules, # lessons per module, learning goals, target audience, tone, etc.), or "🔄 Mix" (AI proposes, user tweaks). Step 2: Architect Agent generates the syllabus (CourseStructure). Step 3: Bot displays the syllabus as a formatted message and asks: "Approve or edit?" Step 4: User can send natural-language edit requests (e.g., "merge modules 2 and 3", "add a lesson about safety", "remove the last lesson from module 1") — the bot sends the current syllabus + edit request back to the LLM to produce an updated version. Repeat until user approves. Step 5: Approved syllabus proceeds to content generation. This integrates into the existing pipeline between upload and generation — does NOT break the current flow.
+**Depends on**: Phase 10
+
+---
+
+### Phase 12: Smart Summarization — Docling TOC & Educational Map-Reduce
+**Status**: ⬜ Not Started
+**Objective**: Rewrite `summarizer.py` to produce structured educational profiles instead of plain text summaries. (1) Extract native TOC from DoclingDocument heading nodes — 100% accurate hierarchical headings (H1→H2→H3), saved as JSON. No LLM hallucination for TOC. (2) Semantic Map-Reduce — for large docs, split by chapter (H1 headings from the native TOC) instead of blind character count. Map stage: LLM extracts concepts, skills, and definitions from each chapter. Reduce stage: LLM merges per-chapter extractions into a global educational profile. (3) New system prompts with educational focus — "Curriculum Data Extractor" paradigm. (4) Structured JSON output: `summary.json` with `native_toc`, `educational_summary` (target_audience, global_description, core_topics, extractable_skills). (5) Update architect tools (`get_document_summary`, `get_document_toc`) to serve the new format. (6) Use Docling's `export_to_markdown()` for full_text instead of joining chunk texts.
+**Depends on**: Phase 11
+
+---
+
+### Phase 13: RAG Context Isolation
+**Status**: ⬜ Not Started
+**Objective**: Fix context leakage that causes hallucinated test questions and diluted lesson content. (1) Assessment grounded in lesson text only — remove raw `source_chunks` from the assessment generator prompt; feed only the generated `LessonContent.markdown` so 100% of test questions have answers in the lecture. (2) ChromaDB metadata filtering by doc_id — Architect Agent passes the source doc_id to `process_lesson`, which filters `collection.query(where={"doc_id": target_doc_id})`. (3) Reduce reranker_top_n from 20 to 8 — the LLM stops spreading attention over 40K tokens of loosely-related context. (4) Heading context in chunks — format reranked chunks as `[Контекст: {chunk.metadata.headings}]\n{chunk.text}` before sending to the LLM.
+**Depends on**: Phase 12
+
+---
+
+### Phase 14: Large PDF Handling & Reliability
+**Status**: ⬜ Not Started
+**Objective**: Ensure the pipeline handles 400+ page documents without breaking. (1) Safe Map-Reduce splitting — replace blind `text[:200000]` slicing with chunk-boundary-aware batching that groups complete chunks until a token budget is reached. (2) Structured Outputs for JSON — use Pydantic schemas with LangChain's `with_structured_output()` for assessment generation and architect course structure, eliminating all JSON parse failures from missing commas, quotes, or fields. (3) Comprehensive test suite for all v3.0 changes. (4) Full regression verification — all existing 128+ tests pass.
+**Depends on**: Phase 13
+
+---
+
+### Phase 15: V3.0 Verification & Launch
+**Status**: ⬜ Not Started
+**Objective**: End-to-end verification of the complete v3.0 pipeline. (1) Upload a 400+ page PDF and verify: Docling TOC extracted correctly, educational summary generated, syllabus proposed and editable. (2) Edit syllabus via natural language and verify structure updates. (3) Generate course and verify: assessments test only lesson content, no off-topic questions. (4) Full regression: all tests pass. (5) Deploy via systemd service and verify auto-restart, journal logging.
+**Depends on**: Phase 14
+
