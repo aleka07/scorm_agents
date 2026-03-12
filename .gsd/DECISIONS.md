@@ -90,3 +90,25 @@
 - Embedding: `http://192.168.8.7:8001/v1` (Qwen3-Embedding-8B, `--runner pooling`)
 - Reranker: `http://192.168.8.7:8002/v1` (Qwen3-Reranker-8B, `--runner pooling`)
 **Rationale**: All services run on the same host via Docker with `--network host`, different ports. Health check on startup to verify availability.
+
+---
+
+## Phase 12 Decisions
+
+### ADR-013: Lower Single-Shot Summarization Threshold to 30k Tokens
+**Date**: 2026-03-12
+**Status**: Accepted
+**Context**: Current `SINGLE_SHOT_THRESHOLD = 100_000` tokens (~300-400 pages). Phase 12 rewrites summarization with educational extraction (concepts, skills, definitions). Three problems with one-shotting large inputs:
+1. **Lost in the Middle effect** — LLMs with >100k context windows lose detail from middle sections. Beginning and end are recalled well, but mid-document content (often the core material) gets generalized or omitted.
+2. **TTFT & vLLM load** — A single 100k-token prompt causes ~30-40s prefill delay and risks OOM on concurrent requests.
+3. **Map-Reduce with Docling chapters is strictly better** — Phase 12 adds native TOC extraction. 15 chapters × 5-7k tokens each = 15 parallel requests that hit vLLM's continuous batching sweet spot, produce complete per-chapter extraction, and finish faster than a single huge prompt.
+**Decision**: Lower `SINGLE_SHOT_THRESHOLD` to `30_000` tokens (~100 pages). Everything above triggers Map-Reduce.
+**Rationale**: 30k tokens is well within the "no middle loss" zone. Small docs (presentations, brochures, short manuals) still get fast single-shot processing. Large books and specs get the superior Map-Reduce path with Docling-native chapter boundaries.
+
+### ADR-014: Chapter-Based Map-Reduce via Docling H1
+**Date**: 2026-03-12
+**Status**: Accepted
+**Context**: Current `_split_by_size` does blind `text[i:i+max_chars]` slicing that can break mid-sentence.
+**Decision**: For Map-Reduce, split by Docling H1 (chapter-level) headings extracted from the native TOC. Chapters that exceed the single-shot threshold themselves are split at H2 level. Each chunk is a logically complete section.
+**Rationale**: Docling already parses document hierarchy. Using real chapter boundaries means the LLM always gets a complete, coherent section — no broken sentences, no lost context between arbitrary cuts. Each parallel Map request contains ~5-7k tokens (a single chapter), which is ideal for precise educational extraction.
+
