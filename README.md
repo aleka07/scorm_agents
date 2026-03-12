@@ -244,3 +244,6 @@ src/scorm_agents/
     ├── agent.py           # Multi-query RAG writer
     └── schema.py          # Content schemas
 ```
+
+
+cd /home/gx10-5/projects/scorm_agents && uv run python -m scorm_agents.bot.main
