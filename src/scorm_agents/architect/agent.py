@@ -157,10 +157,20 @@ async def run_architect(
     return _parse_course_structure(final_message)
 
 
+def _sanitize_json(raw: str) -> str:
+    """Fix common LLM JSON issues: trailing commas, comments, etc."""
+    # Remove single-line comments (// ...)
+    s = re.sub(r"//[^\n]*", "", raw)
+    # Remove trailing commas before } or ]
+    s = re.sub(r",\s*([}\]])", r"\1", s)
+    return s
+
+
 def _parse_course_structure(text: str) -> CourseStructure:
     """Extract and parse CourseStructure JSON from agent output.
 
     Looks for a ```json code block first, then tries raw JSON parsing.
+    Sanitizes common LLM JSON quirks (trailing commas, comments).
     """
     # Try to find ```json ... ``` block
     match = re.search(r"```json\s*\n(.*?)\n\s*```", text, re.DOTALL)
@@ -176,6 +186,9 @@ def _parse_course_structure(text: str) -> CourseStructure:
                 f"Could not find JSON in agent output. "
                 f"Last 500 chars: {text[-500:]}"
             )
+
+    # Sanitize before parsing
+    json_str = _sanitize_json(json_str)
 
     try:
         return CourseStructure.from_json(json_str)

@@ -162,7 +162,7 @@ async def run_pipeline_job(
         )
         doc_ids = [f.stem for f in discover_documents(docs_path)]
 
-        # --- Stage 2: Architect (auto-approve, no interaction) ---
+        # --- Stage 2: Architect (auto-approve, no interaction, with retry) ---
         from scorm_agents.architect.agent import run_architect
         from scorm_agents.progress import ProgressEvent as PE
         from scorm_agents.progress import StageType as ST
@@ -170,12 +170,30 @@ async def run_pipeline_job(
         def _architect_msg_adapter(msg: str) -> None:
             reporter(PE(stage=ST.ARCHITECT, status="progress", message=msg))
 
-        structure = await run_architect(
-            settings,
-            on_message=_architect_msg_adapter,
-            doc_ids=doc_ids,
-            callbacks=callbacks,
-        )
+        max_retries = 3
+        structure = None
+        for attempt in range(1, max_retries + 1):
+            try:
+                structure = await run_architect(
+                    settings,
+                    on_message=_architect_msg_adapter,
+                    doc_ids=doc_ids,
+                    callbacks=callbacks,
+                )
+                break  # success
+            except ValueError as e:
+                if attempt < max_retries:
+                    logger.warning(
+                        "Architect attempt %d/%d failed: %s — retrying",
+                        attempt, max_retries, e,
+                    )
+                    reporter(PE(
+                        stage=ST.ARCHITECT,
+                        status="progress",
+                        message=f"⚠️ Попытка {attempt}/{max_retries} — повтор...",
+                    ))
+                else:
+                    raise  # final attempt, let it propagate
 
         # Auto-detect title from structure
         if not job.title and structure.title:
