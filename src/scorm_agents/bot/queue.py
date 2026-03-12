@@ -25,6 +25,11 @@ class JobQueue:
         self._queue: asyncio.Queue[int] = asyncio.Queue()
         self._worker_task: asyncio.Task | None = None
         self._running = False
+        self._cancel_requested: set[int] = set()
+
+    def request_cancel(self, job_id: int) -> None:
+        """Mark a job for cooperative cancellation (checked in pipeline_runner)."""
+        self._cancel_requested.add(job_id)
 
     async def enqueue(self, job_id: int) -> int:
         """Add a job ID to the queue. Returns current queue size."""
@@ -69,14 +74,31 @@ class JobQueue:
     ) -> None:
         """Dequeue and process jobs one at a time."""
         # Import here to avoid circular imports — pipeline_runner depends on queue
-        from scorm_agents.bot.pipeline_runner import run_pipeline_job
+        from scorm_agents.bot.pipeline_runner import JobCancelledError, run_pipeline_job
 
         while self._running:
             try:
                 job_id = await self._queue.get()
+
+                # Check if job was cancelled while queued
+                from scorm_agents.bot.db import get_job, update_job_status
+
+                job = await get_job(db, job_id)
+                if not job or job.status == "cancelled":
+                    logger.info("Job %d already cancelled — skipping", job_id)
+                    self._queue.task_done()
+                    continue
+
                 logger.info("Dequeued job %d — starting pipeline", job_id)
                 try:
                     await run_pipeline_job(db, bot, job_id, settings)
+                except JobCancelledError:
+                    logger.info("Job %d cancelled by admin", job_id)
+                    from scorm_agents.bot.pipeline_runner import _now_iso
+
+                    await update_job_status(
+                        db, job_id, "cancelled", completed_at=_now_iso()
+                    )
                 except Exception:
                     logger.exception("Job %d failed with unhandled exception", job_id)
                 finally:

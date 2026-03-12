@@ -350,6 +350,51 @@ async def get_recent_jobs(
     return [_row_to_job(r) for r in rows]
 
 
+async def get_all_active_jobs(db: aiosqlite.Connection) -> list[Job]:
+    """Return all queued/processing jobs, ordered by created_at ASC (queue order)."""
+    cursor = await db.execute(
+        "SELECT * FROM jobs WHERE status IN ('queued', 'processing') ORDER BY created_at ASC"
+    )
+    rows = await cursor.fetchall()
+    return [_row_to_job(r) for r in rows]
+
+
+async def get_job_with_user(
+    db: aiosqlite.Connection, job_id: int
+) -> tuple[Job, User] | None:
+    """Fetch a job and its owner in a single query. Returns (Job, User) or None."""
+    cursor = await db.execute(
+        "SELECT j.*, u.phone, u.full_name, u.language_code, u.registered_at, u.free_runs_used "
+        "FROM jobs j JOIN users u ON j.user_id = u.id WHERE j.id = ?",
+        (job_id,),
+    )
+    row = await cursor.fetchone()
+    if not row:
+        return None
+    job = _row_to_job(row)
+    user = User(
+        id=row["user_id"],
+        phone=row["phone"],
+        full_name=row["full_name"],
+        language_code=row["language_code"],
+        registered_at=datetime.fromisoformat(row["registered_at"]),
+        free_runs_used=row["free_runs_used"],
+    )
+    return (job, user)
+
+
+async def get_failed_jobs(
+    db: aiosqlite.Connection, limit: int = 10
+) -> list[Job]:
+    """Return recent failed jobs, newest first. Restart candidates."""
+    cursor = await db.execute(
+        "SELECT * FROM jobs WHERE status = 'failed' ORDER BY completed_at DESC LIMIT ?",
+        (limit,),
+    )
+    rows = await cursor.fetchall()
+    return [_row_to_job(r) for r in rows]
+
+
 # ── Conversations ────────────────────────────────────────────────────
 
 

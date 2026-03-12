@@ -24,6 +24,7 @@ from scorm_agents.bot.db import (
     update_course_status,
     update_job_status,
 )
+from scorm_agents.bot.job_tracker import JobTracker
 from scorm_agents.bot.keyboards import main_menu_keyboard
 from scorm_agents.progress import (
     ProgressEvent,
@@ -36,6 +37,10 @@ if TYPE_CHECKING:
     from scorm_agents.bot.config import BotSettings
 
 logger = logging.getLogger(__name__)
+
+
+class JobCancelledError(Exception):
+    """Raised when a job is cancelled by an admin via cooperative cancellation."""
 
 
 class TelegramReporter:
@@ -72,10 +77,15 @@ class TelegramReporter:
         bot: Bot,
         chat_id: int,
         throttle_seconds: float = 3.0,
+        *,
+        job_id: int = 0,
+        user_id: int = 0,
     ) -> None:
         self._bot = bot
         self._chat_id = chat_id
         self._throttle = throttle_seconds
+        self._job_id = job_id
+        self._user_id = user_id
         self._status_message_id: int | None = None
         self._last_edit_time: float = 0.0
         self._last_text: str = ""
@@ -168,6 +178,10 @@ class TelegramReporter:
         """Handle a progress event synchronously (wraps async send)."""
         label = self._STAGE_LABELS_RU.get(event.stage, event.stage.value)
 
+        # Mirror event to JobTracker for admin dashboard
+        if self._job_id:
+            JobTracker.get().update(self._job_id, self._user_id, event)
+
         if event.status == "started":
             self._current_stage = event.stage
             self._current_label = label
@@ -239,7 +253,11 @@ async def run_pipeline_job(
     now_iso = _now_iso()
     await update_job_status(db, job_id, "processing", started_at=now_iso)
 
-    reporter = TelegramReporter(bot, chat_id)
+    reporter = TelegramReporter(bot, chat_id, job_id=job_id, user_id=job.user_id)
+
+    # Get job queue reference for cancel checks
+    from scorm_agents.bot.queue import JobQueue
+    job_queue: JobQueue | None = bot.__dict__.get("_dp_job_queue")
 
     # Pipeline settings (from .env — not BotSettings)
     settings = get_settings()
@@ -254,8 +272,15 @@ async def run_pipeline_job(
     output_dir = Path(f"./data/output/{job.user_id}/{job_id}")
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    def _check_cancel() -> None:
+        """Raise JobCancelledError if admin requested cancellation."""
+        if job_queue and job_id in job_queue._cancel_requested:
+            job_queue._cancel_requested.discard(job_id)
+            raise JobCancelledError(f"Job {job_id} cancelled by admin")
+
     try:
         # --- Stage 1: Ingestion ---
+        _check_cancel()
         # Send immediate progress so user sees activity before potentially slow ingestion
         reporter(ProgressEvent(
             stage=StageType.INGESTION,
@@ -268,6 +293,7 @@ async def run_pipeline_job(
         doc_ids = [f.stem for f in discover_documents(docs_path)]
 
         # --- Stage 2: Architect (auto-approve, no interaction, with retry) ---
+        _check_cancel()
         from scorm_agents.architect.agent import run_architect
         from scorm_agents.progress import ProgressEvent as PE
         from scorm_agents.progress import StageType as ST
@@ -309,6 +335,7 @@ async def run_pipeline_job(
         structure_path.write_text(structure.to_json(), encoding="utf-8")
 
         # --- Stage 3: Content Generation + Assessment ---
+        _check_cancel()
         from scorm_agents.pipeline import run_pipeline
 
         course_content, course_assessment = await run_pipeline(
@@ -328,6 +355,7 @@ async def run_pipeline_job(
         )
 
         # --- Stage 4: SCORM Packaging ---
+        _check_cancel()
         from scorm_agents.scorm.packager import package_course
         from scorm_agents.scorm.renderer import create_renderer
 
@@ -409,13 +437,18 @@ async def run_pipeline_job(
         )
 
     finally:
-        # Clean up uploaded files
-        try:
-            if docs_path.exists():
-                shutil.rmtree(docs_path)
-                logger.info("Cleaned up upload dir: %s", docs_path)
-        except Exception:
-            logger.warning("Failed to clean up %s", docs_path, exc_info=True)
+        # Remove from live tracker
+        JobTracker.get().remove(job_id)
+
+        # Only clean up docs on success/cancel — preserve for restart on failure
+        final_job = await get_job(db, job_id)
+        if final_job and final_job.status in ("completed", "cancelled"):
+            try:
+                if docs_path.exists():
+                    shutil.rmtree(docs_path)
+                    logger.info("Cleaned up upload dir: %s", docs_path)
+            except Exception:
+                logger.warning("Failed to clean up %s", docs_path, exc_info=True)
 
         # Flush Langfuse
         if handler:
