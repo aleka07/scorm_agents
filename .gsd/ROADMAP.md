@@ -56,3 +56,16 @@
 ### Phase 6: E2E Testing & Launch
 **Status**: ⬜ Not Started
 **Objective**: Full end-to-end testing of the complete flow: registration → onboarding → upload → generation → delivery. Multi-user concurrency testing. Edge case testing (large files, bad formats, mid-generation cancellation). Final polish and deploy.
+
+---
+
+### Phase 7: Critical — Event Loop Blocking & Pipeline UX
+**Status**: ⬜ Not Started
+**Objective**: Fix critical bug: `convert_document()` (Docling) runs synchronously inside `ingest_documents()`, blocking the entire asyncio event loop for ~50 seconds per document. This freezes the bot for ALL users — no messages, callbacks, or updates are processed. Causes `TelegramBadRequest: query is too old` when stale callback queries are finally handled. Fix: (1) wrap CPU-bound Docling calls in `asyncio.to_thread()` to unblock the event loop, (2) send an immediate "⏳ Подготовка..." progress message from pipeline_runner before ingestion starts, (3) add try/except for stale `callback.answer()` calls in upload handler. Suppress noisy docling INFO logs.
+**Depends on**: Phase 6
+
+**Tasks**:
+- [ ] TBD (run /plan 7 to create)
+
+**Verification**:
+- TBD
