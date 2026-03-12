@@ -313,6 +313,23 @@ async def cb_upload_done(
 
     # Create job using the stable per-user upload dir
     upload_dir = _get_upload_dir(callback.from_user.id)
+
+    # ── Clean upload dir: remove anything NOT in pending_uploads ──────
+    # Prevents stale files/subdirs from previous sessions being processed.
+    tracked_paths = {u.file_path for u in uploads}
+    for entry in os.listdir(upload_dir):
+        full_path = os.path.join(upload_dir, entry)
+        if full_path not in tracked_paths:
+            try:
+                if os.path.isdir(full_path):
+                    import shutil
+                    shutil.rmtree(full_path)
+                else:
+                    os.unlink(full_path)
+                logger.info("Cleaned stale upload: %s", full_path)
+            except OSError:
+                pass
+
     file_names = [u.file_name for u in uploads]
     title = file_names[0].rsplit(".", 1)[0] if len(file_names) == 1 else None
     job = await create_job(db, user.id, upload_dir, title=title)
