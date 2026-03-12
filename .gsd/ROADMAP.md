@@ -49,6 +49,10 @@
 **Status**: ✅ Complete
 **Objective**: Implement admin-only Telegram commands: user listing, usage stats, course generation logs, user management. Polish inline keyboards, error handling, edge cases, and UX. Ensure graceful handling of Telegram file size limits, failed pipelines, and concurrent users.
 
+### Phase 5-hotfix: Admin Limits, Edit-in-Place, Contacts
+**Status**: ✅ Complete
+**Objective**: Admin bypass for free-tier limits. Per-user limit reset from admin panel. Contact info update to @alikhan_amirkhan. Fix edit-in-place bug (TelegramBadRequest "message is not modified" handling).
+
 ### Phase 6: E2E Testing & Launch
 **Status**: ⬜ Not Started
 **Objective**: Full end-to-end testing of the complete flow: registration → onboarding → upload → generation → delivery. Multi-user concurrency testing. Edge case testing (large files, bad formats, mid-generation cancellation). Final polish and deploy.

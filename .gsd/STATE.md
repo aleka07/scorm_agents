@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-12T12:23
-> **Current Phase**: 5-hotfix (planned)
-> **Status**: Phase 5-hotfix planned — 2 plans, 3 tasks, ready for execution
+> **Last Updated**: 2026-03-12T12:31
+> **Current Phase**: 5-hotfix (complete)
+> **Status**: Phase 5-hotfix executed — all tasks done, tests pass, committed
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 5-hotfix — Admin Limits, Edit-in-Place, Contacts (planned)
-- **Status**: 📋 Plans ready for execution
+- **Phase**: 5-hotfix — Admin Limits, Edit-in-Place, Contacts (✅ complete)
+- **Status**: ✅ All plans executed and verified
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -21,6 +21,7 @@ Interface Languages: Russian, Kazakh
 Course Languages: Russian, Kazakh, English
 Free Tier: 1 successful pipeline run
 Post-Free: "Contact us" (lead generation)
+Contact: @alikhan_amirkhan
 ```
 
 ## Langfuse Credentials
@@ -44,12 +45,13 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 5-hotfix planned with 2 plans (3 tasks, all wave 1):
+Phase 5-hotfix executed (2 plans, 3 tasks):
 - Plan 5-hotfix.1: Admin bypass free-tier + reset user limits from panel + contact @alikhan_amirkhan
-- Plan 5-hotfix.2: Fix edit-in-place by catching TelegramBadRequest "message is not modified" instead of bare except
+- Plan 5-hotfix.2: Fix edit-in-place (TelegramBadRequest "message is not modified" handling)
+- 19/19 tests pass, committed as a117d62
 
 ## Next Steps
-1. `/execute 5-hotfix` — Execute Phase 5 hotfix
+1. `/execute 6` or `/plan 6` — Phase 6: E2E Testing & Launch
 
 ## Blockers
 - None
