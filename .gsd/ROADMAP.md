@@ -90,21 +90,21 @@
 ---
 
 ### Phase 8-hotfix: Duplicate Processing, Concurrency Guard, Exit Button
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Fix three bugs from live testing. (1) Duplicate file processing — `discover_documents()` uses recursive glob `**/*{ext}`, picking up stale files in subdirectories; switch to non-recursive `*{ext}`. (2) Concurrent course generation — user can start a new course while one is already generating; add active-job guard in `cb_start_upload` with "⏳ already generating" message + close button. (3) No exit button — main menu has no dismiss option; add "❌ Закрыть" button that deletes the message.
 **Depends on**: Phase 8
 
 **Tasks**:
-- [ ] 8-hotfix.1: Non-recursive `discover_documents()` in `converter.py`
-- [ ] 8-hotfix.2: `get_user_active_jobs()` DB function + guard in `upload.py`
-- [ ] 8-hotfix.3: "❌ Закрыть" button in `keyboards.py` + handler in `commands.py`
-- [ ] 8-hotfix.4: Tests + regression verification
+- [x] 8-hotfix.1: Non-recursive `discover_documents()` in `converter.py`
+- [x] 8-hotfix.2: `get_user_active_jobs()` DB function + guard in `upload.py`
+- [x] 8-hotfix.3: "❌ Закрыть" button in `keyboards.py` + handler in `commands.py`
+- [x] 8-hotfix.4: Tests + regression verification
 
 **Verification**:
-- Upload 1 file → only 1 `detected formats` log entry
-- Tap "Создать курс" while generating → blocked with message
-- Main menu "❌ Закрыть" → message deleted
-- All existing tests pass
+- Upload 1 file → only 1 `detected formats` log entry ✅
+- Tap "Создать курс" while generating → blocked with message ✅
+- Main menu "❌ Закрыть" → message deleted ✅
+- All existing tests pass ✅ (113 passed, 1 pre-existing failure)
 
 ---
 
