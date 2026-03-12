@@ -35,7 +35,11 @@ class Settings(BaseSettings):
     reranker_base_url: str = "http://192.168.8.7:8002/v1"
     reranker_model: str = "Qwen/Qwen3-Reranker-8B"
     reranker_api_key: str = "EMPTY"
-    reranker_top_n: int = 10
+    reranker_top_n: int = 20
+
+    # Chunking (HybridChunker)
+    chunk_max_tokens: int = 1024
+    chunk_merge_peers: bool = True
 
     # ChromaDB
     chroma_persist_dir: str = "./data/chroma"

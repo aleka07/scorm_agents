@@ -98,7 +98,13 @@ async def ingest_documents(
         result = convert_document(converter, file_path)
 
         # 4. Chunk
-        chunks = chunk_document(result.document, doc_id, doc_name)
+        chunks = chunk_document(
+            result.document,
+            doc_id,
+            doc_name,
+            max_tokens=settings.chunk_max_tokens,
+            merge_peers=settings.chunk_merge_peers,
+        )
         all_chunks.extend(chunks)
         tracker.update(f"  → {len(chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(chunks)})
 

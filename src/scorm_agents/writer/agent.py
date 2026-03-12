@@ -112,7 +112,7 @@ async def _retrieve_and_rerank(
         results = await reranker.rerank(
             query=lesson_title,
             documents=truncated_chunks,
-            top_n=10,
+            top_n=settings.reranker_top_n,
         )
 
     # Return the original (non-truncated) chunks in reranked order
