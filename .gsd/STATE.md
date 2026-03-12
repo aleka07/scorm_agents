@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-12T15:45
-> **Current Phase**: 8-hotfix (complete)
-> **Status**: Phase 8-hotfix executed — all tests pass
+> **Last Updated**: 2026-03-12T15:55
+> **Current Phase**: 9 (planning complete)
+> **Status**: Phase 9 planned — 3 plans, 7 tasks, 2 waves
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 8-hotfix — Duplicate Processing, Concurrency Guard, Exit Button (complete)
-- **Status**: All 4 tasks complete, 113 tests passing
+- **Phase**: 9 — Admin Real-time Dashboard (planned)
+- **Status**: Planning complete, ready for execution
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -45,12 +45,13 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 8-hotfix executed successfully. 2 plans (3+2 tasks) across 2 waves completed:
-- Wave 1: Non-recursive glob in converter.py, concurrency guard in upload.py, close button in keyboards.py + commands.py
-- Wave 2: 5 new tests + full regression (113 passed, 1 pre-existing e2e failure)
+Phase 9 planned with 3 execution plans:
+- Plan 9.1: JobTracker singleton + cooperative cancellation + DB queries + docs_dir cleanup fix (wave 1)
+- Plan 9.2: Dashboard admin screens — live queue, job detail, cancel/restart (wave 1)
+- Plan 9.3: Tests + full regression verification (wave 2)
 
 ## Next Steps
-1. `/plan 9` — Plan Phase 9: Admin Real-time Dashboard
+1. `/execute 9` — Execute Phase 9: Admin Real-time Dashboard
 
 ## Blockers
 - None
