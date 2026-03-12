@@ -46,6 +46,7 @@ def _admin_panel_keyboard() -> types.InlineKeyboardMarkup:
         [types.InlineKeyboardButton(text="👥 Пользователи", callback_data="admin_users")],
         [types.InlineKeyboardButton(text="📈 Статистика", callback_data="admin_stats")],
         [types.InlineKeyboardButton(text="📋 Логи генераций", callback_data="admin_logs")],
+        [types.InlineKeyboardButton(text="🏠 Меню", callback_data="back_menu")],
     ])
 
 
@@ -93,9 +94,12 @@ async def cb_admin_users(callback: types.CallbackQuery) -> None:
             )
         ])
 
-    # Add back button
+    # Add back buttons
     buttons.append([
         types.InlineKeyboardButton(text="◀️ Админ-панель", callback_data="admin_back"),
+    ])
+    buttons.append([
+        types.InlineKeyboardButton(text="🏠 Меню", callback_data="back_menu"),
     ])
 
     back_kb = types.InlineKeyboardMarkup(inline_keyboard=buttons)
@@ -137,6 +141,7 @@ async def cb_admin_stats(callback: types.CallbackQuery) -> None:
 
     back_kb = types.InlineKeyboardMarkup(inline_keyboard=[
         [types.InlineKeyboardButton(text="◀️ Админ-панель", callback_data="admin_back")],
+        [types.InlineKeyboardButton(text="🏠 Меню", callback_data="back_menu")],
     ])
     await callback.message.edit_text(text, reply_markup=back_kb)  # type: ignore[union-attr]
     await safe_callback_answer(callback)
@@ -180,6 +185,7 @@ async def cb_admin_logs(callback: types.CallbackQuery) -> None:
 
     back_kb = types.InlineKeyboardMarkup(inline_keyboard=[
         [types.InlineKeyboardButton(text="◀️ Админ-панель", callback_data="admin_back")],
+        [types.InlineKeyboardButton(text="🏠 Меню", callback_data="back_menu")],
     ])
     await callback.message.edit_text(  # type: ignore[union-attr]
         "\n".join(lines),

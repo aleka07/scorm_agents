@@ -13,9 +13,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from scorm_agents.bot.db import (
+    add_pending_upload,
     create_job,
     get_free_runs_used,
     get_or_create_user,
+    get_pending_uploads,
     get_queued_jobs_count,
     get_user,
     update_user_phone,
@@ -83,11 +85,11 @@ async def test_free_tier_blocked(db, fsm_state):
 
 @pytest.mark.asyncio
 async def test_document_upload(db, fsm_state, mock_bot):
-    """Document upload during collecting → file downloaded, count incremented."""
+    """Document upload during collecting → file downloaded, persisted in DB."""
     await create_registered_user(db, user_id=300)
     await fsm_state.set_state(UploadStates.collecting)
-    await fsm_state.update_data(uploaded_files=[])
 
+    mock_bot.__dict__["_dp_db"] = db
     msg = make_message(user_id=300, bot=mock_bot)
     msg.document = MagicMock()
     msg.document.file_name = "test_doc.pdf"
@@ -102,23 +104,22 @@ async def test_document_upload(db, fsm_state, mock_bot):
     # File downloaded
     mock_bot.download.assert_called_once()
 
-    # FSM data updated
-    data = await fsm_state.get_data()
-    assert len(data["uploaded_files"]) == 1
+    # File persisted in DB (not FSMContext)
+    uploads = await get_pending_uploads(db, 300)
+    assert len(uploads) == 1
+    assert uploads[0].file_name == "test_doc.pdf"
 
     # Confirmation message
     msg.answer.assert_called()
     call_text = msg.answer.call_args.args[0]
     assert "test_doc.pdf" in call_text
-    assert "1 файл" in call_text
 
 
 @pytest.mark.asyncio
 async def test_invalid_file_type(db, fsm_state, mock_bot):
-    """Send a .txt file during upload → rejection message."""
+    """Сend a .txt file during upload → rejection message."""
     await create_registered_user(db, user_id=400)
     await fsm_state.set_state(UploadStates.collecting)
-    await fsm_state.update_data(uploaded_files=[])
 
     msg = make_message(user_id=400, bot=mock_bot)
     msg.document = MagicMock()
@@ -147,11 +148,10 @@ async def test_upload_done_enqueues_job(db, fsm_state):
         fake_file = os.path.join(tmpdir, "lecture.pdf")
         Path(fake_file).touch()
 
+        # Pre-populate pending_uploads via DB (the new way)
+        await add_pending_upload(db, 500, "lecture.pdf", fake_file)
+
         await fsm_state.set_state(UploadStates.collecting)
-        await fsm_state.update_data(
-            uploaded_files=[fake_file],
-            upload_dir=tmpdir,
-        )
 
         from scorm_agents.bot.queue import JobQueue
         queue = JobQueue()
@@ -160,7 +160,9 @@ async def test_upload_done_enqueues_job(db, fsm_state):
         cb.bot.__dict__["_dp_db"] = db
         cb.bot.__dict__["_dp_queue"] = queue
 
-        await cb_upload_done(cb, fsm_state)
+        with patch("scorm_agents.bot.handlers.upload.get_bot_settings") as mock_settings:
+            mock_settings.return_value.upload_dir = tmpdir
+            await cb_upload_done(cb, fsm_state)
 
     # Job created in DB
     from scorm_agents.bot.db import get_user_jobs
