@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-12T12:31
-> **Current Phase**: 5-hotfix (complete)
-> **Status**: Phase 5-hotfix executed — all tasks done, tests pass, committed
+> **Last Updated**: 2026-03-12T12:35
+> **Current Phase**: 6 (planning complete)
+> **Status**: Phase 6 planned — 3 plans, 7 tasks, ready for execution
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 5-hotfix — Admin Limits, Edit-in-Place, Contacts (✅ complete)
-- **Status**: ✅ All plans executed and verified
+- **Phase**: 6 — E2E Testing & Launch (📋 planned)
+- **Status**: 📋 Plans created, ready for `/execute 6`
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -45,13 +45,13 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 5-hotfix executed (2 plans, 3 tasks):
-- Plan 5-hotfix.1: Admin bypass free-tier + reset user limits from panel + contact @alikhan_amirkhan
-- Plan 5-hotfix.2: Fix edit-in-place (TelegramBadRequest "message is not modified" handling)
-- 19/19 tests pass, committed as a117d62
+Phase 6 planned (3 plans, 7 tasks):
+- Plan 6.1 (wave 1): Bot integration tests — conftest fixtures, registration flow, upload/queue flow
+- Plan 6.2 (wave 1): Edge cases & failure modes, concurrency & admin tests
+- Plan 6.3 (wave 2): Docker build verify, live E2E smoke test
 
 ## Next Steps
-1. `/execute 6` or `/plan 6` — Phase 6: E2E Testing & Launch
+1. `/execute 6` — Execute Phase 6 plans
 
 ## Blockers
 - None
