@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-12T11:20
-> **Current Phase**: 4 (completed)
-> **Status**: Phase 4 complete, all 3 plans executed and verified
+> **Last Updated**: 2026-03-12T11:46
+> **Current Phase**: 5 (planned)
+> **Status**: Phase 5 planned — 2 plans, 5 tasks, ready for execution
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 4 — Course Delivery & Free Tier (completed)
-- **Status**: All plans executed, 22/22 tests pass
+- **Phase**: 5 — Admin Commands & Polish (planned)
+- **Status**: 📋 Plans ready for execution
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -44,14 +44,13 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 4 executed with 3 plans (6 tasks total):
-- Plan 4.1: Free-tier gating in upload flow + course record creation on pipeline completion + increment_free_runs_used
-- Plan 4.2: My Courses view with job list, download buttons, back_menu + completion notification with main menu
-- Plan 4.3: Consolidated TelegramReporter (single message, all stages) + dynamic LLM user context injection
+Phase 5 planned with 2 plans (5 tasks total):
+- Plan 5.1 (wave 1): Admin Commands — DB queries (list_all_users, get_usage_stats, get_recent_jobs), admin handler with AdminFilter, admin tests
+- Plan 5.2 (wave 2): UX Polish — ZIP size limits, delivery error handling, upload file limit, error boundaries across all handlers
 
 ## Next Steps
-1. `/plan 5` — Plan Phase 5: Admin Commands & Polish
-2. `/execute 5` — Execute Phase 5
+1. `/execute 5` — Execute Phase 5: Admin Commands & Polish
+2. `/verify 5` — Verify Phase 5
 
 ## Blockers
 - None
