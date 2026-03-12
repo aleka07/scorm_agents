@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-12T13:10
-> **Current Phase**: 7 (planned)
-> **Status**: Phase 7 planned — ready for execution
+> **Last Updated**: 2026-03-12T13:25
+> **Current Phase**: 7 (completed)
+> **Status**: Phase 7 complete — ready for Phase 8
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 7 — Event Loop Blocking & Pipeline UX (📋 planned)
-- **Status**: 3 plans created, ready for /execute 7
+- **Phase**: 7 — Event Loop Blocking & Pipeline UX (✅ complete)
+- **Status**: All 3 plans executed and verified
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -45,13 +45,16 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phases 8-9 added to ROADMAP from live testing feedback:
-- Phase 8: Navigation, Upload Flow & State Management (exit buttons, file persistence, file list/delete, command routing)
-- Phase 9: Admin Real-time Dashboard (live queue, active jobs, cancel/restart)
+Phase 7 executed successfully. 3 plans, 4 tasks completed:
+- asyncio.to_thread for Docling convert+chunk (unblocks event loop)
+- Immediate progress message before ingestion
+- safe_callback_answer utility (stale query handling)
+- Docling log suppression in bot startup
+- 6 new tests added, 99/100 pass (1 pre-existing)
 
 ## Next Steps
-1. `/execute 7` — Execute all Phase 7 plans
-2. `/plan 8` → `/plan 9` — Plan remaining phases
+1. `/plan 8` — Plan Phase 8: Navigation, Upload Flow & State Management
+2. `/plan 9` — Plan Phase 9: Admin Real-time Dashboard
 
 ## Blockers
 - None

@@ -60,14 +60,14 @@
 ---
 
 ### Phase 7: Critical — Event Loop Blocking & Pipeline UX
-**Status**: 📋 Planned
+**Status**: ✅ Complete
 **Objective**: Fix critical bug: `convert_document()` (Docling) runs synchronously inside `ingest_documents()`, blocking the entire asyncio event loop for ~50 seconds per document. This freezes the bot for ALL users — no messages, callbacks, or updates are processed. Causes `TelegramBadRequest: query is too old` when stale callback queries are finally handled. Fix: (1) wrap CPU-bound Docling calls in `asyncio.to_thread()` to unblock the event loop, (2) send an immediate "⏳ Подготовка..." progress message from pipeline_runner before ingestion starts, (3) add try/except for stale `callback.answer()` calls in upload handler. Suppress noisy docling INFO logs.
 **Depends on**: Phase 6
 
 **Tasks**:
-- [ ] 7.1: asyncio.to_thread() for Docling convert+chunk + immediate progress message (wave 1)
-- [ ] 7.2: safe_callback_answer utility + Docling log suppression (wave 1)
-- [ ] 7.3: Tests + full regression verification (wave 2)
+- [x] 7.1: asyncio.to_thread() for Docling convert+chunk + immediate progress message (wave 1)
+- [x] 7.2: safe_callback_answer utility + Docling log suppression (wave 1)
+- [x] 7.3: Tests + full regression verification (wave 2)
 
 **Verification**:
 - All existing tests pass, new Phase 7 tests pass, no regressions
