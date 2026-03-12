@@ -112,9 +112,9 @@ async def test_download_nonexistent_course(db):
 
     await cb_download_course(cb)
 
-    # Error message sent
+    # Error message sent (safe_callback_answer uses kwargs)
     cb.answer.assert_called()
-    call_text = cb.answer.call_args.args[0]
+    call_text = cb.answer.call_args.kwargs.get("text", "")
     assert "не найден" in call_text
 
 
