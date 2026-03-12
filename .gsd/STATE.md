@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-12T10:05
-> **Current Phase**: 3 (completed)
-> **Status**: Phase 3 verified, all plans executed
+> **Last Updated**: 2026-03-12T10:32
+> **Current Phase**: 4-hotfix (completed)
+> **Status**: RAG chunking hotfix verified
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 3 — Document Upload & Pipeline Integration (completed)
-- **Status**: All 3 plans executed, E2E verified
+- **Phase**: 4-hotfix — RAG Chunking Hotfix (completed)
+- **Status**: 2 plans executed and verified
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -44,11 +44,10 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 3 executed and verified. All 3 plans completed across 2 waves:
-- Plan 3.1: Job model + DB CRUD, JobQueue (asyncio.Queue), upload handler (multi-file FSM)
-- Plan 3.2: TelegramReporter (throttled progress-to-chat), pipeline_runner (auto-approve architect)
-- Plan 3.3: Live E2E — uploaded PDF, received SCORM ZIP in Telegram
-- Bug fix: architect JSON parsing (trailing commas sanitization + 3-retry logic)
+Phase 4-hotfix (RAG Chunking Fix) executed and verified:
+- Plan 4h.1: Upgraded HierarchicalChunker → HybridChunker (max_tokens=1024, merge_peers=True, contextualize())
+- Plan 4h.2: Wired reranker_top_n (10 → 20) from settings into writer agent
+- Verification: 321 chunks from lets-go.pdf, avg 216 words (was ~10-20), contextual headings present
 
 ## Next Steps
 1. `/plan 4` — Plan Phase 4: Course Delivery & Free Tier
