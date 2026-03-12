@@ -9,11 +9,14 @@ from pathlib import Path
 from aiogram import Bot, F, Router, types
 from aiogram.fsm.context import FSMContext
 
+from scorm_agents.bot.config import get_bot_settings
 from scorm_agents.bot.db import (
     create_job,
+    get_free_runs_used,
     get_queued_jobs_count,
     get_user,
 )
+from scorm_agents.bot.keyboards import main_menu_keyboard
 from scorm_agents.bot.states import UploadStates
 
 logger = logging.getLogger(__name__)
@@ -51,6 +54,24 @@ async def cb_start_upload(callback: types.CallbackQuery, state: FSMContext) -> N
     if not db:
         # Fallback: get from dispatcher workflow_data
         pass
+
+    # ── Free-tier gating ──────────────────────────────────────────────
+    settings = get_bot_settings()
+    free_runs_used = await get_free_runs_used(db, callback.from_user.id)
+    if free_runs_used >= settings.max_free_runs:
+        await callback.message.answer(  # type: ignore[union-attr]
+            "🔒 <b>Лимит бесплатных курсов исчерпан</b>\n\n"
+            f"Вы использовали {free_runs_used} из {settings.max_free_runs} "
+            "бесплатных генераций.\n\n"
+            "Для создания дополнительных курсов свяжитесь с нами:\n"
+            "📞 +7 (777) 123-45-67\n"
+            "📧 info@digitalegiz.kz\n\n"
+            "Мы поможем подобрать подходящий тариф! 🤝",
+            reply_markup=main_menu_keyboard(),
+        )
+        await callback.answer()
+        return
+
     await callback.message.answer(  # type: ignore[union-attr]
         "📄 <b>Загрузите документы</b>\n\n"
         "Отправьте файлы (PDF, DOCX или PPTX) в чат.\n"

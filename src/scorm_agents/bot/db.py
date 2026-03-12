@@ -179,6 +179,15 @@ async def get_free_runs_used(db: aiosqlite.Connection, user_id: int) -> int:
     return row[0] if row else 0
 
 
+async def increment_free_runs_used(db: aiosqlite.Connection, user_id: int) -> None:
+    """Atomically increment the free_runs_used counter on the users table."""
+    await db.execute(
+        "UPDATE users SET free_runs_used = free_runs_used + 1 WHERE id = ?",
+        (user_id,),
+    )
+    await db.commit()
+
+
 # ── Jobs ─────────────────────────────────────────────────────────────
 
 

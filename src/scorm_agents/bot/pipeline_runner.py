@@ -16,13 +16,18 @@ from typing import TYPE_CHECKING
 
 from aiogram import Bot
 
-from scorm_agents.bot.db import get_job, get_user, update_job_status
+from scorm_agents.bot.db import (
+    create_course,
+    get_job,
+    get_user,
+    increment_free_runs_used,
+    update_course_status,
+    update_job_status,
+)
+from scorm_agents.bot.keyboards import main_menu_keyboard
 from scorm_agents.progress import (
-    TOTAL_VISUAL_STAGES,
-    ProgressCallback,
     ProgressEvent,
     StageType,
-    _STAGE_LABELS,
     _format_elapsed,
 )
 
@@ -34,11 +39,33 @@ logger = logging.getLogger(__name__)
 
 
 class TelegramReporter:
-    """Sends pipeline progress events to a Telegram chat.
+    """Sends pipeline progress events to a Telegram chat as one consolidated message.
+
+    Maintains a single status message that accumulates all stages:
+    - ✅ completed stages with elapsed time
+    - ⏳ current stage with sub-progress detail
+    - ⬜ remaining stages
 
     Implements the ProgressCallback protocol. Throttles message edits
-    to avoid hitting Telegram rate limits (max 1 edit per interval).
+    to avoid hitting Telegram rate limits.
     """
+
+    # Russian labels for pipeline stages
+    _STAGE_LABELS_RU: dict[StageType, str] = {
+        StageType.INGESTION: "Обработка документов",
+        StageType.ARCHITECT: "Проектирование структуры",
+        StageType.CONTENT_GENERATION: "Генерация контента",
+        StageType.ASSESSMENT: "Генерация контента",  # same visual stage
+        StageType.PACKAGING: "Упаковка SCORM",
+    }
+
+    # Ordered stages for rendering progress (deduplicated)
+    _VISUAL_STAGES = [
+        StageType.INGESTION,
+        StageType.ARCHITECT,
+        StageType.CONTENT_GENERATION,
+        StageType.PACKAGING,
+    ]
 
     def __init__(
         self,
@@ -52,6 +79,37 @@ class TelegramReporter:
         self._status_message_id: int | None = None
         self._last_edit_time: float = 0.0
         self._last_text: str = ""
+
+        # Progress tracking state
+        self._stages_done: list[tuple[StageType, str, float]] = []  # (stage, label, elapsed)
+        self._current_stage: StageType | None = None
+        self._current_label: str = ""
+        self._current_detail: str = ""
+        self._error_stage: StageType | None = None
+        self._error_msg: str = ""
+
+    def _render(self) -> str:
+        """Build the consolidated multi-line progress text."""
+        lines = ["📦 <b>Генерация курса</b>\n"]
+
+        done_stages = {s for s, _, _ in self._stages_done}
+
+        for stage in self._VISUAL_STAGES:
+            label = self._STAGE_LABELS_RU[stage]
+
+            if stage in done_stages:
+                # Find elapsed time
+                elapsed = next(e for s, _, e in self._stages_done if s == stage)
+                lines.append(f"✅ {label} ({_format_elapsed(elapsed)})")
+            elif stage == self._error_stage:
+                lines.append(f"❌ {label}: {self._error_msg}")
+            elif stage == self._current_stage:
+                detail_line = f"\n   ↳ {self._current_detail}" if self._current_detail else ""
+                lines.append(f"⏳ {label}...{detail_line}")
+            else:
+                lines.append(f"⬜ {label}")
+
+        return "\n".join(lines)
 
     async def _send_or_edit(self, text: str, force: bool = False) -> None:
         """Send a new message or edit the existing status message."""
@@ -83,23 +141,46 @@ class TelegramReporter:
 
     def __call__(self, event: ProgressEvent) -> None:
         """Handle a progress event synchronously (wraps async send)."""
-        stage_num, stage_label = _STAGE_LABELS.get(
-            event.stage, (0, event.stage.value)
-        )
+        label = self._STAGE_LABELS_RU.get(event.stage, event.stage.value)
 
         if event.status == "started":
-            text = f"⏳ Этап {stage_num}/{TOTAL_VISUAL_STAGES}: <b>{stage_label}</b>\n  {event.message}"
+            self._current_stage = event.stage
+            self._current_label = label
+            self._current_detail = event.message
+            text = self._render()
             asyncio.create_task(self._send_or_edit(text, force=True))
+
         elif event.status == "progress":
-            text = f"⏳ Этап {stage_num}/{TOTAL_VISUAL_STAGES}: <b>{stage_label}</b>\n  {event.message}"
+            self._current_detail = event.message
+            text = self._render()
             asyncio.create_task(self._send_or_edit(text))
+
         elif event.status == "completed":
-            elapsed = f" ({_format_elapsed(event.elapsed)})" if event.elapsed else ""
-            text = f"✅ Этап {stage_num}/{TOTAL_VISUAL_STAGES} завершён{elapsed}"
+            elapsed = event.elapsed or 0.0
+            # Move current to done (use visual stage key for dedup)
+            visual_key = event.stage
+            if event.stage == StageType.ASSESSMENT:
+                visual_key = StageType.CONTENT_GENERATION
+            # Only add if not already done
+            if visual_key not in {s for s, _, _ in self._stages_done}:
+                self._stages_done.append((visual_key, label, elapsed))
+            else:
+                # Update elapsed (content + assessment share a stage)
+                self._stages_done = [
+                    (s, l, e + elapsed) if s == visual_key else (s, l, e)
+                    for s, l, e in self._stages_done
+                ]
+            self._current_stage = None
+            self._current_label = ""
+            self._current_detail = ""
+            text = self._render()
             asyncio.create_task(self._send_or_edit(text, force=True))
+
         elif event.status == "error":
-            elapsed = f" ({_format_elapsed(event.elapsed)})" if event.elapsed else ""
-            text = f"❌ Этап {stage_num}/{TOTAL_VISUAL_STAGES} ошибка: {event.message}{elapsed}"
+            self._error_stage = event.stage
+            self._error_msg = event.message[:100]
+            self._current_stage = None
+            text = self._render()
             asyncio.create_task(self._send_or_edit(text, force=True))
 
 
@@ -248,6 +329,13 @@ async def run_pipeline_job(
             parse_mode="HTML",
         )
 
+        # --- Create course record & increment free tier ---
+        course = await create_course(db, job.user_id, structure.title)
+        await update_course_status(
+            db, course.id, "completed", zip_path=str(zip_path)
+        )
+        await increment_free_runs_used(db, job.user_id)
+
         # Update job as completed
         await update_job_status(
             db,
@@ -255,6 +343,14 @@ async def run_pipeline_job(
             "completed",
             zip_path=str(zip_path),
             completed_at=_now_iso(),
+        )
+
+        # --- Follow-up with main menu ---
+        await bot.send_message(
+            chat_id=chat_id,
+            text="🎉 <b>Курс успешно создан!</b>\n\nЧто дальше?",
+            parse_mode="HTML",
+            reply_markup=main_menu_keyboard(),
         )
 
         logger.info("Job %d completed: %s", job_id, zip_path)

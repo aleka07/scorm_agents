@@ -15,7 +15,14 @@ from typing import TYPE_CHECKING
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from scorm_agents.bot.db import get_conversation, save_message
+from scorm_agents.bot.db import (
+    get_conversation,
+    get_free_runs_used,
+    get_queued_jobs_count,
+    get_user,
+    get_user_jobs,
+    save_message,
+)
 
 if TYPE_CHECKING:
     import aiosqlite
@@ -40,16 +47,82 @@ SYSTEM_PROMPT = (
     "4. Не выдумывай функции, которых нет. Бот пока умеет только общаться и создавать курсы.\n"
     "5. Когда пользователь хочет создать курс, объясни, что нужно загрузить документ (PDF/DOCX/PPTX).\n"
     "6. Первый курс бесплатный, далее — свяжитесь с нами.\n\n"
+    "Доступные команды бота:\n"
+    "• /menu — Главное меню (предлагай, когда пользователь не знает что делать)\n"
+    "• /help — Помощь\n"
+    "• 📚 Создать курс — начать загрузку документов (предлагай, когда пользователь хочет создать курс)\n"
+    "• 📊 Мои курсы — посмотреть историю курсов\n\n"
+    "Предлагай подходящие команды, когда это уместно. Например:\n"
+    "- Если пользователь хочет создать курс → предложи нажать «📚 Создать курс» в меню\n"
+    "- Если спрашивает о прошлых курсах → предложи «📊 Мои курсы»\n"
+    "- Если у пользователя исчерпан лимит → объясни и дай контакты\n\n"
     "Начни разговор приветливо, если это первое сообщение пользователя."
 )
+
+
+async def build_user_context(
+    db: "aiosqlite.Connection",
+    user_id: int,
+    settings: "BotSettings",
+) -> str:
+    """Build a dynamic user context block for the system prompt.
+
+    Includes user name, course history, free-tier status, and active jobs.
+    """
+    user = await get_user(db, user_id)
+    if not user:
+        return ""
+
+    jobs = await get_user_jobs(db, user_id)
+    free_runs_used = await get_free_runs_used(db, user_id)
+    active_count = await get_queued_jobs_count(db)
+
+    # Determine tier status
+    if free_runs_used >= settings.max_free_runs:
+        tier_status = "Лимит исчерпан — предложи связаться с нами (📞 +7 (777) 123-45-67, 📧 info@digitalegiz.kz)"
+    else:
+        remaining = settings.max_free_runs - free_runs_used
+        tier_status = f"Бесплатный тариф доступен ({remaining} генерация(й) осталось)"
+
+    # Recent job history
+    history_lines = []
+    for job in jobs[:5]:
+        status_map = {
+            "completed": "✅ Готов",
+            "processing": "⏳ В процессе",
+            "queued": "🕐 В очереди",
+            "failed": "❌ Ошибка",
+        }
+        title = job.title or "Без названия"
+        status = status_map.get(job.status, job.status)
+        date_str = job.created_at.strftime("%d.%m.%Y")
+        history_lines.append(f"  - {title}: {status} ({date_str})")
+
+    history_text = "\n".join(history_lines) if history_lines else "  Нет курсов"
+
+    completed_count = sum(1 for j in jobs if j.status == "completed")
+
+    return (
+        f"\nСостояние пользователя:\n"
+        f"• Имя: {user.full_name}\n"
+        f"• Курсов создано: {completed_count}\n"
+        f"• Бесплатные запуски: {free_runs_used}/{settings.max_free_runs} использовано\n"
+        f"• {tier_status}\n"
+        f"• Активные задания: {active_count} в очереди\n\n"
+        f"История курсов:\n{history_text}"
+    )
 
 
 def _build_messages(
     history: list,
     user_text: str,
+    user_context: str = "",
 ) -> list:
     """Convert DB conversation rows + new user text into LangChain messages."""
-    messages: list = [SystemMessage(content=SYSTEM_PROMPT)]
+    system_content = SYSTEM_PROMPT
+    if user_context:
+        system_content = SYSTEM_PROMPT + "\n\n" + user_context
+    messages: list = [SystemMessage(content=system_content)]
     for msg in history:
         if msg.role == "user":
             messages.append(HumanMessage(content=msg.content))
@@ -92,8 +165,9 @@ async def stream_response(
 
     1. Saves the user message to DB
     2. Loads conversation history (last N messages)
-    3. Streams tokens from the LLM
-    4. After streaming completes, saves the full assistant response to DB
+    3. Builds dynamic user context from DB
+    4. Streams tokens from the LLM
+    5. After streaming completes, saves the full assistant response to DB
 
     Yields:
         Individual string tokens as they arrive from the LLM.
@@ -109,7 +183,10 @@ async def stream_response(
     if history and history[-1].role == "user" and history[-1].content == user_text:
         history = history[:-1]
 
-    messages = _build_messages(history, user_text)
+    # Build dynamic user context
+    user_context = await build_user_context(db, user_id, settings)
+
+    messages = _build_messages(history, user_text, user_context=user_context)
 
     llm = _create_chat_llm(settings)
     full_response = []
@@ -131,3 +208,4 @@ async def stream_response(
             user_id,
             len(assistant_text),
         )
+

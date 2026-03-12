@@ -1,8 +1,13 @@
 """Core command handlers — /help, /menu + inline button callbacks."""
 
+from __future__ import annotations
+
+import os
+
 from aiogram import F, Router, types
 from aiogram.filters import Command
 
+from scorm_agents.bot.db import get_job, get_user_jobs
 from scorm_agents.bot.keyboards import main_menu_keyboard
 
 commands_router = Router(name="commands")
@@ -24,6 +29,20 @@ _HELP_TEXT = (
     "/help — Эта справка"
 )
 
+_STATUS_EMOJI = {
+    "completed": "✅",
+    "processing": "⏳",
+    "queued": "🕐",
+    "failed": "❌",
+}
+
+_STATUS_LABEL = {
+    "completed": "Готов",
+    "processing": "Генерация...",
+    "queued": "В очереди",
+    "failed": "Ошибка",
+}
+
 
 @commands_router.message(Command("menu"))
 async def cmd_menu(message: types.Message) -> None:
@@ -40,11 +59,108 @@ async def cmd_help(message: types.Message) -> None:
 # ── Inline button callbacks ──────────────────────────────────────────
 
 
-
 @commands_router.callback_query(F.data == "my_courses")
 async def cb_my_courses(callback: types.CallbackQuery) -> None:
-    """Placeholder for course list (Phase 4)."""
-    await callback.message.answer("🚧 Мои курсы — в разработке (Phase 4)")
+    """Show the user's course history with download buttons for completed courses."""
+    db = callback.bot.__dict__.get("_dp_db")
+    if not db:
+        await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
+        await callback.answer()
+        return
+
+    jobs = await get_user_jobs(db, callback.from_user.id)
+
+    if not jobs:
+        await callback.message.answer(  # type: ignore[union-attr]
+            "📊 <b>Мои курсы</b>\n\n"
+            "Вы ещё не создавали курсов.\n\n"
+            "Нажмите «📚 Создать курс», чтобы начать!",
+            reply_markup=main_menu_keyboard(),
+        )
+        await callback.answer()
+        return
+
+    # Build formatted list (max 10 recent)
+    lines = ["📊 <b>Мои курсы</b>\n"]
+    buttons = []
+    for job in jobs[:10]:
+        emoji = _STATUS_EMOJI.get(job.status, "❓")
+        label = _STATUS_LABEL.get(job.status, job.status)
+        title = job.title or "Без названия"
+        date_str = job.created_at.strftime("%d.%m.%Y")
+        lines.append(f"{emoji} <b>{title}</b> — {label} ({date_str})")
+
+        # Add download button for completed jobs with zip_path
+        if job.status == "completed" and job.zip_path:
+            buttons.append([
+                types.InlineKeyboardButton(
+                    text=f"📥 Скачать: {title[:30]}",
+                    callback_data=f"download_{job.id}",
+                )
+            ])
+
+    # Add back-to-menu button
+    buttons.append([
+        types.InlineKeyboardButton(text="◀️ Меню", callback_data="back_menu"),
+    ])
+
+    keyboard = types.InlineKeyboardMarkup(inline_keyboard=buttons)
+    await callback.message.answer(  # type: ignore[union-attr]
+        "\n".join(lines),
+        reply_markup=keyboard,
+    )
+    await callback.answer()
+
+
+@commands_router.callback_query(F.data.startswith("download_"))
+async def cb_download_course(callback: types.CallbackQuery) -> None:
+    """Re-download a completed course ZIP."""
+    db = callback.bot.__dict__.get("_dp_db")
+    if not db:
+        await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
+        await callback.answer()
+        return
+
+    try:
+        job_id = int(callback.data.split("_", 1)[1])  # type: ignore[union-attr]
+    except (ValueError, IndexError):
+        await callback.answer("❌ Некорректный запрос")
+        return
+
+    job = await get_job(db, job_id)
+    if not job or job.user_id != callback.from_user.id:
+        await callback.answer("❌ Курс не найден")
+        return
+
+    if not job.zip_path or not os.path.exists(job.zip_path):
+        await callback.message.answer(  # type: ignore[union-attr]
+            "⚠️ Файл курса не найден.\n"
+            "Возможно, он был удалён при очистке. Создайте курс заново.",
+            reply_markup=main_menu_keyboard(),
+        )
+        await callback.answer()
+        return
+
+    from aiogram.types import FSInputFile
+
+    title = job.title or "course"
+    zip_file = FSInputFile(job.zip_path, filename=f"{title}.zip")
+    await callback.bot.send_document(  # type: ignore[union-attr]
+        chat_id=callback.from_user.id,
+        document=zip_file,
+        caption=f"📥 <b>{title}</b>",
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@commands_router.callback_query(F.data == "back_menu")
+async def cb_back_menu(callback: types.CallbackQuery) -> None:
+    """Return to main menu from sub-views."""
+    await callback.message.answer(  # type: ignore[union-attr]
+        "📋 <b>Главное меню</b>",
+        reply_markup=main_menu_keyboard(),
+    )
     await callback.answer()
 
 
@@ -53,3 +169,4 @@ async def cb_help(callback: types.CallbackQuery) -> None:
     """Show help text via inline button."""
     await callback.message.answer(_HELP_TEXT)
     await callback.answer()
+
