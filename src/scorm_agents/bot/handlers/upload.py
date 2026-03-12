@@ -55,29 +55,43 @@ async def cb_start_upload(callback: types.CallbackQuery, state: FSMContext) -> N
         # Fallback: get from dispatcher workflow_data
         pass
 
-    # ── Free-tier gating ──────────────────────────────────────────────
+    # ── Free-tier gating ───────────────────────────────────────────────────
     settings = get_bot_settings()
     free_runs_used = await get_free_runs_used(db, callback.from_user.id)
     if free_runs_used >= settings.max_free_runs:
-        await callback.message.answer(  # type: ignore[union-attr]
+        limit_text = (
             "🔒 <b>Лимит бесплатных курсов исчерпан</b>\n\n"
             f"Вы использовали {free_runs_used} из {settings.max_free_runs} "
             "бесплатных генераций.\n\n"
             "Для создания дополнительных курсов свяжитесь с нами:\n"
             "📞 +7 (777) 123-45-67\n"
             "📧 info@digitalegiz.kz\n\n"
-            "Мы поможем подобрать подходящий тариф! 🤝",
-            reply_markup=main_menu_keyboard(),
+            "Мы поможем подобрать подходящий тариф! 🤝"
         )
+        try:
+            await callback.message.edit_text(  # type: ignore[union-attr]
+                limit_text, reply_markup=main_menu_keyboard(),
+            )
+        except Exception:
+            await callback.message.answer(  # type: ignore[union-attr]
+                limit_text, reply_markup=main_menu_keyboard(),
+            )
         await callback.answer()
         return
 
-    await callback.message.answer(  # type: ignore[union-attr]
+    upload_text = (
         "📄 <b>Загрузите документы</b>\n\n"
         "Отправьте файлы (PDF, DOCX или PPTX) в чат.\n"
-        "Когда закончите, нажмите «Готово».",
-        reply_markup=_upload_keyboard(),
+        "Когда закончите, нажмите «Готово»."
     )
+    try:
+        await callback.message.edit_text(  # type: ignore[union-attr]
+            upload_text, reply_markup=_upload_keyboard(),
+        )
+    except Exception:
+        await callback.message.answer(  # type: ignore[union-attr]
+            upload_text, reply_markup=_upload_keyboard(),
+        )
     await state.set_state(UploadStates.collecting)
     await state.update_data(uploaded_files=[])
     await callback.answer()
@@ -119,6 +133,14 @@ async def on_document(
     data = await state.get_data()
     uploaded: list[str] = data.get("uploaded_files", [])
 
+    # ── Upload file limit ─────────────────────────────────────────────
+    if len(uploaded) >= 10:
+        await message.answer(
+            "⚠️ Максимум 10 файлов на один курс. Нажмите «Готово».",
+            reply_markup=_upload_keyboard(),
+        )
+        return
+
     # Create upload directory if first file
     upload_dir = data.get("upload_dir")
     if not upload_dir:
@@ -134,7 +156,14 @@ async def on_document(
         await state.update_data(upload_dir=upload_dir)
 
     dest_path = os.path.join(upload_dir, doc.file_name)
-    await bot.download(doc, destination=dest_path)
+    try:
+        await bot.download(doc, destination=dest_path)
+    except Exception:
+        logger.exception("Failed to download file %s", doc.file_name)
+        await message.answer(
+            "⚠️ Не удалось загрузить файл. Попробуйте ещё раз."
+        )
+        return
     uploaded.append(dest_path)
     await state.update_data(uploaded_files=uploaded)
 
@@ -159,10 +188,17 @@ async def cb_upload_done(
     upload_dir: str | None = data.get("upload_dir")
 
     if not uploaded or not upload_dir:
-        await callback.message.answer(  # type: ignore[union-attr]
-            "⚠️ Вы ещё не загрузили ни одного файла.\n"
-            "Отправьте PDF, DOCX или PPTX документ."
-        )
+        try:
+            await callback.message.edit_text(  # type: ignore[union-attr]
+                "⚠️ Вы ещё не загрузили ни одного файла.\n"
+                "Отправьте PDF, DOCX или PPTX документ.",
+                reply_markup=_upload_keyboard(),
+            )
+        except Exception:
+            await callback.message.answer(  # type: ignore[union-attr]
+                "⚠️ Вы ещё не загрузили ни одного файла.\n"
+                "Отправьте PDF, DOCX или PPTX документ.",
+            )
         await callback.answer()
         return
 
@@ -170,15 +206,27 @@ async def cb_upload_done(
     db = callback.bot.__dict__.get("_dp_db")
     queue = callback.bot.__dict__.get("_dp_queue")
     if not db or not queue:
-        await callback.message.answer("❌ Ошибка: сервис очереди недоступен.")  # type: ignore[union-attr]
+        try:
+            await callback.message.edit_text(  # type: ignore[union-attr]
+                "❌ Ошибка: сервис очереди недоступен.",
+                reply_markup=main_menu_keyboard(),
+            )
+        except Exception:
+            await callback.message.answer("❌ Ошибка: сервис очереди недоступен.")  # type: ignore[union-attr]
         await callback.answer()
         return
 
     user = await get_user(db, callback.from_user.id)
     if not user:
-        await callback.message.answer(  # type: ignore[union-attr]
-            "⚠️ Сначала зарегистрируйтесь: /start"
-        )
+        try:
+            await callback.message.edit_text(  # type: ignore[union-attr]
+                "⚠️ Сначала зарегистрируйтесь: /start",
+                reply_markup=main_menu_keyboard(),
+            )
+        except Exception:
+            await callback.message.answer(  # type: ignore[union-attr]
+                "⚠️ Сначала зарегистрируйтесь: /start"
+            )
         await callback.answer()
         return
 
@@ -196,12 +244,18 @@ async def cb_upload_done(
     else:
         pos_msg = f"📊 Позиция в очереди: <b>{pending}</b>"
 
-    await callback.message.answer(  # type: ignore[union-attr]
+    enqueue_text = (
         f"✅ <b>Задание создано</b>\n\n"
         f"📄 Файлы: {', '.join(file_names)}\n"
         f"{pos_msg}\n\n"
         f"Я сообщу, когда курс будет готов! ⏳"
     )
+    try:
+        await callback.message.edit_text(  # type: ignore[union-attr]
+            enqueue_text,
+        )
+    except Exception:
+        await callback.message.answer(enqueue_text)  # type: ignore[union-attr]
     await state.clear()
     await callback.answer()
 

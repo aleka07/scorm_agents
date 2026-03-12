@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import os
 
 from aiogram import F, Router, types
 from aiogram.filters import Command
+
+logger = logging.getLogger(__name__)
 
 from scorm_agents.bot.db import get_job, get_user_jobs
 from scorm_agents.bot.keyboards import main_menu_keyboard
@@ -64,51 +67,81 @@ async def cb_my_courses(callback: types.CallbackQuery) -> None:
     """Show the user's course history with download buttons for completed courses."""
     db = callback.bot.__dict__.get("_dp_db")
     if not db:
-        await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
+        try:
+            await callback.message.edit_text("❌ Сервис недоступен.")  # type: ignore[union-attr]
+        except Exception:
+            await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
         await callback.answer()
         return
 
-    jobs = await get_user_jobs(db, callback.from_user.id)
+    try:
+        jobs = await get_user_jobs(db, callback.from_user.id)
 
-    if not jobs:
-        await callback.message.answer(  # type: ignore[union-attr]
-            "📊 <b>Мои курсы</b>\n\n"
-            "Вы ещё не создавали курсов.\n\n"
-            "Нажмите «📚 Создать курс», чтобы начать!",
-            reply_markup=main_menu_keyboard(),
-        )
-        await callback.answer()
-        return
-
-    # Build formatted list (max 10 recent)
-    lines = ["📊 <b>Мои курсы</b>\n"]
-    buttons = []
-    for job in jobs[:10]:
-        emoji = _STATUS_EMOJI.get(job.status, "❓")
-        label = _STATUS_LABEL.get(job.status, job.status)
-        title = job.title or "Без названия"
-        date_str = job.created_at.strftime("%d.%m.%Y")
-        lines.append(f"{emoji} <b>{title}</b> — {label} ({date_str})")
-
-        # Add download button for completed jobs with zip_path
-        if job.status == "completed" and job.zip_path:
-            buttons.append([
-                types.InlineKeyboardButton(
-                    text=f"📥 Скачать: {title[:30]}",
-                    callback_data=f"download_{job.id}",
+        if not jobs:
+            try:
+                await callback.message.edit_text(  # type: ignore[union-attr]
+                    "📊 <b>Мои курсы</b>\n\n"
+                    "Вы ещё не создавали курсов.\n\n"
+                    "Нажмите «📚 Создать курс», чтобы начать!",
+                    reply_markup=main_menu_keyboard(),
                 )
-            ])
+            except Exception:
+                await callback.message.answer(  # type: ignore[union-attr]
+                    "📊 <b>Мои курсы</b>\n\n"
+                    "Вы ещё не создавали курсов.\n\n"
+                    "Нажмите «📚 Создать курс», чтобы начать!",
+                    reply_markup=main_menu_keyboard(),
+                )
+            await callback.answer()
+            return
 
-    # Add back-to-menu button
-    buttons.append([
-        types.InlineKeyboardButton(text="◀️ Меню", callback_data="back_menu"),
-    ])
+        # Build formatted list (max 10 recent)
+        lines = ["📊 <b>Мои курсы</b>\n"]
+        buttons = []
+        for job in jobs[:10]:
+            emoji = _STATUS_EMOJI.get(job.status, "❓")
+            label = _STATUS_LABEL.get(job.status, job.status)
+            title = job.title or "Без названия"
+            date_str = job.created_at.strftime("%d.%m.%Y")
+            lines.append(f"{emoji} <b>{title}</b> — {label} ({date_str})")
 
-    keyboard = types.InlineKeyboardMarkup(inline_keyboard=buttons)
-    await callback.message.answer(  # type: ignore[union-attr]
-        "\n".join(lines),
-        reply_markup=keyboard,
-    )
+            # Add download button for completed jobs with zip_path
+            if job.status == "completed" and job.zip_path:
+                buttons.append([
+                    types.InlineKeyboardButton(
+                        text=f"📥 Скачать: {title[:30]}",
+                        callback_data=f"download_{job.id}",
+                    )
+                ])
+
+        # Add back-to-menu button
+        buttons.append([
+            types.InlineKeyboardButton(text="◀️ Меню", callback_data="back_menu"),
+        ])
+
+        keyboard = types.InlineKeyboardMarkup(inline_keyboard=buttons)
+        try:
+            await callback.message.edit_text(  # type: ignore[union-attr]
+                "\n".join(lines),
+                reply_markup=keyboard,
+            )
+        except Exception:
+            await callback.message.answer(  # type: ignore[union-attr]
+                "\n".join(lines),
+                reply_markup=keyboard,
+            )
+    except Exception:
+        logger.exception("Error in cb_my_courses")
+        try:
+            await callback.message.edit_text(  # type: ignore[union-attr]
+                "❌ Ошибка загрузки курсов.",
+                reply_markup=main_menu_keyboard(),
+            )
+        except Exception:
+            await callback.message.answer(  # type: ignore[union-attr]
+                "❌ Ошибка загрузки курсов.",
+                reply_markup=main_menu_keyboard(),
+            )
     await callback.answer()
 
 
@@ -117,7 +150,10 @@ async def cb_download_course(callback: types.CallbackQuery) -> None:
     """Re-download a completed course ZIP."""
     db = callback.bot.__dict__.get("_dp_db")
     if not db:
-        await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
+        try:
+            await callback.message.edit_text("❌ Сервис недоступен.")  # type: ignore[union-attr]
+        except Exception:
+            await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
         await callback.answer()
         return
 
@@ -133,11 +169,18 @@ async def cb_download_course(callback: types.CallbackQuery) -> None:
         return
 
     if not job.zip_path or not os.path.exists(job.zip_path):
-        await callback.message.answer(  # type: ignore[union-attr]
-            "⚠️ Файл курса не найден.\n"
-            "Возможно, он был удалён при очистке. Создайте курс заново.",
-            reply_markup=main_menu_keyboard(),
-        )
+        try:
+            await callback.message.edit_text(  # type: ignore[union-attr]
+                "⚠️ Файл курса не найден.\n"
+                "Возможно, он был удалён при очистке. Создайте курс заново.",
+                reply_markup=main_menu_keyboard(),
+            )
+        except Exception:
+            await callback.message.answer(  # type: ignore[union-attr]
+                "⚠️ Файл курса не найден.\n"
+                "Возможно, он был удалён при очистке. Создайте курс заново.",
+                reply_markup=main_menu_keyboard(),
+            )
         await callback.answer()
         return
 
@@ -145,28 +188,57 @@ async def cb_download_course(callback: types.CallbackQuery) -> None:
 
     title = job.title or "course"
     zip_file = FSInputFile(job.zip_path, filename=f"{title}.zip")
-    await callback.bot.send_document(  # type: ignore[union-attr]
-        chat_id=callback.from_user.id,
-        document=zip_file,
-        caption=f"📥 <b>{title}</b>",
-        parse_mode="HTML",
-    )
+    try:
+        await callback.bot.send_document(  # type: ignore[union-attr]
+            chat_id=callback.from_user.id,
+            document=zip_file,
+            caption=f"📥 <b>{title}</b>",
+            parse_mode="HTML",
+        )
+    except Exception:
+        logger.exception("Failed to send document for job %d", job_id)
+        try:
+            await callback.message.edit_text(  # type: ignore[union-attr]
+                "⚠️ Не удалось отправить файл. Попробуйте позже.",
+                reply_markup=main_menu_keyboard(),
+            )
+        except Exception:
+            await callback.message.answer(  # type: ignore[union-attr]
+                "⚠️ Не удалось отправить файл. Попробуйте позже.",
+                reply_markup=main_menu_keyboard(),
+            )
     await callback.answer()
 
 
 @commands_router.callback_query(F.data == "back_menu")
 async def cb_back_menu(callback: types.CallbackQuery) -> None:
     """Return to main menu from sub-views."""
-    await callback.message.answer(  # type: ignore[union-attr]
-        "📋 <b>Главное меню</b>",
-        reply_markup=main_menu_keyboard(),
-    )
+    try:
+        await callback.message.edit_text(  # type: ignore[union-attr]
+            "📋 <b>Главное меню</b>",
+            reply_markup=main_menu_keyboard(),
+        )
+    except Exception:
+        await callback.message.answer(  # type: ignore[union-attr]
+            "📋 <b>Главное меню</b>",
+            reply_markup=main_menu_keyboard(),
+        )
     await callback.answer()
 
 
 @commands_router.callback_query(F.data == "help")
 async def cb_help(callback: types.CallbackQuery) -> None:
     """Show help text via inline button."""
-    await callback.message.answer(_HELP_TEXT)
+    back_kb = types.InlineKeyboardMarkup(inline_keyboard=[
+        [types.InlineKeyboardButton(text="◀️ Меню", callback_data="back_menu")],
+    ])
+    try:
+        await callback.message.edit_text(  # type: ignore[union-attr]
+            _HELP_TEXT, reply_markup=back_kb,
+        )
+    except Exception:
+        await callback.message.answer(  # type: ignore[union-attr]
+            _HELP_TEXT, reply_markup=back_kb,
+        )
     await callback.answer()
 

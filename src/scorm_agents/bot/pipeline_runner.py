@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from aiogram import Bot
+from aiogram import Bot, types
 
 from scorm_agents.bot.db import (
     create_course,
@@ -79,6 +79,7 @@ class TelegramReporter:
         self._status_message_id: int | None = None
         self._last_edit_time: float = 0.0
         self._last_text: str = ""
+        self._lock = asyncio.Lock()
 
         # Progress tracking state
         self._stages_done: list[tuple[StageType, str, float]] = []  # (stage, label, elapsed)
@@ -112,32 +113,56 @@ class TelegramReporter:
         return "\n".join(lines)
 
     async def _send_or_edit(self, text: str, force: bool = False) -> None:
-        """Send a new message or edit the existing status message."""
-        now = time.monotonic()
-        if not force and (now - self._last_edit_time) < self._throttle:
-            return  # throttled
-        if text == self._last_text:
-            return  # no change
+        """Send a new message or edit the existing status message (lock-protected)."""
+        async with self._lock:
+            now = time.monotonic()
+            if not force and (now - self._last_edit_time) < self._throttle:
+                return  # throttled
+            if text == self._last_text:
+                return  # no change
 
-        try:
-            if self._status_message_id:
-                await self._bot.edit_message_text(
-                    text=text,
-                    chat_id=self._chat_id,
-                    message_id=self._status_message_id,
-                    parse_mode="HTML",
-                )
-            else:
-                msg = await self._bot.send_message(
-                    chat_id=self._chat_id,
-                    text=text,
-                    parse_mode="HTML",
-                )
-                self._status_message_id = msg.message_id
-            self._last_edit_time = now
-            self._last_text = text
-        except Exception:
-            logger.debug("Failed to send/edit status message", exc_info=True)
+            try:
+                if self._status_message_id:
+                    await self._bot.edit_message_text(
+                        text=text,
+                        chat_id=self._chat_id,
+                        message_id=self._status_message_id,
+                        parse_mode="HTML",
+                    )
+                else:
+                    msg = await self._bot.send_message(
+                        chat_id=self._chat_id,
+                        text=text,
+                        parse_mode="HTML",
+                    )
+                    self._status_message_id = msg.message_id
+                self._last_edit_time = now
+                self._last_text = text
+            except Exception:
+                logger.debug("Failed to send/edit status message", exc_info=True)
+
+    async def finalize(self, text: str, reply_markup: types.InlineKeyboardMarkup | None = None) -> None:
+        """Do a final edit of the progress message with optional keyboard."""
+        async with self._lock:
+            try:
+                if self._status_message_id:
+                    await self._bot.edit_message_text(
+                        text=text,
+                        chat_id=self._chat_id,
+                        message_id=self._status_message_id,
+                        parse_mode="HTML",
+                        reply_markup=reply_markup,
+                    )
+                else:
+                    await self._bot.send_message(
+                        chat_id=self._chat_id,
+                        text=text,
+                        parse_mode="HTML",
+                        reply_markup=reply_markup,
+                    )
+                self._last_text = text
+            except Exception:
+                logger.debug("Failed to finalize status message", exc_info=True)
 
     def __call__(self, event: ProgressEvent) -> None:
         """Handle a progress event synchronously (wraps async send)."""
@@ -215,13 +240,6 @@ async def run_pipeline_job(
     await update_job_status(db, job_id, "processing", started_at=now_iso)
 
     reporter = TelegramReporter(bot, chat_id)
-
-    # Send initial message
-    await bot.send_message(
-        chat_id=chat_id,
-        text="🚀 <b>Генерация курса начата!</b>\n\nЭто может занять несколько минут...",
-        parse_mode="HTML",
-    )
 
     # Pipeline settings (from .env — not BotSettings)
     settings = get_settings()
@@ -321,13 +339,30 @@ async def run_pipeline_job(
         # --- Deliver ZIP ---
         from aiogram.types import FSInputFile
 
-        zip_file = FSInputFile(str(zip_path), filename=zip_path.name)
-        await bot.send_document(
-            chat_id=chat_id,
-            document=zip_file,
-            caption=f"🎉 <b>Курс готов!</b>\n\n📚 {structure.title}",
-            parse_mode="HTML",
-        )
+        # Check ZIP size (Telegram limit: 50 MB)
+        zip_size = zip_path.stat().st_size
+        if zip_size > 50 * 1024 * 1024:
+            size_mb = zip_size / (1024 * 1024)
+            await reporter.finalize(
+                f"⚠️ Курс слишком большой для Telegram ({size_mb:.0f} МБ).\n"
+                "Свяжитесь с нами для получения файла.",
+                reply_markup=main_menu_keyboard(),
+            )
+        else:
+            zip_file = FSInputFile(str(zip_path), filename=zip_path.name)
+            try:
+                await bot.send_document(
+                    chat_id=chat_id,
+                    document=zip_file,
+                    caption=f"🎉 <b>Курс готов!</b>\n\n📚 {structure.title}",
+                    parse_mode="HTML",
+                )
+            except Exception:
+                logger.exception("Failed to deliver ZIP for job %d", job_id)
+                await reporter.finalize(
+                    "⚠️ Курс готов, но не удалось отправить. Скачайте через «Мои курсы».",
+                    reply_markup=main_menu_keyboard(),
+                )
 
         # --- Create course record & increment free tier ---
         course = await create_course(db, job.user_id, structure.title)
@@ -345,11 +380,9 @@ async def run_pipeline_job(
             completed_at=_now_iso(),
         )
 
-        # --- Follow-up with main menu ---
-        await bot.send_message(
-            chat_id=chat_id,
-            text="🎉 <b>Курс успешно создан!</b>\n\nЧто дальше?",
-            parse_mode="HTML",
+        # --- Finalize progress message with menu ---
+        await reporter.finalize(
+            f"🎉 <b>Курс успешно создан!</b>\n\n📚 {structure.title}\n\nЧто дальше?",
             reply_markup=main_menu_keyboard(),
         )
 
@@ -364,10 +397,9 @@ async def run_pipeline_job(
             error_message=str(e)[:500],
             completed_at=_now_iso(),
         )
-        await bot.send_message(
-            chat_id=chat_id,
-            text=f"❌ <b>Ошибка генерации курса</b>\n\n{str(e)[:200]}",
-            parse_mode="HTML",
+        await reporter.finalize(
+            f"❌ <b>Ошибка генерации курса</b>\n\n{str(e)[:200]}",
+            reply_markup=main_menu_keyboard(),
         )
 
     finally:
