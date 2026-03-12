@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import aiosqlite
 
-from scorm_agents.bot.models import Conversation, Course, Job, User
+from scorm_agents.bot.models import Conversation, Course, Job, PendingUpload, User
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -50,10 +50,19 @@ CREATE TABLE IF NOT EXISTS jobs (
     completed_at  TEXT
 );
 
+CREATE TABLE IF NOT EXISTS pending_uploads (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id),
+    file_name   TEXT NOT NULL,
+    file_path   TEXT NOT NULL,
+    uploaded_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_courses_user ON courses(user_id);
 CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_jobs_user ON jobs(user_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
+CREATE INDEX IF NOT EXISTS idx_pending_uploads_user ON pending_uploads(user_id);
 """
 
 
@@ -354,6 +363,65 @@ async def get_conversation(
     return [_row_to_conversation(r) for r in reversed(rows)]  # chronological
 
 
+# ── Pending Uploads ──────────────────────────────────────────────────
+
+
+async def add_pending_upload(
+    db: aiosqlite.Connection,
+    user_id: int,
+    file_name: str,
+    file_path: str,
+) -> PendingUpload:
+    """Persist an uploaded file for the user."""
+    now = _now_iso()
+    cursor = await db.execute(
+        "INSERT INTO pending_uploads (user_id, file_name, file_path, uploaded_at) VALUES (?, ?, ?, ?)",
+        (user_id, file_name, file_path, now),
+    )
+    await db.commit()
+    return PendingUpload(
+        id=cursor.lastrowid,  # type: ignore[arg-type]
+        user_id=user_id,
+        file_name=file_name,
+        file_path=file_path,
+        uploaded_at=datetime.fromisoformat(now),
+    )
+
+
+async def get_pending_uploads(
+    db: aiosqlite.Connection, user_id: int
+) -> list[PendingUpload]:
+    """Return all pending uploads for a user, oldest first."""
+    cursor = await db.execute(
+        "SELECT * FROM pending_uploads WHERE user_id = ? ORDER BY uploaded_at ASC",
+        (user_id,),
+    )
+    rows = await cursor.fetchall()
+    return [_row_to_pending_upload(r) for r in rows]
+
+
+async def delete_pending_upload(
+    db: aiosqlite.Connection, upload_id: int, user_id: int
+) -> bool:
+    """Delete a pending upload by ID (ownership-checked). Returns True if deleted."""
+    cursor = await db.execute(
+        "DELETE FROM pending_uploads WHERE id = ? AND user_id = ?",
+        (upload_id, user_id),
+    )
+    await db.commit()
+    return cursor.rowcount > 0
+
+
+async def clear_pending_uploads(
+    db: aiosqlite.Connection, user_id: int
+) -> None:
+    """Remove ALL pending uploads for a user (after job creation)."""
+    await db.execute(
+        "DELETE FROM pending_uploads WHERE user_id = ?", (user_id,)
+    )
+    await db.commit()
+
+
 # ── Internal helpers ─────────────────────────────────────────────────
 
 
@@ -409,4 +477,14 @@ def _row_to_job(row: aiosqlite.Row) -> Job:
         created_at=datetime.fromisoformat(row["created_at"]),
         started_at=datetime.fromisoformat(row["started_at"]) if row["started_at"] else None,
         completed_at=datetime.fromisoformat(row["completed_at"]) if row["completed_at"] else None,
+    )
+
+
+def _row_to_pending_upload(row: aiosqlite.Row) -> PendingUpload:
+    return PendingUpload(
+        id=row["id"],
+        user_id=row["user_id"],
+        file_name=row["file_name"],
+        file_path=row["file_path"],
+        uploaded_at=datetime.fromisoformat(row["uploaded_at"]),
     )

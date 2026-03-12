@@ -14,6 +14,7 @@ from scorm_agents.bot.db import init_db
 from scorm_agents.bot.handlers.admin import admin_router
 from scorm_agents.bot.handlers.commands import commands_router
 from scorm_agents.bot.handlers.conversation import conversation_router
+from scorm_agents.bot.handlers.global_commands import global_commands_router
 from scorm_agents.bot.handlers.registration import registration_router
 from scorm_agents.bot.handlers.upload import upload_router
 from scorm_agents.bot.queue import JobQueue
@@ -62,6 +63,8 @@ async def main() -> None:
     job_queue = JobQueue()
 
     # ── Register routers ─────────────────────────────────────────────
+    # Global commands FIRST — /start, /menu, /help break out of any FSM state
+    dp.include_router(global_commands_router)
     dp.include_router(registration_router)
     dp.include_router(upload_router)  # BEFORE commands — intercepts create_course
     dp.include_router(admin_router)  # BEFORE commands — admin filter gates access

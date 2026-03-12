@@ -49,19 +49,10 @@ _STATUS_LABEL = {
 }
 
 
-@commands_router.message(Command("menu"))
-async def cmd_menu(message: types.Message) -> None:
-    """Show the main menu inline keyboard."""
-    await message.answer("📋 <b>Главное меню</b>", reply_markup=main_menu_keyboard())
-
-
-@commands_router.message(Command("help"))
-async def cmd_help(message: types.Message) -> None:
-    """Show help text."""
-    await message.answer(_HELP_TEXT)
-
-
 # ── Inline button callbacks ──────────────────────────────────────────
+# NOTE: /menu and /help command handlers moved to global_commands.py
+# (registered first to break out of FSM states).
+# _HELP_TEXT, _STATUS_EMOJI, _STATUS_LABEL remain here — imported by global_commands.py.
 
 
 @commands_router.callback_query(F.data == "my_courses")

@@ -45,6 +45,16 @@ class Job(BaseModel):
     completed_at: datetime | None = None
 
 
+class PendingUpload(BaseModel):
+    """File uploaded by user, persisted until course creation."""
+
+    id: int
+    user_id: int
+    file_name: str
+    file_path: str
+    uploaded_at: datetime
+
+
 class Conversation(BaseModel):
     """Single conversation message for LLM memory."""
 
