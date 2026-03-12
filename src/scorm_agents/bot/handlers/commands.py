@@ -6,6 +6,7 @@ import logging
 import os
 
 from aiogram import F, Router, types
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command
 
 logger = logging.getLogger(__name__)
@@ -69,6 +70,9 @@ async def cb_my_courses(callback: types.CallbackQuery) -> None:
     if not db:
         try:
             await callback.message.edit_text("❌ Сервис недоступен.")  # type: ignore[union-attr]
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
         except Exception:
             await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
         await callback.answer()
@@ -85,6 +89,14 @@ async def cb_my_courses(callback: types.CallbackQuery) -> None:
                     "Нажмите «📚 Создать курс», чтобы начать!",
                     reply_markup=main_menu_keyboard(),
                 )
+            except TelegramBadRequest as e:
+                if "message is not modified" not in str(e):
+                    await callback.message.answer(  # type: ignore[union-attr]
+                        "📊 <b>Мои курсы</b>\n\n"
+                        "Вы ещё не создавали курсов.\n\n"
+                        "Нажмите «📚 Создать курс», чтобы начать!",
+                        reply_markup=main_menu_keyboard(),
+                    )
             except Exception:
                 await callback.message.answer(  # type: ignore[union-attr]
                     "📊 <b>Мои курсы</b>\n\n"
@@ -125,6 +137,12 @@ async def cb_my_courses(callback: types.CallbackQuery) -> None:
                 "\n".join(lines),
                 reply_markup=keyboard,
             )
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                await callback.message.answer(  # type: ignore[union-attr]
+                    "\n".join(lines),
+                    reply_markup=keyboard,
+                )
         except Exception:
             await callback.message.answer(  # type: ignore[union-attr]
                 "\n".join(lines),
@@ -137,6 +155,12 @@ async def cb_my_courses(callback: types.CallbackQuery) -> None:
                 "❌ Ошибка загрузки курсов.",
                 reply_markup=main_menu_keyboard(),
             )
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                await callback.message.answer(  # type: ignore[union-attr]
+                    "❌ Ошибка загрузки курсов.",
+                    reply_markup=main_menu_keyboard(),
+                )
         except Exception:
             await callback.message.answer(  # type: ignore[union-attr]
                 "❌ Ошибка загрузки курсов.",
@@ -152,6 +176,9 @@ async def cb_download_course(callback: types.CallbackQuery) -> None:
     if not db:
         try:
             await callback.message.edit_text("❌ Сервис недоступен.")  # type: ignore[union-attr]
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
         except Exception:
             await callback.message.answer("❌ Сервис недоступен.")  # type: ignore[union-attr]
         await callback.answer()
@@ -175,6 +202,13 @@ async def cb_download_course(callback: types.CallbackQuery) -> None:
                 "Возможно, он был удалён при очистке. Создайте курс заново.",
                 reply_markup=main_menu_keyboard(),
             )
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                await callback.message.answer(  # type: ignore[union-attr]
+                    "⚠️ Файл курса не найден.\n"
+                    "Возможно, он был удалён при очистке. Создайте курс заново.",
+                    reply_markup=main_menu_keyboard(),
+                )
         except Exception:
             await callback.message.answer(  # type: ignore[union-attr]
                 "⚠️ Файл курса не найден.\n"
@@ -202,6 +236,12 @@ async def cb_download_course(callback: types.CallbackQuery) -> None:
                 "⚠️ Не удалось отправить файл. Попробуйте позже.",
                 reply_markup=main_menu_keyboard(),
             )
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                await callback.message.answer(  # type: ignore[union-attr]
+                    "⚠️ Не удалось отправить файл. Попробуйте позже.",
+                    reply_markup=main_menu_keyboard(),
+                )
         except Exception:
             await callback.message.answer(  # type: ignore[union-attr]
                 "⚠️ Не удалось отправить файл. Попробуйте позже.",
@@ -218,6 +258,12 @@ async def cb_back_menu(callback: types.CallbackQuery) -> None:
             "📋 <b>Главное меню</b>",
             reply_markup=main_menu_keyboard(),
         )
+    except TelegramBadRequest as e:
+        if "message is not modified" not in str(e):
+            await callback.message.answer(  # type: ignore[union-attr]
+                "📋 <b>Главное меню</b>",
+                reply_markup=main_menu_keyboard(),
+            )
     except Exception:
         await callback.message.answer(  # type: ignore[union-attr]
             "📋 <b>Главное меню</b>",
@@ -236,6 +282,11 @@ async def cb_help(callback: types.CallbackQuery) -> None:
         await callback.message.edit_text(  # type: ignore[union-attr]
             _HELP_TEXT, reply_markup=back_kb,
         )
+    except TelegramBadRequest as e:
+        if "message is not modified" not in str(e):
+            await callback.message.answer(  # type: ignore[union-attr]
+                _HELP_TEXT, reply_markup=back_kb,
+            )
     except Exception:
         await callback.message.answer(  # type: ignore[union-attr]
             _HELP_TEXT, reply_markup=back_kb,

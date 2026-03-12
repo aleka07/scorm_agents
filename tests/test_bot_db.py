@@ -17,8 +17,10 @@ from scorm_agents.bot.db import (
     get_usage_stats,
     get_user,
     get_user_courses,
+    increment_free_runs_used,
     init_db,
     list_all_users,
+    reset_free_runs,
     save_message,
     update_course_status,
     update_job_status,
@@ -163,3 +165,17 @@ async def test_get_recent_jobs(db):
     assert len(jobs) == 3
     assert jobs[0].title == "Job 4"  # newest first
     assert jobs[-1].title == "Job 2"
+
+
+@pytest.mark.asyncio
+async def test_reset_free_runs(db):
+    """reset_free_runs sets free_runs_used back to 0."""
+    await get_or_create_user(db, 1, "Alice")
+    await increment_free_runs_used(db, 1)
+    await increment_free_runs_used(db, 1)
+    user = await get_user(db, 1)
+    assert user.free_runs_used == 2
+
+    await reset_free_runs(db, 1)
+    user = await get_user(db, 1)
+    assert user.free_runs_used == 0

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from aiogram import Bot, F, Router, types
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 
 from scorm_agents.bot.config import get_bot_settings
@@ -55,29 +56,37 @@ async def cb_start_upload(callback: types.CallbackQuery, state: FSMContext) -> N
         # Fallback: get from dispatcher workflow_data
         pass
 
-    # ── Free-tier gating ───────────────────────────────────────────────────
-    settings = get_bot_settings()
-    free_runs_used = await get_free_runs_used(db, callback.from_user.id)
-    if free_runs_used >= settings.max_free_runs:
-        limit_text = (
-            "🔒 <b>Лимит бесплатных курсов исчерпан</b>\n\n"
-            f"Вы использовали {free_runs_used} из {settings.max_free_runs} "
-            "бесплатных генераций.\n\n"
-            "Для создания дополнительных курсов свяжитесь с нами:\n"
-            "📞 +7 (777) 123-45-67\n"
-            "📧 info@digitalegiz.kz\n\n"
-            "Мы поможем подобрать подходящий тариф! 🤝"
-        )
-        try:
-            await callback.message.edit_text(  # type: ignore[union-attr]
-                limit_text, reply_markup=main_menu_keyboard(),
+    # ── Free-tier gating (admins bypass) ────────────────────────────────────
+    from scorm_agents.bot.handlers.admin import _get_admin_ids
+
+    is_admin = callback.from_user.id in _get_admin_ids()
+    if not is_admin:
+        settings = get_bot_settings()
+        free_runs_used = await get_free_runs_used(db, callback.from_user.id)
+        if free_runs_used >= settings.max_free_runs:
+            limit_text = (
+                "🔒 <b>Лимит бесплатных курсов исчерпан</b>\n\n"
+                f"Вы использовали {free_runs_used} из {settings.max_free_runs} "
+                "бесплатных генераций.\n\n"
+                "Для создания дополнительных курсов свяжитесь с нами:\n"
+                "📱 Telegram: @alikhan_amirkhan\n\n"
+                "Мы поможем подобрать подходящий тариф! 🤝"
             )
-        except Exception:
-            await callback.message.answer(  # type: ignore[union-attr]
-                limit_text, reply_markup=main_menu_keyboard(),
-            )
-        await callback.answer()
-        return
+            try:
+                await callback.message.edit_text(  # type: ignore[union-attr]
+                    limit_text, reply_markup=main_menu_keyboard(),
+                )
+            except TelegramBadRequest as e:
+                if "message is not modified" not in str(e):
+                    await callback.message.answer(  # type: ignore[union-attr]
+                        limit_text, reply_markup=main_menu_keyboard(),
+                    )
+            except Exception:
+                await callback.message.answer(  # type: ignore[union-attr]
+                    limit_text, reply_markup=main_menu_keyboard(),
+                )
+            await callback.answer()
+            return
 
     upload_text = (
         "📄 <b>Загрузите документы</b>\n\n"
@@ -88,6 +97,11 @@ async def cb_start_upload(callback: types.CallbackQuery, state: FSMContext) -> N
         await callback.message.edit_text(  # type: ignore[union-attr]
             upload_text, reply_markup=_upload_keyboard(),
         )
+    except TelegramBadRequest as e:
+        if "message is not modified" not in str(e):
+            await callback.message.answer(  # type: ignore[union-attr]
+                upload_text, reply_markup=_upload_keyboard(),
+            )
     except Exception:
         await callback.message.answer(  # type: ignore[union-attr]
             upload_text, reply_markup=_upload_keyboard(),
@@ -194,6 +208,12 @@ async def cb_upload_done(
                 "Отправьте PDF, DOCX или PPTX документ.",
                 reply_markup=_upload_keyboard(),
             )
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                await callback.message.answer(  # type: ignore[union-attr]
+                    "⚠️ Вы ещё не загрузили ни одного файла.\n"
+                    "Отправьте PDF, DOCX или PPTX документ.",
+                )
         except Exception:
             await callback.message.answer(  # type: ignore[union-attr]
                 "⚠️ Вы ещё не загрузили ни одного файла.\n"
@@ -211,6 +231,9 @@ async def cb_upload_done(
                 "❌ Ошибка: сервис очереди недоступен.",
                 reply_markup=main_menu_keyboard(),
             )
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                await callback.message.answer("❌ Ошибка: сервис очереди недоступен.")  # type: ignore[union-attr]
         except Exception:
             await callback.message.answer("❌ Ошибка: сервис очереди недоступен.")  # type: ignore[union-attr]
         await callback.answer()
@@ -223,6 +246,11 @@ async def cb_upload_done(
                 "⚠️ Сначала зарегистрируйтесь: /start",
                 reply_markup=main_menu_keyboard(),
             )
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                await callback.message.answer(  # type: ignore[union-attr]
+                    "⚠️ Сначала зарегистрируйтесь: /start"
+                )
         except Exception:
             await callback.message.answer(  # type: ignore[union-attr]
                 "⚠️ Сначала зарегистрируйтесь: /start"
@@ -254,6 +282,9 @@ async def cb_upload_done(
         await callback.message.edit_text(  # type: ignore[union-attr]
             enqueue_text,
         )
+    except TelegramBadRequest as e:
+        if "message is not modified" not in str(e):
+            await callback.message.answer(enqueue_text)  # type: ignore[union-attr]
     except Exception:
         await callback.message.answer(enqueue_text)  # type: ignore[union-attr]
     await state.clear()

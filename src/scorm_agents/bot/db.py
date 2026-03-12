@@ -188,6 +188,12 @@ async def increment_free_runs_used(db: aiosqlite.Connection, user_id: int) -> No
     await db.commit()
 
 
+async def reset_free_runs(db: aiosqlite.Connection, user_id: int) -> None:
+    """Reset free_runs_used to 0 for a user."""
+    await db.execute("UPDATE users SET free_runs_used = 0 WHERE id = ?", (user_id,))
+    await db.commit()
+
+
 # ── Jobs ─────────────────────────────────────────────────────────────
 
 

@@ -8,7 +8,7 @@ from aiogram import F, Router, types
 from aiogram.filters import BaseFilter, Command
 
 from scorm_agents.bot.config import get_bot_settings
-from scorm_agents.bot.db import get_recent_jobs, get_usage_stats, list_all_users
+from scorm_agents.bot.db import get_recent_jobs, get_usage_stats, list_all_users, reset_free_runs
 from scorm_agents.bot.keyboards import main_menu_keyboard
 
 admin_router = Router(name="admin")
@@ -76,6 +76,7 @@ async def cb_admin_users(callback: types.CallbackQuery) -> None:
         return
 
     lines = ["👥 <b>Пользователи</b>\n"]
+    buttons = []
     for u in users[:20]:
         phone = u.phone or "нет"
         date_str = u.registered_at.strftime("%d.%m.%Y")
@@ -83,11 +84,20 @@ async def cb_admin_users(callback: types.CallbackQuery) -> None:
             f"• <b>{u.full_name}</b> (id: {u.id})\n"
             f"  📞 {phone} | 📅 {date_str} | 🔄 {u.free_runs_used} генераций"
         )
+        # Per-user reset button
+        buttons.append([
+            types.InlineKeyboardButton(
+                text=f"🔄 Сбросить: {u.full_name[:20]}",
+                callback_data=f"admin_reset_{u.id}",
+            )
+        ])
 
     # Add back button
-    back_kb = types.InlineKeyboardMarkup(inline_keyboard=[
-        [types.InlineKeyboardButton(text="◀️ Админ-панель", callback_data="admin_back")],
+    buttons.append([
+        types.InlineKeyboardButton(text="◀️ Админ-панель", callback_data="admin_back"),
     ])
+
+    back_kb = types.InlineKeyboardMarkup(inline_keyboard=buttons)
 
     await callback.message.edit_text(  # type: ignore[union-attr]
         "\n".join(lines),
@@ -185,3 +195,23 @@ async def cb_admin_back(callback: types.CallbackQuery) -> None:
         reply_markup=_admin_panel_keyboard(),
     )
     await callback.answer()
+
+
+@admin_router.callback_query(F.data.startswith("admin_reset_"))
+async def cb_admin_reset_user(callback: types.CallbackQuery) -> None:
+    """Reset a user's free_runs_used counter."""
+    db = callback.bot.__dict__.get("_dp_db")
+    if not db:
+        await callback.answer("❌ БД недоступна.")
+        return
+
+    try:
+        user_id = int(callback.data.split("admin_reset_", 1)[1])  # type: ignore[union-attr]
+    except (ValueError, IndexError):
+        await callback.answer("❌ Некорректный запрос")
+        return
+
+    await reset_free_runs(db, user_id)
+    await callback.answer("✅ Лимит сброшен")
+    # Refresh the user list
+    await cb_admin_users(callback)
