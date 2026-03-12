@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from aiogram import F, Router, types
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import BaseFilter, Command
 
 from scorm_agents.bot.config import get_bot_settings
@@ -243,6 +244,21 @@ async def cb_admin_reset_user(callback: types.CallbackQuery) -> None:
 # ── Dashboard screens ────────────────────────────────────────────────
 
 
+async def _safe_edit(
+    message: types.Message | None,
+    text: str,
+    reply_markup: types.InlineKeyboardMarkup | None = None,
+) -> None:
+    """Edit message text, silently ignoring 'message is not modified' errors."""
+    if not message:
+        return
+    try:
+        await message.edit_text(text, reply_markup=reply_markup, parse_mode="HTML")
+    except TelegramBadRequest as e:
+        if "message is not modified" not in str(e):
+            raise
+
+
 @admin_router.callback_query(F.data == "admin_queue")
 async def cb_admin_queue(callback: types.CallbackQuery) -> None:
     """Show live queue status: processing + queued jobs."""
@@ -256,7 +272,8 @@ async def cb_admin_queue(callback: types.CallbackQuery) -> None:
     tracker = JobTracker.get()
 
     if not active_jobs:
-        await callback.message.edit_text(  # type: ignore[union-attr]
+        await _safe_edit(
+            callback.message,  # type: ignore[arg-type]
             "📡 <b>Очередь</b>\n\n✅ Очередь пуста — нет активных заданий.",
             reply_markup=types.InlineKeyboardMarkup(inline_keyboard=[
                 [types.InlineKeyboardButton(text="🔄 Обновить", callback_data="admin_queue")],
@@ -296,7 +313,8 @@ async def cb_admin_queue(callback: types.CallbackQuery) -> None:
     buttons.append([types.InlineKeyboardButton(text="🔄 Обновить", callback_data="admin_queue")])
     buttons.append([types.InlineKeyboardButton(text="◀️ Админ-панель", callback_data="admin_back")])
 
-    await callback.message.edit_text(  # type: ignore[union-attr]
+    await _safe_edit(
+        callback.message,  # type: ignore[arg-type]
         "\n".join(lines),
         reply_markup=types.InlineKeyboardMarkup(inline_keyboard=buttons),
     )
@@ -319,7 +337,8 @@ async def cb_admin_job_detail(callback: types.CallbackQuery) -> None:
 
     result = await get_job_with_user(db, job_id)
     if not result:
-        await callback.message.edit_text(  # type: ignore[union-attr]
+        await _safe_edit(
+            callback.message,  # type: ignore[arg-type]
             f"❌ Задание #{job_id} не найдено.",
             reply_markup=types.InlineKeyboardMarkup(inline_keyboard=[
                 [types.InlineKeyboardButton(text="◀️ Очередь", callback_data="admin_queue")],
@@ -378,7 +397,8 @@ async def cb_admin_job_detail(callback: types.CallbackQuery) -> None:
     buttons.append([types.InlineKeyboardButton(text="◀️ Очередь", callback_data="admin_queue")])
     buttons.append([types.InlineKeyboardButton(text="◀️ Админ-панель", callback_data="admin_back")])
 
-    await callback.message.edit_text(  # type: ignore[union-attr]
+    await _safe_edit(
+        callback.message,  # type: ignore[arg-type]
         "\n".join(lines),
         reply_markup=types.InlineKeyboardMarkup(inline_keyboard=buttons),
     )
