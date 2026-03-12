@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-12T10:32
-> **Current Phase**: 4-hotfix (completed)
-> **Status**: RAG chunking hotfix verified
+> **Last Updated**: 2026-03-12T11:06
+> **Current Phase**: 4 (planned)
+> **Status**: Phase 4 plans created, ready for execution
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 4-hotfix — RAG Chunking Hotfix (completed)
-- **Status**: 2 plans executed and verified
+- **Phase**: 4 — Course Delivery & Free Tier (planned)
+- **Status**: 2 plans created, wave 1
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -44,14 +44,12 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 4-hotfix (RAG Chunking Fix) executed and verified:
-- Plan 4h.1: Upgraded HierarchicalChunker → HybridChunker (max_tokens=1024, merge_peers=True, contextualize())
-- Plan 4h.2: Wired reranker_top_n (10 → 20) from settings into writer agent
-- Verification: 321 chunks from lets-go.pdf, avg 216 words (was ~10-20), contextual headings present
+Phase 4 planned with 2 plans:
+- Plan 4.1: Free-tier gating in upload flow + course record creation on pipeline completion
+- Plan 4.2: My Courses history view with re-download + completion notification with main menu
 
 ## Next Steps
-1. `/plan 4` — Plan Phase 4: Course Delivery & Free Tier
-2. `/execute 4` — Execute Phase 4
+1. `/execute 4` — Execute Phase 4: Course Delivery & Free Tier
 
 ## Blockers
 - None
