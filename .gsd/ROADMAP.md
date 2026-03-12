@@ -46,7 +46,7 @@
 **Objective**: Deliver the generated SCORM ZIP directly in Telegram when the pipeline completes. Implement free-tier tracking (1 successful run per user). After the free run, show "contact us" info (phone/email) instead of generating. Build "My Courses" history view. Notify users when their course is ready.
 
 ### Phase 5: Admin Commands & Polish
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Implement admin-only Telegram commands: user listing, usage stats, course generation logs, user management. Polish inline keyboards, error handling, edge cases, and UX. Ensure graceful handling of Telegram file size limits, failed pipelines, and concurrent users.
 
 ### Phase 6: E2E Testing & Launch
