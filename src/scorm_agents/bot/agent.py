@@ -18,7 +18,7 @@ from langchain_openai import ChatOpenAI
 from scorm_agents.bot.db import (
     get_conversation,
     get_free_runs_used,
-    get_queued_jobs_count,
+
     get_user,
     get_user_jobs,
     save_message,
@@ -75,14 +75,30 @@ async def build_user_context(
 
     jobs = await get_user_jobs(db, user_id)
     free_runs_used = await get_free_runs_used(db, user_id)
-    active_count = await get_queued_jobs_count(db)
-
     # Determine tier status
     if free_runs_used >= settings.max_free_runs:
         tier_status = "Лимит исчерпан — предложи связаться с нами (📞 +7 (777) 123-45-67, 📧 info@digitalegiz.kz)"
     else:
         remaining = settings.max_free_runs - free_runs_used
         tier_status = f"Бесплатный тариф доступен ({remaining} генерация(й) осталось)"
+
+    # Check if THIS user has an active (processing/queued) job
+    user_active_jobs = [j for j in jobs if j.status in ("processing", "queued")]
+    if user_active_jobs:
+        active_job = user_active_jobs[0]
+        active_title = active_job.title or "Без названия"
+        if active_job.status == "processing":
+            active_line = (
+                f"⚠️ СЕЙЧАС ИДЁТ ГЕНЕРАЦИЯ КУРСА \"{active_title}\"! "
+                f"Сообщи пользователю, что его курс генерируется и нужно подождать."
+            )
+        else:
+            active_line = (
+                f"🕐 Курс \"{active_title}\" в очереди на генерацию. "
+                f"Сообщи пользователю, что задание ожидает своей очереди."
+            )
+    else:
+        active_line = "Активных заданий нет."
 
     # Recent job history
     history_lines = []
@@ -108,7 +124,7 @@ async def build_user_context(
         f"• Курсов создано: {completed_count}\n"
         f"• Бесплатные запуски: {free_runs_used}/{settings.max_free_runs} использовано\n"
         f"• {tier_status}\n"
-        f"• Активные задания: {active_count} в очереди\n\n"
+        f"• {active_line}\n\n"
         f"История курсов:\n{history_text}"
     )
 

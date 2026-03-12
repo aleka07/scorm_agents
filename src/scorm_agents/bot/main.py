@@ -11,6 +11,7 @@ from aiogram.types import BotCommand
 
 from scorm_agents.bot.config import get_bot_settings
 from scorm_agents.bot.db import init_db
+from scorm_agents.bot.handlers.admin import admin_router
 from scorm_agents.bot.handlers.commands import commands_router
 from scorm_agents.bot.handlers.conversation import conversation_router
 from scorm_agents.bot.handlers.registration import registration_router
@@ -23,6 +24,7 @@ _BOT_COMMANDS = [
     BotCommand(command="start", description="Начать / регистрация"),
     BotCommand(command="menu", description="Главное меню"),
     BotCommand(command="help", description="Помощь"),
+    BotCommand(command="admin", description="Панель администратора"),
 ]
 
 
@@ -51,6 +53,7 @@ async def main() -> None:
     # ── Register routers ─────────────────────────────────────────────
     dp.include_router(registration_router)
     dp.include_router(upload_router)  # BEFORE commands — intercepts create_course
+    dp.include_router(admin_router)  # BEFORE commands — admin filter gates access
     dp.include_router(commands_router)
     dp.include_router(conversation_router)  # LAST — catches all free-text
 

@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     reranker_top_n: int = 20
 
     # Chunking (HybridChunker)
-    chunk_max_tokens: int = 1024
+    chunk_max_tokens: int = 2048
     chunk_merge_peers: bool = True
 
     # ChromaDB

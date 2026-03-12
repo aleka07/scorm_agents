@@ -9,14 +9,19 @@ import pytest_asyncio
 
 from scorm_agents.bot.db import (
     create_course,
+    create_job,
     get_conversation,
     get_free_runs_used,
     get_or_create_user,
+    get_recent_jobs,
+    get_usage_stats,
     get_user,
     get_user_courses,
     init_db,
+    list_all_users,
     save_message,
     update_course_status,
+    update_job_status,
     update_user_phone,
 )
 
@@ -110,3 +115,51 @@ async def test_conversation_save_and_retrieve(db):
     assert len(msgs) == 2
     assert msgs[0].role == "user"
     assert msgs[1].content == "Hi!"
+
+
+@pytest.mark.asyncio
+async def test_list_all_users(db):
+    """list_all_users returns all users ordered by registration date."""
+    await get_or_create_user(db, 1, "Alice")
+    await get_or_create_user(db, 2, "Bob")
+    await get_or_create_user(db, 3, "Carol")
+    users = await list_all_users(db)
+    assert len(users) == 3
+    # Newest first
+    assert users[0].full_name == "Carol"
+    assert users[-1].full_name == "Alice"
+
+
+@pytest.mark.asyncio
+async def test_get_usage_stats(db):
+    """get_usage_stats returns correct aggregate counts."""
+    await get_or_create_user(db, 1, "Alice")
+    await get_or_create_user(db, 2, "Bob")
+    await create_course(db, 1, "Course A")
+    job1 = await create_job(db, 1, "/tmp/docs", "Job 1")
+    await update_job_status(db, job1.id, "completed",
+                            started_at="2026-01-01T00:00:00",
+                            completed_at="2026-01-01T00:05:00")
+    job2 = await create_job(db, 2, "/tmp/docs2", "Job 2")
+    await update_job_status(db, job2.id, "failed",
+                            error_message="boom")
+
+    stats = await get_usage_stats(db)
+    assert stats["total_users"] == 2
+    assert stats["total_courses"] == 1
+    assert stats["total_jobs"] == 2
+    assert stats["completed_jobs"] == 1
+    assert stats["failed_jobs"] == 1
+    assert stats["avg_completion_time_seconds"] == 300.0
+
+
+@pytest.mark.asyncio
+async def test_get_recent_jobs(db):
+    """get_recent_jobs returns jobs newest first with limit."""
+    await get_or_create_user(db, 1, "Alice")
+    for i in range(5):
+        await create_job(db, 1, f"/tmp/d{i}", f"Job {i}")
+    jobs = await get_recent_jobs(db, limit=3)
+    assert len(jobs) == 3
+    assert jobs[0].title == "Job 4"  # newest first
+    assert jobs[-1].title == "Job 2"

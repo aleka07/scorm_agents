@@ -1,7 +1,11 @@
 """Tests for bot handler structure and keyboards (no live Telegram API)."""
 
+import asyncio
+from unittest.mock import MagicMock
+
 import pytest
 
+from scorm_agents.bot.handlers.admin import AdminFilter, admin_router
 from scorm_agents.bot.handlers.commands import commands_router
 from scorm_agents.bot.handlers.registration import registration_router
 from scorm_agents.bot.keyboards import main_menu_keyboard
@@ -37,3 +41,30 @@ def test_registration_router_exists():
 def test_commands_router_exists():
     """Commands router is properly named."""
     assert commands_router.name == "commands"
+
+
+def test_admin_router_exists():
+    """Admin router is properly named."""
+    assert admin_router.name == "admin"
+
+
+@pytest.mark.asyncio
+async def test_admin_filter_rejects_non_admin(monkeypatch):
+    """AdminFilter rejects a non-admin user ID."""
+    import scorm_agents.bot.handlers.admin as admin_mod
+    # Reset cached admin_ids
+    monkeypatch.setattr(admin_mod, "_admin_ids", [99999])
+
+    filt = AdminFilter()
+
+    msg = MagicMock()
+    msg.from_user = MagicMock()
+    msg.from_user.id = 12345  # not in admin list
+
+    result = await filt(msg)
+    assert result is False
+
+    # Admin ID should pass
+    msg.from_user.id = 99999
+    result = await filt(msg)
+    assert result is True

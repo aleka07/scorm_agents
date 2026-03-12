@@ -260,6 +260,68 @@ async def get_queued_jobs_count(db: aiosqlite.Connection) -> int:
     return row[0] if row else 0
 
 
+# ── Admin queries ────────────────────────────────────────────────────
+
+
+async def list_all_users(db: aiosqlite.Connection) -> list[User]:
+    """Return all users ordered by registered_at descending."""
+    cursor = await db.execute(
+        "SELECT * FROM users ORDER BY registered_at DESC"
+    )
+    rows = await cursor.fetchall()
+    return [_row_to_user(r) for r in rows]
+
+
+async def get_usage_stats(db: aiosqlite.Connection) -> dict:
+    """Return aggregate usage statistics.
+
+    Keys: total_users, total_courses, total_jobs, completed_jobs,
+          failed_jobs, avg_completion_time_seconds.
+    """
+    stats: dict = {}
+
+    cursor = await db.execute("SELECT COUNT(*) FROM users")
+    stats["total_users"] = (await cursor.fetchone())[0]
+
+    cursor = await db.execute("SELECT COUNT(*) FROM courses")
+    stats["total_courses"] = (await cursor.fetchone())[0]
+
+    cursor = await db.execute("SELECT COUNT(*) FROM jobs")
+    stats["total_jobs"] = (await cursor.fetchone())[0]
+
+    cursor = await db.execute(
+        "SELECT COUNT(*) FROM jobs WHERE status = 'completed'"
+    )
+    stats["completed_jobs"] = (await cursor.fetchone())[0]
+
+    cursor = await db.execute(
+        "SELECT COUNT(*) FROM jobs WHERE status = 'failed'"
+    )
+    stats["failed_jobs"] = (await cursor.fetchone())[0]
+
+    cursor = await db.execute(
+        "SELECT AVG("
+        "  (julianday(completed_at) - julianday(started_at)) * 86400"
+        ") FROM jobs WHERE status = 'completed' AND started_at IS NOT NULL"
+    )
+    row = await cursor.fetchone()
+    stats["avg_completion_time_seconds"] = round(row[0], 1) if row[0] else 0.0
+
+    return stats
+
+
+async def get_recent_jobs(
+    db: aiosqlite.Connection, limit: int = 20
+) -> list[Job]:
+    """Return recent jobs across all users, newest first."""
+    cursor = await db.execute(
+        "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?",
+        (limit,),
+    )
+    rows = await cursor.fetchall()
+    return [_row_to_job(r) for r in rows]
+
+
 # ── Conversations ────────────────────────────────────────────────────
 
 
