@@ -75,14 +75,14 @@
 ---
 
 ### Phase 8: Navigation, Upload Flow & State Management
-**Status**: 📋 Planned
+**Status**: ✅ Complete
 **Objective**: Major UX overhaul based on live testing. Issues: (1) No exit/back buttons — admin panel, Мои курсы, upload flow all lack a way to return to main menu, cluttering the chat. (2) Upload files are lost when user navigates away and comes back — files should persist until course is created. (3) No file list/delete UI — user can't see which files are loaded or remove unwanted ones. (4) Commands (/help, /admin) don't work properly during upload state — bot stays in upload mode and shows upload prompts instead of the command result. Fix: add "◀ Назад" / "🏠 Меню" buttons to ALL screens (admin, courses, upload), implement persistent file storage per user session (survive navigation), add uploaded file list with delete buttons, make commands (/start, /help, /admin, /menu) break out of any FSM state and respond correctly.
 **Depends on**: Phase 7
 
 **Tasks**:
-- [ ] 8.1: Persistent uploads DB + global command breakout (wave 1)
-- [ ] 8.2: Upload flow rewrite — file list, delete UI, persistent storage (wave 1)
-- [ ] 8.3: Admin menu buttons + Phase 8 test suite (wave 2)
+- [x] 8.1: Persistent uploads DB + global command breakout (wave 1)
+- [x] 8.2: Upload flow rewrite — file list, delete UI, persistent storage (wave 1)
+- [x] 8.3: Admin menu buttons + Phase 8 test suite (wave 2)
 
 **Verification**:
 - All existing tests pass, new Phase 8 tests pass, zero regressions

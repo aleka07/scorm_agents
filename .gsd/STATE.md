@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-12T14:20
-> **Current Phase**: 8 (planned)
-> **Status**: Phase 8 planned — 3 plans created, ready for execution
+> **Last Updated**: 2026-03-12T14:40
+> **Current Phase**: 8 (completed)
+> **Status**: Phase 8 complete — all tests pass
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 8 — Navigation, Upload Flow & State Management (planned)
-- **Status**: 3 plans created, ready for /execute 8
+- **Phase**: 8 — Navigation, Upload Flow & State Management (completed)
+- **Status**: All 3 plans executed, 108 tests pass (0 failures)
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -45,14 +45,14 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 8 planned. 3 plans across 2 waves:
-- Plan 8.1: pending_uploads DB schema + global command breakout (wave 1)
-- Plan 8.2: Upload flow rewrite — persistent storage, file list, delete UI (wave 1)
-- Plan 8.3: Admin menu buttons + Phase 8 test suite (wave 2)
+Phase 8 executed. 3 plans across 2 waves completed:
+- Plan 8.1: pending_uploads DB schema + global command breakout ✅
+- Plan 8.2: Upload flow rewrite — persistent storage, file list, delete UI ✅
+- Plan 8.3: Admin menu buttons + Phase 8 test suite (9 tests) ✅
 
 ## Next Steps
-1. `/execute 8` — Execute Phase 8 plans
-2. `/plan 9` — Plan Phase 9: Admin Real-time Dashboard
+1. `/plan 9` — Plan Phase 9: Admin Real-time Dashboard
+2. `/execute 9` — Execute Phase 9
 
 ## Blockers
 - None
