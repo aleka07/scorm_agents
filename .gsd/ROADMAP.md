@@ -42,7 +42,7 @@
 **Objective**: Handle multi-file document uploads in Telegram chat (PDF, DOCX, PPTX). Download files, enqueue SCORM pipeline jobs into a **task queue** (asyncio.Queue or similar). Jobs execute **sequentially** (one at a time) to prevent vLLM/ChromaDB resource collapse under concurrent load. Send real-time progress updates to the user's chat via queue position and pipeline stage callbacks. Track course generation jobs and queue status in SQLite.
 
 ### Phase 4: Course Delivery & Free Tier
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Deliver the generated SCORM ZIP directly in Telegram when the pipeline completes. Implement free-tier tracking (1 successful run per user). After the free run, show "contact us" info (phone/email) instead of generating. Build "My Courses" history view. Notify users when their course is ready.
 
 ### Phase 5: Admin Commands & Polish
