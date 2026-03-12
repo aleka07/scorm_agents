@@ -13,17 +13,17 @@ from scorm_agents.bot.states import RegistrationStates
 
 
 def test_main_menu_keyboard_buttons():
-    """Main menu keyboard has the expected 3 buttons."""
+    """Main menu keyboard has the expected 4 buttons."""
     kb = main_menu_keyboard()
     buttons = [btn.text for row in kb.inline_keyboard for btn in row]
-    assert buttons == ["📚 Создать курс", "📊 Мои курсы", "❓ Помощь"]
+    assert buttons == ["📚 Создать курс", "📊 Мои курсы", "❓ Помощь", "❌ Закрыть"]
 
 
 def test_main_menu_callback_data():
     """Callback data values match expected strings."""
     kb = main_menu_keyboard()
     data = [btn.callback_data for row in kb.inline_keyboard for btn in row]
-    assert data == ["create_course", "my_courses", "help"]
+    assert data == ["create_course", "my_courses", "help", "close_menu"]
 
 
 def test_registration_states():
