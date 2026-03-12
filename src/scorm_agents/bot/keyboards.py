@@ -10,5 +10,6 @@ def main_menu_keyboard() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="📚 Создать курс", callback_data="create_course")],
             [InlineKeyboardButton(text="📊 Мои курсы", callback_data="my_courses")],
             [InlineKeyboardButton(text="❓ Помощь", callback_data="help")],
+            [InlineKeyboardButton(text="❌ Закрыть", callback_data="close_menu")],
         ]
     )

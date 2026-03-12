@@ -32,7 +32,7 @@ def create_converter() -> DocumentConverter:
 
 
 def discover_documents(docs_dir: Path) -> list[Path]:
-    """Find all supported document files in a directory (recursive).
+    """Find all supported document files in a directory (top-level only).
 
     Args:
         docs_dir: Root directory to search for documents.
@@ -42,7 +42,7 @@ def discover_documents(docs_dir: Path) -> list[Path]:
     """
     files = []
     for ext in SUPPORTED_EXTENSIONS:
-        files.extend(docs_dir.glob(f"**/*{ext}"))
+        files.extend(docs_dir.glob(f"*{ext}"))
     return sorted(files)
 
 

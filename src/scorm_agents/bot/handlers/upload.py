@@ -164,6 +164,31 @@ async def cb_start_upload(callback: types.CallbackQuery, state: FSMContext) -> N
             await safe_callback_answer(callback)
             return
 
+    # ── Concurrency guard — block if job already active ─────────
+    from scorm_agents.bot.db import get_user_active_jobs
+
+    active_jobs = await get_user_active_jobs(db, callback.from_user.id)
+    if active_jobs:
+        busy_text = (
+            "⏳ <b>Курс уже генерируется</b>\n\n"
+            "Дождитесь завершения текущей генерации, "
+            "прежде чем создавать новый курс."
+        )
+        close_kb = types.InlineKeyboardMarkup(
+            inline_keyboard=[
+                [types.InlineKeyboardButton(text="❌ Закрыть", callback_data="close_menu")],
+            ]
+        )
+        try:
+            await callback.message.edit_text(busy_text, reply_markup=close_kb)  # type: ignore[union-attr]
+        except TelegramBadRequest as e:
+            if "message is not modified" not in str(e):
+                await callback.message.answer(busy_text, reply_markup=close_kb)  # type: ignore[union-attr]
+        except Exception:
+            await callback.message.answer(busy_text, reply_markup=close_kb)  # type: ignore[union-attr]
+        await safe_callback_answer(callback)
+        return
+
     # Check for existing pending uploads (user returning to upload)
     uploads = await get_pending_uploads(db, callback.from_user.id)
     await state.set_state(UploadStates.collecting)

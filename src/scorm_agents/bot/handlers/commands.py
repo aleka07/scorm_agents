@@ -285,3 +285,12 @@ async def cb_help(callback: types.CallbackQuery) -> None:
         )
     await safe_callback_answer(callback)
 
+
+@commands_router.callback_query(F.data == "close_menu")
+async def cb_close_menu(callback: types.CallbackQuery) -> None:
+    """Delete the menu message to declutter the chat."""
+    try:
+        await callback.message.delete()  # type: ignore[union-attr]
+    except TelegramBadRequest:
+        pass  # Message too old or already deleted
+    await safe_callback_answer(callback)

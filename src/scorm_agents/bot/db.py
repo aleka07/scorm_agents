@@ -275,6 +275,19 @@ async def get_queued_jobs_count(db: aiosqlite.Connection) -> int:
     return row[0] if row else 0
 
 
+async def get_user_active_jobs(
+    db: aiosqlite.Connection, user_id: int
+) -> list[Job]:
+    """Return active (queued or processing) jobs for a user."""
+    async with db.execute(
+        "SELECT * FROM jobs WHERE user_id = ? AND status IN ('queued', 'processing') "
+        "ORDER BY created_at DESC",
+        (user_id,),
+    ) as cur:
+        rows = await cur.fetchall()
+        return [_row_to_job(r) for r in rows]
+
+
 # ── Admin queries ────────────────────────────────────────────────────
 
 
