@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-11T18:54
-> **Current Phase**: 3 (planned)
-> **Status**: 3 plans created, ready for execution
+> **Last Updated**: 2026-03-12T10:05
+> **Current Phase**: 3 (completed)
+> **Status**: Phase 3 verified, all plans executed
 
 ## Current Position
 - **Milestone**: v2.0 — Telegram Bot Client
-- **Phase**: 3 — Document Upload & Pipeline Integration (planned)
-- **Status**: 3 plans across 2 waves, ready for `/execute 3`
+- **Phase**: 3 — Document Upload & Pipeline Integration (completed)
+- **Status**: All 3 plans executed, E2E verified
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -44,13 +44,15 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 3 planned. 3 plans across 2 waves:
-- Plan 3.1 (wave 1): Task queue engine (asyncio.Queue) + document upload handler
-- Plan 3.2 (wave 1): Pipeline integration + TelegramReporter progress-to-chat
-- Plan 3.3 (wave 2): Live E2E test — upload PDF → receive SCORM ZIP in Telegram
+Phase 3 executed and verified. All 3 plans completed across 2 waves:
+- Plan 3.1: Job model + DB CRUD, JobQueue (asyncio.Queue), upload handler (multi-file FSM)
+- Plan 3.2: TelegramReporter (throttled progress-to-chat), pipeline_runner (auto-approve architect)
+- Plan 3.3: Live E2E — uploaded PDF, received SCORM ZIP in Telegram
+- Bug fix: architect JSON parsing (trailing commas sanitization + 3-retry logic)
 
 ## Next Steps
-1. `/execute 3` — Execute Phase 3 plans
+1. `/plan 4` — Plan Phase 4: Course Delivery & Free Tier
+2. `/execute 4` — Execute Phase 4
 
 ## Blockers
 - None

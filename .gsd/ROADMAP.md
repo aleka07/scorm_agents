@@ -38,7 +38,7 @@
 **Objective**: Build a LangGraph-powered conversational agent for the bot. Integrate Qwen3.5-122B with token streaming to Telegram. Implement persistent conversation memory (SQLite-backed). Support onboarding wizard, goal elicitation, course structure review, and FAQ — all in Russian/Kazakh. Route commands vs. free-text to the appropriate handler.
 
 ### Phase 3: Document Upload & Pipeline Integration
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Handle multi-file document uploads in Telegram chat (PDF, DOCX, PPTX). Download files, enqueue SCORM pipeline jobs into a **task queue** (asyncio.Queue or similar). Jobs execute **sequentially** (one at a time) to prevent vLLM/ChromaDB resource collapse under concurrent load. Send real-time progress updates to the user's chat via queue position and pipeline stage callbacks. Track course generation jobs and queue status in SQLite.
 
 ### Phase 4: Course Delivery & Free Tier
