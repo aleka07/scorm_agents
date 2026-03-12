@@ -145,6 +145,12 @@ async def test_queue_enqueue_returns_size():
 @pytest.mark.asyncio
 async def test_queue_processes_sequentially(db):
     """Queue worker processes jobs one at a time in order."""
+    # Create real DB jobs so the cancel-check in _worker_loop finds them
+    await get_or_create_user(db, 1, "Alice")
+    j1 = await create_job(db, 1, "/tmp/d1", "Job 1")
+    j2 = await create_job(db, 1, "/tmp/d2", "Job 2")
+    j3 = await create_job(db, 1, "/tmp/d3", "Job 3")
+
     processed = []
 
     async def mock_run(db_, bot_, job_id_, settings_):
@@ -152,9 +158,9 @@ async def test_queue_processes_sequentially(db):
         processed.append(job_id_)
 
     q = JobQueue()
-    await q.enqueue(10)
-    await q.enqueue(20)
-    await q.enqueue(30)
+    await q.enqueue(j1.id)
+    await q.enqueue(j2.id)
+    await q.enqueue(j3.id)
 
     with patch("scorm_agents.bot.pipeline_runner.run_pipeline_job", side_effect=mock_run):
         q.start_worker(db, MagicMock(), MagicMock())
@@ -162,29 +168,34 @@ async def test_queue_processes_sequentially(db):
         await asyncio.sleep(0.5)
         await q.stop()
 
-    assert processed == [10, 20, 30]
+    assert processed == [j1.id, j2.id, j3.id]
 
 
 @pytest.mark.asyncio
 async def test_queue_failed_job_doesnt_block(db):
     """A failed job doesn't prevent the next job from processing."""
+    # Create real DB jobs so the cancel-check in _worker_loop finds them
+    await get_or_create_user(db, 1, "Alice")
+    j1 = await create_job(db, 1, "/tmp/d1", "Fail")
+    j2 = await create_job(db, 1, "/tmp/d2", "OK")
+
     processed = []
 
     async def mock_run(db_, bot_, job_id_, settings_):
-        if job_id_ == 1:
+        if job_id_ == j1.id:
             raise RuntimeError("boom")
         processed.append(job_id_)
 
     q = JobQueue()
-    await q.enqueue(1)
-    await q.enqueue(2)
+    await q.enqueue(j1.id)
+    await q.enqueue(j2.id)
 
     with patch("scorm_agents.bot.pipeline_runner.run_pipeline_job", side_effect=mock_run):
         q.start_worker(db, MagicMock(), MagicMock())
         await asyncio.sleep(0.3)
         await q.stop()
 
-    assert 2 in processed
+    assert j2.id in processed
 
 
 # ── TelegramReporter tests ───────────────────────────────────────────
