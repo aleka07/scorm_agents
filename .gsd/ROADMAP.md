@@ -109,12 +109,16 @@
 ---
 
 ### Phase 9: Admin Real-time Dashboard
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Give admins visibility into what's happening right now. Current admin panel only shows static user lists and stats. Needed: (1) Live queue status — who's generating, what's in queue, queue position. (2) Active job progress — current pipeline stage, elapsed time. (3) Job history with error details. (4) Ability to cancel/restart stuck jobs. Admin panel should auto-refresh or update on demand.
 **Depends on**: Phase 8
 
 **Tasks**:
-- [ ] TBD (run /plan 9 to create)
+- [x] 9.1: JobTracker singleton + cooperative cancellation + DB queries + docs_dir cleanup fix (wave 1)
+- [x] 9.2: Dashboard admin screens — live queue, job detail, cancel/restart (wave 1)
+- [x] 9.3: Tests + full regression verification (wave 2)
 
 **Verification**:
-- TBD
+- All Phase 9 tests pass (15/15) ✅
+- Full regression: 128 passed, 1 known pre-existing e2e failure ✅
+- Zero new failures ✅
