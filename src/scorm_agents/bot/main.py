@@ -10,7 +10,7 @@ from aiogram.enums import ParseMode
 from aiogram.types import BotCommand
 
 from scorm_agents.bot.config import get_bot_settings
-from scorm_agents.bot.db import init_db
+from scorm_agents.bot.db import init_db, _now_iso
 from scorm_agents.bot.handlers.admin import admin_router
 from scorm_agents.bot.handlers.commands import commands_router
 from scorm_agents.bot.handlers.conversation import conversation_router
@@ -82,6 +82,23 @@ async def main() -> None:
         # Store db and queue on bot for handler access
         bot._dp_db = db  # type: ignore[attr-defined]
         bot._dp_queue = job_queue  # type: ignore[attr-defined]
+
+        # ── Recover stale jobs from previous session ─────────────────
+        # If the bot was killed mid-pipeline, jobs stay in 'processing'
+        # forever. Reset them to 'failed' so they don't inflate queue count.
+        cursor = await db.execute(
+            "UPDATE jobs SET status = 'failed', "
+            "error_message = 'Bot restarted — job interrupted', "
+            "completed_at = ? "
+            "WHERE status = 'processing'",
+            (_now_iso(),),
+        )
+        await db.commit()
+        if cursor.rowcount:
+            logger.warning(
+                "Reset %d stale 'processing' jobs to 'failed'",
+                cursor.rowcount,
+            )
 
         # Start queue worker
         job_queue.start_worker(db, bot, settings)
