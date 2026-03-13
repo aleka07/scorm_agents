@@ -1,0 +1,65 @@
+# scorm-agents.service — Telegram Bot for SCORM course generation
+#
+# Installation:
+#   sudo cp deploy/scorm-agents.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable scorm-agents
+#   sudo systemctl start scorm-agents
+#
+# Before first run:
+#   1. Copy deploy/scorm-agents.env.example → .env
+#   2. Fill in all required values (SCORM_TELEGRAM_BOT_TOKEN, etc.)
+#   3. Adjust paths below if your project lives outside /home/gx10-5/projects/scorm_agents
+
+[Unit]
+Description=SCORM Agents Telegram Bot
+Documentation=https://github.com/your-org/scorm_agents
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=exec
+
+# ── Identity ─────────────────────────────────────────────────────────
+# Change User/Group to match the owner of the project directory.
+User=gx10-5
+Group=gx10-5
+
+# ── Paths ────────────────────────────────────────────────────────────
+# Adjust WorkingDirectory to your project root.
+WorkingDirectory=/home/gx10-5/projects/scorm_agents
+
+# Point directly to the venv Python — no uv dependency at runtime.
+ExecStart=/home/gx10-5/projects/scorm_agents/.venv/bin/python -m scorm_agents.bot.main
+
+# systemd EnvironmentFile (KEY=VALUE, no export, no quotes).
+EnvironmentFile=/home/gx10-5/projects/scorm_agents/.env
+
+# ── Restart Policy ───────────────────────────────────────────────────
+Restart=on-failure
+RestartSec=5
+
+# ── Logging ──────────────────────────────────────────────────────────
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=scorm-agents
+
+# ── Security Hardening ───────────────────────────────────────────────
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/gx10-5/projects/scorm_agents/data /home/gx10-5/projects/scorm_agents/output /tmp
+
+# Disable network namespacing — bot needs outbound HTTP (Telegram, vLLM, ChromaDB)
+PrivateNetwork=false
+
+# Prevent access to /dev except basic necessities
+PrivateDevices=true
+
+# Use a private /tmp for extra isolation
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
