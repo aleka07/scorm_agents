@@ -50,7 +50,7 @@ SyslogIdentifier=scorm-agents
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/gx10-5/projects/scorm_agents/data /home/gx10-5/projects/scorm_agents/output /tmp
+ReadWritePaths=/home/gx10-5/projects/scorm_agents/data /home/gx10-5/projects/scorm_agents/output /home/gx10-5/.cache /tmp
 
 # Disable network namespacing — bot needs outbound HTTP (Telegram, vLLM, ChromaDB)
 PrivateNetwork=false
