@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-13T12:00
-> **Current Phase**: 10 — Systemd Service Packaging
-> **Status**: Planning complete, ready for execution
+> **Last Updated**: 2026-03-13T12:15
+> **Current Phase**: 10 — Systemd Service Packaging (Complete)
+> **Status**: Phase 10 complete, ready for Phase 11
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 10 — Systemd Service Packaging
-- **Status**: Planned (2 plans, 1 wave)
+- **Phase**: 10 — Systemd Service Packaging (completed)
+- **Status**: Verified ✅
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,12 +46,15 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 10 (Systemd Service Packaging) planned with 2 plans:
-- 10.1: systemd unit file + environment file template
-- 10.2: operator convenience script (manage.sh) + test suite
+Phase 10 (Systemd Service Packaging) executed successfully. 2 plans, 4 tasks completed.
+- deploy/scorm-agents.service — systemd unit with auto-restart, journal logging, security hardening
+- deploy/scorm-agents.env.example — systemd-compatible env template (24 SCORM_ variables)
+- deploy/manage.sh — operator script with install/start/stop/restart/status/logs/uninstall
+- tests/test_phase10_service.py — 16 tests, all passing
+- Full regression: 144 passed, 1 pre-existing e2e failure
 
 ## Next Steps
-1. `/execute 10` — Execute Phase 10 plans
+1. `/plan 11` — Plan Phase 11: Interactive Syllabus Configuration & Editing
 
 ## Blockers
 - None

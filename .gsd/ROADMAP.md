@@ -120,11 +120,18 @@
 ---
 
 ### Phase 10: Systemd Service Packaging
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Package the Telegram bot as a proper background service on the host. Create a systemd unit file that runs the bot via `uv run python -m scorm_agents.bot.main`, configures auto-restart on crash, sends stdout/stderr to journald, sets the working directory and environment file. Add a Makefile (or shell script) with `install`, `start`, `stop`, `status`, `logs` commands for operator convenience.
 **Depends on**: Phase 9
 
----
+**Tasks**:
+- [x] 10.1: systemd unit file + environment file template (wave 1)
+- [x] 10.2: operator convenience script (manage.sh) + test suite (wave 1)
+
+**Verification**:
+- All Phase 10 tests pass (16/16) ✅
+- Full regression: 144 passed, 1 known pre-existing e2e failure ✅
+- Zero new failures ✅
 
 ### Phase 11: Interactive Syllabus Configuration & Editing
 **Status**: ⬜ Not Started
