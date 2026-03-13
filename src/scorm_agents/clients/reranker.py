@@ -37,7 +37,7 @@ class RerankerClient:
         self.base_url = settings.reranker_base_url
         self.model = settings.reranker_model
         self.top_n = settings.reranker_top_n
-        self._client = httpx.AsyncClient(timeout=300.0)
+        self._client = httpx.AsyncClient(timeout=3000.0)
 
     async def rerank(
         self,
