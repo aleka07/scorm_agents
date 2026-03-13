@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-12T17:00
-> **Current Phase**: —
-> **Status**: Milestone v3.0 planned, ready for Phase 10
+> **Last Updated**: 2026-03-13T12:00
+> **Current Phase**: 10 — Systemd Service Packaging
+> **Status**: Planning complete, ready for execution
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: Not started
-- **Status**: Milestone planned
+- **Phase**: 10 — Systemd Service Packaging
+- **Status**: Planned (2 plans, 1 wave)
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,10 +46,12 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Milestone v3.0 planned with 6 new phases (10-15). Covers systemd service packaging, interactive syllabus configuration & editing, smart summarization (Docling TOC + educational Map-Reduce), RAG context isolation, large PDF handling, and final verification.
+Phase 10 (Systemd Service Packaging) planned with 2 plans:
+- 10.1: systemd unit file + environment file template
+- 10.2: operator convenience script (manage.sh) + test suite
 
 ## Next Steps
-1. `/plan 10` — Create Phase 10 (Systemd Service Packaging) execution plans
+1. `/execute 10` — Execute Phase 10 plans
 
 ## Blockers
 - None
