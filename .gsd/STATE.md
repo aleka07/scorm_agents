@@ -1,12 +1,12 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-13T12:15
-> **Current Phase**: 10 — Systemd Service Packaging (Complete)
-> **Status**: Phase 10 complete, ready for Phase 11
+> **Last Updated**: 2026-03-13T12:25
+> **Current Phase**: 10-hotfix — Reset Bug, Button Grid, User Pagination (Complete)
+> **Status**: Phase 10-hotfix complete, ready for Phase 11
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 10 — Systemd Service Packaging (completed)
+- **Phase**: 10-hotfix — Reset Bug, Button Grid, User Pagination (completed)
 - **Status**: Verified ✅
 
 ## Completed Milestones
@@ -46,11 +46,11 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 10 (Systemd Service Packaging) executed successfully. 2 plans, 4 tasks completed.
-- deploy/scorm-agents.service — systemd unit with auto-restart, journal logging, security hardening
-- deploy/scorm-agents.env.example — systemd-compatible env template (24 SCORM_ variables)
-- deploy/manage.sh — operator script with install/start/stop/restart/status/logs/uninstall
-- tests/test_phase10_service.py — 16 tests, all passing
+Phase 10-hotfix (Reset Bug, Button Grid, User Pagination) executed and verified:
+- db.py: `get_free_runs_used()` now reads `users.free_runs_used` counter (was counting courses)
+- keyboards.py: main menu → 2-column grid
+- admin.py: admin panel → 2-column grid, user list → paginated (5/page with ◀️/▶️)
+- Tests updated: `test_free_runs_counting`, `test_free_tier_blocked`, `test_admin_bypasses_free_tier`
 - Full regression: 144 passed, 1 pre-existing e2e failure
 
 ## Next Steps

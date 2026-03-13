@@ -179,9 +179,13 @@ async def get_user_courses(
 
 
 async def get_free_runs_used(db: aiosqlite.Connection, user_id: int) -> int:
-    """Count completed courses for a user (= free runs consumed)."""
+    """Read the free_runs_used counter from the users table.
+
+    This counter is incremented by increment_free_runs_used() on successful
+    generation and reset to 0 by reset_free_runs() from the admin panel.
+    """
     cursor = await db.execute(
-        "SELECT COUNT(*) FROM courses WHERE user_id = ? AND status = 'completed'",
+        "SELECT free_runs_used FROM users WHERE id = ?",
         (user_id,),
     )
     row = await cursor.fetchone()

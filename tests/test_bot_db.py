@@ -97,13 +97,19 @@ async def test_create_and_list_courses(db):
 
 @pytest.mark.asyncio
 async def test_free_runs_counting(db):
-    """Completed courses count as free runs used."""
+    """free_runs_used counter reflects increments and resets."""
     await get_or_create_user(db, 1, "Bob")
-    c = await create_course(db, 1, "Test")
     assert await get_free_runs_used(db, 1) == 0
 
-    await update_course_status(db, c.id, "completed", "/tmp/out.zip")
+    await increment_free_runs_used(db, 1)
     assert await get_free_runs_used(db, 1) == 1
+
+    await increment_free_runs_used(db, 1)
+    assert await get_free_runs_used(db, 1) == 2
+
+    # Admin reset should bring it back to 0
+    await reset_free_runs(db, 1)
+    assert await get_free_runs_used(db, 1) == 0
 
 
 @pytest.mark.asyncio

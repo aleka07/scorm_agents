@@ -133,6 +133,22 @@
 - Full regression: 144 passed, 1 known pre-existing e2e failure ✅
 - Zero new failures ✅
 
+### Phase 10-hotfix: Reset Bug, Button Grid, User Pagination
+**Status**: ✅ Complete
+**Objective**: Fix three issues from live testing. (1) Reset button doesn't work — `get_free_runs_used()` counted completed courses instead of reading the `users.free_runs_used` counter that `reset_free_runs()` zeroes; switched to counter-based read. (2) Button layout — admin panel and main menu switched from vertical to 2-column grid. (3) User list pagination — user list shows 5 per page with prev/next navigation instead of dumping all 20+ users at once.
+**Depends on**: Phase 10
+
+**Tasks**:
+- [x] 10-hotfix.1: Fix `get_free_runs_used()` to read `users.free_runs_used` counter
+- [x] 10-hotfix.2: 2-column grid for `main_menu_keyboard()` and `_admin_panel_keyboard()`
+- [x] 10-hotfix.3: Paginated user list (5/page) with `◀️/▶️` navigation
+
+**Verification**:
+- Full regression: 144 passed, 1 pre-existing e2e failure ✅
+- Zero new failures ✅
+
+---
+
 ### Phase 11: Interactive Syllabus Configuration & Editing
 **Status**: ⬜ Not Started
 **Objective**: After document upload, the bot enters an interactive syllabus configuration flow. Step 1: Bot asks the user how they want to configure the course — "🤖 Let AI decide", "✍ I'll configure manually" (answering questions about # modules, # lessons per module, learning goals, target audience, tone, etc.), or "🔄 Mix" (AI proposes, user tweaks). Step 2: Architect Agent generates the syllabus (CourseStructure). Step 3: Bot displays the syllabus as a formatted message and asks: "Approve or edit?" Step 4: User can send natural-language edit requests (e.g., "merge modules 2 and 3", "add a lesson about safety", "remove the last lesson from module 1") — the bot sends the current syllabus + edit request back to the LLM to produce an updated version. Repeat until user approves. Step 5: Approved syllabus proceeds to content generation. This integrates into the existing pipeline between upload and generation — does NOT break the current flow.

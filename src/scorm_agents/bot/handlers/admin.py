@@ -58,10 +58,14 @@ admin_router.callback_query.filter(AdminFilter())
 
 def _admin_panel_keyboard() -> types.InlineKeyboardMarkup:
     return types.InlineKeyboardMarkup(inline_keyboard=[
-        [types.InlineKeyboardButton(text="📡 Очередь", callback_data="admin_queue")],
-        [types.InlineKeyboardButton(text="👥 Пользователи", callback_data="admin_users")],
-        [types.InlineKeyboardButton(text="📈 Статистика", callback_data="admin_stats")],
-        [types.InlineKeyboardButton(text="📋 Логи генераций", callback_data="admin_logs")],
+        [
+            types.InlineKeyboardButton(text="📡 Очередь", callback_data="admin_queue"),
+            types.InlineKeyboardButton(text="👥 Пользователи", callback_data="admin_users"),
+        ],
+        [
+            types.InlineKeyboardButton(text="📈 Статистика", callback_data="admin_stats"),
+            types.InlineKeyboardButton(text="📋 Логи генераций", callback_data="admin_logs"),
+        ],
         [types.InlineKeyboardButton(text="🏠 Меню", callback_data="back_menu")],
     ])
 
@@ -75,9 +79,12 @@ async def cmd_admin(message: types.Message) -> None:
     )
 
 
-@admin_router.callback_query(F.data == "admin_users")
+_USERS_PER_PAGE = 5
+
+
+@admin_router.callback_query(F.data.regexp(r"^admin_users(?:_p\d+)?$"))
 async def cb_admin_users(callback: types.CallbackQuery) -> None:
-    """Show all registered users."""
+    """Show registered users with pagination (5 per page)."""
     db = callback.bot.__dict__.get("_dp_db")
     if not db:
         await callback.message.edit_text("❌ БД недоступна.")  # type: ignore[union-attr]
@@ -93,9 +100,25 @@ async def cb_admin_users(callback: types.CallbackQuery) -> None:
         await safe_callback_answer(callback)
         return
 
-    lines = ["👥 <b>Пользователи</b>\n"]
-    buttons = []
-    for u in users[:20]:
+    # Parse page number from callback data
+    data = callback.data or ""
+    if "_p" in data:
+        try:
+            page = int(data.split("_p")[1])
+        except (ValueError, IndexError):
+            page = 0
+    else:
+        page = 0
+
+    total_pages = max(1, (len(users) + _USERS_PER_PAGE - 1) // _USERS_PER_PAGE)
+    page = max(0, min(page, total_pages - 1))
+
+    start = page * _USERS_PER_PAGE
+    page_users = users[start : start + _USERS_PER_PAGE]
+
+    lines = [f"👥 <b>Пользователи</b> ({page + 1}/{total_pages})\n"]
+    buttons: list[list[types.InlineKeyboardButton]] = []
+    for u in page_users:
         phone = u.phone or "нет"
         date_str = u.registered_at.strftime("%d.%m.%Y")
         lines.append(
@@ -110,7 +133,23 @@ async def cb_admin_users(callback: types.CallbackQuery) -> None:
             )
         ])
 
-    # Add back buttons
+    # Pagination row
+    if total_pages > 1:
+        nav_row: list[types.InlineKeyboardButton] = []
+        if page > 0:
+            nav_row.append(types.InlineKeyboardButton(
+                text="◀️", callback_data=f"admin_users_p{page - 1}",
+            ))
+        nav_row.append(types.InlineKeyboardButton(
+            text=f"{page + 1}/{total_pages}", callback_data="noop",
+        ))
+        if page < total_pages - 1:
+            nav_row.append(types.InlineKeyboardButton(
+                text="▶️", callback_data=f"admin_users_p{page + 1}",
+            ))
+        buttons.append(nav_row)
+
+    # Back buttons
     buttons.append([
         types.InlineKeyboardButton(text="◀️ Админ-панель", callback_data="admin_back"),
     ])
@@ -208,6 +247,12 @@ async def cb_admin_logs(callback: types.CallbackQuery) -> None:
         "\n".join(lines),
         reply_markup=back_kb,
     )
+    await safe_callback_answer(callback)
+
+
+@admin_router.callback_query(F.data == "noop")
+async def cb_noop(callback: types.CallbackQuery) -> None:
+    """No-op callback for non-interactive buttons (e.g. page indicator)."""
     await safe_callback_answer(callback)
 
 

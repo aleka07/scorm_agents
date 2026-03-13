@@ -60,10 +60,9 @@ async def test_free_tier_allowed(db, fsm_state):
 async def test_free_tier_blocked(db, fsm_state):
     """User with max free_runs_used (non-admin) → 'contact us' shown."""
     await create_registered_user(db, user_id=200)
-    # get_free_runs_used counts completed courses — create one
-    from scorm_agents.bot.db import create_course, update_course_status
-    c = await create_course(db, 200, "Done Course")
-    await update_course_status(db, c.id, "completed", "/tmp/fake.zip")
+    # Increment counter to simulate a used free run
+    from scorm_agents.bot.db import increment_free_runs_used
+    await increment_free_runs_used(db, 200)
 
     cb = make_callback("create_course", user_id=200)
     cb.bot.__dict__["_dp_db"] = db
@@ -184,10 +183,9 @@ async def test_upload_done_enqueues_job(db, fsm_state):
 async def test_admin_bypasses_free_tier(db, fsm_state):
     """Admin user with 1+ free runs can still start upload."""
     await create_registered_user(db, user_id=600)
-    # Create completed course so free-tier gate would block a non-admin
-    from scorm_agents.bot.db import create_course, update_course_status
-    c = await create_course(db, 600, "Admin Course")
-    await update_course_status(db, c.id, "completed", "/tmp/fake.zip")
+    # Increment counter so free-tier gate would block a non-admin
+    from scorm_agents.bot.db import increment_free_runs_used
+    await increment_free_runs_used(db, 600)
 
     cb = make_callback("create_course", user_id=600)
     cb.bot.__dict__["_dp_db"] = db
