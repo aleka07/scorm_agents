@@ -185,7 +185,17 @@
 ---
 
 ### Phase 16: GPU-Accelerated Docling Serve Integration
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Replace the local Docling Python library with the GPU-accelerated Docker Docling Serve API (`http://192.168.0.196:5001`, v1.14.3) for dramatically faster document conversion. Currently `converter.py` runs Docling locally on CPU (~50s per document) inside `asyncio.to_thread()`. The Docling Serve container runs on GPU and exposes a REST API for both conversion (`POST /v1/convert/file`) and chunking (`POST /v1/chunk/hybrid/file`). (1) Add `DOCLING_SERVE_URL` config option to `Settings` (default: `http://192.168.0.196:5001`). (2) Create `docling_client.py` — async HTTP client (`httpx.AsyncClient`) that sends files to Docling Serve's `/v1/convert/file` endpoint (multipart/form-data) and returns the `ConvertDocumentResponse` JSON (which includes the `DoclingDocument`). (3) Create `_convert_and_chunk_remote()` — async alternative to `_convert_and_chunk_sync()` that calls Docling Serve's `/v1/chunk/hybrid/file` endpoint with `include_converted_doc=true` to get both converted document and chunks in one call. (4) Update `pipeline.py` to use the remote client when `DOCLING_SERVE_URL` is set, falling back to local Docling if unavailable. (5) Add health check — call `/health` before processing and fall back to local if Docling Serve is down. (6) Remove local `docling` Python dependency from the project (it's ~2GB with models). (7) Update `.env` / deploy config with `DOCLING_SERVE_URL`. (8) Tests + regression.
 **Depends on**: Phase 10
+
+**Tasks**:
+- [x] 16.1: Config + DoclingServeClient async HTTP client + pipeline integration (wave 1)
+- [x] 16.2: Tests (12 tests) + full regression (wave 2)
+
+**Verification**:
+- All Phase 16 tests pass (12/12) ✅
+- Live integration test against real Docling Serve (306 chunks from lets-go.pdf) ✅
+- Full regression: 156 passed, 1 known pre-existing e2e failure ✅
+- Zero new failures ✅
 

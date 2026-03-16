@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-16T13:25
-> **Current Phase**: 16 — GPU-Accelerated Docling Serve Integration (Planned)
-> **Status**: Phase 16 planned, ready for execution
+> **Last Updated**: 2026-03-16T13:50
+> **Current Phase**: Phase 16 complete — ready for next phase
+> **Status**: Phase 16 executed and verified ✅
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 16 — GPU-Accelerated Docling Serve Integration (planned)
-- **Status**: Plans created ✅
+- **Phase**: 16 — GPU-Accelerated Docling Serve Integration (completed)
+- **Status**: Verified ✅
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,14 +46,16 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 16 (GPU-Accelerated Docling Serve Integration) planned:
-- 2 plans created: 16.1 (config + client + pipeline, wave 1), 16.2 (tests + regression, wave 2)
-- Research validated: async endpoint required (sync 504s at 120s), ~100s GPU processing
-- Phase directory: `.gsd/phases/16/` with RESEARCH.md, 1-PLAN.md, 2-PLAN.md
+Phase 16 (GPU-Accelerated Docling Serve Integration) executed successfully:
+- 2 plans executed: 16.1 (config + client + pipeline, wave 1), 16.2 (tests + regression, wave 2)
+- `docling_client.py` created with async submit→poll→fetch flow via httpx
+- `pipeline.py` updated: remote GPU path when URL set, local CPU fallback on empty/unhealthy
+- 12/12 Phase 16 tests pass, including live integration test (306 chunks, 130s)
+- Full regression: 156 passed, 1 pre-existing e2e failure, zero new failures
 
 ## Next Steps
-1. `/execute 16` — Execute Phase 16: GPU-Accelerated Docling Serve Integration
-2. `/plan 11` — Plan Phase 11: Interactive Syllabus Configuration & Editing
+1. `/plan 11` — Plan Phase 11: Interactive Syllabus Configuration & Editing
+2. Plan remaining phases (12-15) for v3.0
 
 ## Blockers
 - None
