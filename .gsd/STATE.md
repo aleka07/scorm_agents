@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-16T17:55
-> **Current Phase**: Phase 13 planned ✅
-> **Status**: Ready for execution
+> **Last Updated**: 2026-03-16T20:48
+> **Current Phase**: Phase 12.5 added ✅
+> **Status**: Ready for planning (/plan 12.5)
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 13 — RAG Context Isolation (planned, 3 plans / 2 waves)
-- **Status**: Plans created, awaiting execution
+- **Phase**: 12.5 — Debug: Reranker Bypass & Re-ingestion (added, not yet planned)
+- **Status**: Phase added to ROADMAP, ADRs 034-035 created, awaiting /plan 12.5
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,14 +46,14 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 13 (RAG Context Isolation) planned:
-- 3 plans created across 2 waves
-- Plan 13.1: Assessment grounding (remove source_chunks from prompt) + reranker_top_n 20→15 (wave 1)
-- Plan 13.2: Heading context in reranked chunks + per-lesson doc_id routing via Architect (wave 1)
-- Plan 13.3: 12 Phase 13 tests + full regression (wave 2)
+Phase 12.5 (Debug: Reranker Bypass & Re-ingestion) created:
+- ADR-034: Bypass reranker (optional, default off) — cosine-ranked retrieval_top_n=15
+- ADR-035: Re-ingest old-format documents through Phase 12 pipeline
+- Phase 13 updated: 4→3 tasks (reranker_top_n moved to 12.5), depends on 12.5
+- Chunk analysis: 3/740 = 0.4% noise — ingestion filtering not needed
 
 ## Next Steps
-1. `/execute 13` — Execute Phase 13
+1. `/plan 12.5` — Create execution plans for Phase 12.5
 
 ## Blockers
 - None

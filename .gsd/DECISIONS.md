@@ -260,8 +260,27 @@
 
 ### ADR-033: Split Phase 13 Into Independent Tasks
 **Date**: 2026-03-16
-**Status**: Accepted (revised scope)
+**Status**: Accepted (revised scope — 3 tasks after Phase 12.5)
 **Context**: Phase 13 combines multiple tasks. Each is independent and testable separately.
-**Decision**: Split into independent plans within Phase 13. Four tasks: (1) assessment grounding in lesson text only, (2) reranker_top_n 20→15, (3) heading context in reranked chunks, (4) per-lesson doc_id routing via Architect. Structured outputs deferred (ADR-031).
+**Decision**: Split into independent plans within Phase 13. Three tasks (revised from four): (1) assessment grounding in lesson text only, (2) heading context in retrieved chunks, (3) per-lesson doc_id routing via Architect. Structured outputs deferred (ADR-031). Reranker_top_n reduction moved to Phase 12.5 (ADR-034).
 **Rationale**: Smaller tasks = easier to test, debug, and verify. Each change can be verified in isolation.
+
+---
+
+## Phase 12.5 Decisions
+
+### ADR-034: Bypass Reranker — Embedding-Only Retrieval (Default Off)
+**Date**: 2026-03-16
+**Status**: Accepted (supersedes ADR-002 two-stage retrieval as default; supersedes ADR-032 top_n tuning)
+**Context**: DEBUG.md analysis of `digital_twin_book.pdf` showed 19/20 sources irrelevant for lesson generation. Root cause: reranker scores semantically-close-but-topically-irrelevant chunks (bios, forewords) high. ADR-002 justified reranker for "4000+ pages across 20+ docs" but actual use is 1-3 docs. Qwen3-Embedding-8B (MTEB 70.58) cosine similarity is sufficient for single-doc retrieval. Chunk analysis showed only 3/740 (0.4%) are noise — problem is retrieval precision, not data quality.
+**Decision**: Make reranker optional via `SCORM_RERANKER_ENABLED` env toggle (default: `false`). When off, Writer Agent uses cosine-ranked top-N directly from ChromaDB. New `retrieval_top_n=15` setting. Reranker code stays in codebase for future re-enablement.
+**Rationale**: Simplifies pipeline (one fewer vLLM instance), saves ~16GB VRAM, reduces latency. Cosine similarity with doc_id filtering (Phase 13) is sufficient. Keeps door open to re-enable if multi-doc use cases demand it.
+
+### ADR-035: Re-ingest Old-Format Documents
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: `digital_twin_book.pdf` was ingested before Phase 12 (old `map_reduce` summarization). Its `summary.json` lacks the `chapters` key, causing `get_chapter_text` to return "No chapters available" — Architect Agent can't deep-read chapters for course planning.
+**Decision**: Phase 12.5 includes re-ingestion of test documents through the Phase 12 pipeline (Docling Serve + chapter extraction). Delete old `summary.json` + ChromaDB data for affected docs, then re-run ingestion.
+**Rationale**: Phase 12 fundamentally changed the summary format (ADR-027: no backward compatibility). Old docs must be re-ingested to use new Architect tools (`get_chapter_text`, structured TOC).
+
 

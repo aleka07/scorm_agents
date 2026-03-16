@@ -183,10 +183,24 @@
 
 ---
 
+### Phase 12.5: Debug — Reranker Bypass & Re-ingestion
+**Status**: ⬜ Not Started
+**Objective**: Fix foundational RAG pipeline issues identified in DEBUG.md before Phase 13 context isolation work. Two tasks: (1) **Bypass reranker** — make Qwen3-Reranker-8B optional (default: off) via `SCORM_RERANKER_ENABLED=false` env toggle. When off, Writer Agent uses cosine-ranked retrieval directly from ChromaDB (`retrieval_top_n=15`, new setting). Reranker code stays in codebase for future re-enablement. (2) **Re-ingest test document** — re-ingest `digital_twin_book.pdf` through the Phase 12 pipeline (Docling Serve + chapter extraction) to fix broken `get_chapter_text` (old `map_reduce` format missing `chapters` key). Investigation confirmed only 3/740 chunks (0.4%) are noise — ingestion-level filtering not needed.
+**Depends on**: Phase 12
+
+**Tasks**:
+- [ ] TBD (run /plan 12.5 to create)
+
+**Verification**:
+- TBD
+
+---
+
 ### Phase 13: RAG Context Isolation
 **Status**: ⬜ Not Started
-**Objective**: Fix context leakage and improve retrieval precision for lesson content and assessment generation. Four independent tasks (ADR-033): (1) Assessment grounded in lesson text only — remove raw `source_chunks` from the assessment generator prompt; feed only the generated `LessonContent.markdown` so 100% of test questions have answers in the lecture. (2) Reduce reranker_top_n from 20 to 15 (ADR-032) — focused context from the right document; configurable via `SCORM_RERANKER_TOP_N` env var. (3) Heading context in chunks — format reranked chunks as `[Контекст: {chunk.metadata.headings}]\n{chunk.text}` before sending to Writer LLM. (4) Per-lesson doc_id routing (ADR-030) — add `source_doc_ids` to Lesson schema, Architect specifies which document(s) each lesson draws from, pipeline passes per-lesson doc_ids to Writer Agent. Structured outputs deferred (ADR-031).
-**Depends on**: Phase 12
+**Objective**: Fix context leakage and improve retrieval precision for lesson content and assessment generation. Three independent tasks: (1) Assessment grounded in lesson text only — remove raw `source_chunks` from assessment prompt; feed only `LessonContent.markdown`. (2) Heading context in chunks — format retrieved chunks as `[Контекст: {headings}]\n{text}` before sending to Writer LLM. (3) Per-lesson doc_id routing (ADR-030) — add `source_doc_ids` to Lesson schema, Architect specifies which doc(s) each lesson draws from. Structured outputs deferred (ADR-031). Reranker_top_n reduction (ADR-032) superseded by Phase 12.5 bypass.
+**Depends on**: Phase 12.5
+
 
 ---
 
