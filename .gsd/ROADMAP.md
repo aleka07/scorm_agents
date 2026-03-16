@@ -166,10 +166,20 @@
 
 ---
 
-### Phase 12: Smart Summarization — Docling TOC & Educational Map-Reduce
-**Status**: ⬜ Not Started
-**Objective**: Rewrite `summarizer.py` to produce structured educational profiles instead of plain text summaries (ADR-013, ADR-014). (1) Lower `SINGLE_SHOT_THRESHOLD` from 100k to **30k tokens** (~100 pages) to avoid "Lost in the Middle" effect and reduce vLLM prefill load. (2) Extract native TOC from DoclingDocument heading nodes — 100% accurate hierarchical headings (H1→H2→H3), saved as JSON. No LLM hallucination for TOC. (3) Semantic Map-Reduce by **Docling H1 chapters** — for docs above 30k tokens, split by H1 headings (with H2 fallback for oversized chapters). Map stage: LLM extracts concepts, skills, and definitions from each chapter (~5-7k tokens each, parallel via `asyncio.gather`). Reduce stage: LLM merges per-chapter extractions into a global educational profile. (4) New system prompts with educational focus — "Curriculum Data Extractor" paradigm. (5) Structured JSON output: `summary.json` with `native_toc`, `educational_summary` (target_audience, global_description, core_topics, extractable_skills). (6) Update architect tools (`get_document_summary`, `get_document_toc`) to serve the new format. (7) Use Docling's `export_to_markdown()` for full_text instead of joining chunk texts.
+### Phase 12: Smart Summarization — Docling TOC & Lightweight Educational Extraction
+**Status**: ✅ Complete
+**Objective**: Rewrite `summarizer.py` using the Hybrid B+C approach (ADR-028) to produce structured educational profiles instead of plain text summaries. (1) Retrieve full DoclingDocument from Docling Serve (`include_converted_doc=true`, ADR-025) to get native TOC and markdown export. (2) Extract native TOC from DoclingDocument heading nodes — 100% accurate hierarchical headings (H1→H2→H3), saved as JSON. No LLM hallucination. (3) Split full markdown by H1 chapter headings, save each chapter as a separate `.md` file (fallback chain: H1→H2→sentence-split, ADR-026). (4) One lightweight LLM call — send TOC + first 2-3 paragraphs of each chapter → educational profile (target_audience, global_description, core_topics, extractable_skills). No full Map-Reduce. (5) Structured JSON output: `summary.json` with `native_toc`, `educational_summary`, `chapters` map. (6) New Architect tool `get_chapter_text(doc_id, chapter_title)` — reads chapter markdown from disk (ADR-029). (7) Update existing Architect tools (`get_document_summary`, `get_document_toc`) for new format (ADR-027).
 **Depends on**: Phase 11
+
+**Tasks**:
+- [x] 12.1: DoclingServeClient `include_converted_doc=true` + chapter_extractor.py (wave 1)
+- [x] 12.2: Summarizer rewrite (Hybrid B+C) + pipeline integration + architect tools (wave 1)
+- [x] 12.3: Tests (19 tests) + full regression (wave 2)
+
+**Verification**:
+- All Phase 12 tests pass (19/19) ✅
+- Full regression: 192 passed, 1 known pre-existing e2e failure ✅
+- Zero new failures ✅
 
 ---
 

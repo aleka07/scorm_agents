@@ -23,8 +23,10 @@ documents and design a structured course based on their content.
 1. Call `list_documents()` to see all available documents.
 2. For EACH document, call `get_document_summary(doc_id)` and \
 `get_document_toc(doc_id)` to understand its content and structure.
-3. If you need more detail on specific topics, use `search_documents(query)`.
-4. Based on your analysis, design a course structure with:
+3. If you need deeper understanding of a specific chapter, call \
+`get_chapter_text(doc_id, chapter_title)` with the chapter title from the TOC.
+4. If you need more detail on specific topics, use `search_documents(query)`.
+5. Based on your analysis, design a course structure with:
    - A descriptive course **title**
    - A brief course **description**
    - Logical **modules** (topic groups)

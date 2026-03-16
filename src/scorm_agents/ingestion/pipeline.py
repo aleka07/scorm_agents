@@ -8,6 +8,13 @@ from pathlib import Path
 
 from scorm_agents.clients import create_embeddings, create_llm
 from scorm_agents.config import Settings
+from scorm_agents.ingestion.chapter_extractor import (
+    Chapter,
+    TocEntry,
+    export_markdown_from_docling_doc,
+    extract_native_toc,
+    split_markdown_by_chapters,
+)
 from scorm_agents.ingestion.chunker import DocumentChunk, chunk_document
 from scorm_agents.ingestion.converter import (
     convert_document,
@@ -17,7 +24,7 @@ from scorm_agents.ingestion.converter import (
 from scorm_agents.ingestion.docling_client import DoclingServeClient
 from scorm_agents.ingestion.embedder import embed_chunks
 from scorm_agents.ingestion.store import VectorStore
-from scorm_agents.ingestion.summarizer import DocumentSummary, summarize_document
+from scorm_agents.ingestion.summarizer import EducationalProfile, summarize_document
 from scorm_agents.progress import ProgressCallback, StageType, create_stage_tracker
 
 logger = logging.getLogger(__name__)
@@ -29,7 +36,7 @@ class IngestionResult:
 
     total_documents: int
     total_chunks: int
-    summaries: list[DocumentSummary]
+    summaries: list[EducationalProfile]
 
 
 def _convert_and_chunk_sync(
@@ -60,10 +67,11 @@ async def ingest_documents(
     2. Check which documents are already ingested (smart skip)
     3. Convert new documents via Docling
     4. Chunk each converted document
-    5. Embed all new chunks via Qwen3-Embedding-8B
-    6. Insert into ChromaDB
-    7. Summarize new documents (adaptive)
-    8. Store summaries to disk for Architect Agent
+    5. Extract TOC and split chapters (ADR-025, ADR-026)
+    6. Embed all new chunks via Qwen3-Embedding-8B
+    7. Insert into ChromaDB
+    8. Summarize new documents (Hybrid B+C educational profile)
+    9. Store summaries to disk for Architect Agent
     """
     tracker = create_stage_tracker(StageType.INGESTION, on_progress)
     tracker.start("Beginning document ingestion")
@@ -104,9 +112,10 @@ async def ingest_documents(
             summaries=existing_summaries,
         )
 
-    # 3. Convert new documents
+    # 3. Convert new documents + extract chapter data
     all_chunks: list[DocumentChunk] = []
-    doc_texts: dict[str, tuple[str, str]] = {}  # doc_id -> (doc_name, full_text)
+    # doc_id -> (doc_name, toc_entries, chapters)
+    doc_extractions: dict[str, tuple[str, list[TocEntry], list[Chapter]]] = {}
 
     # Decide: remote (GPU) or local (CPU) conversion
     use_remote = False
@@ -130,22 +139,34 @@ async def ingest_documents(
         async with DoclingServeClient(settings.docling_serve_url) as client:
             for file_path in new_files:
                 doc_name = file_path.name
+                doc_id = file_path.stem
                 tracker.update(f"📄 Converting (GPU): {doc_name}", detail={"doc_name": doc_name})
-                chunks = await client.convert_and_chunk(
+                result = await client.convert_and_chunk(
                     file_path,
                     max_tokens=settings.chunk_max_tokens,
                     merge_peers=settings.chunk_merge_peers,
                 )
-                all_chunks.extend(chunks)
-                tracker.update(f"  → {len(chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(chunks)})
-                # Save full text for summarization
-                full_text = "\n\n".join(c.text for c in chunks)
-                doc_texts[file_path.stem] = (doc_name, full_text)
+                all_chunks.extend(result.chunks)
+                tracker.update(f"  → {len(result.chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(result.chunks)})
+
+                # Extract TOC and chapters from DoclingDocument (ADR-025, ADR-026)
+                if result.docling_document:
+                    markdown = export_markdown_from_docling_doc(result.docling_document)
+                    toc_entries = extract_native_toc(result.docling_document)
+                    chapters = split_markdown_by_chapters(markdown)
+                else:
+                    # Fallback: no DoclingDocument, use chunk text
+                    toc_entries = []
+                    full_text = "\n\n".join(c.text for c in result.chunks)
+                    chapters = split_markdown_by_chapters(full_text)
+
+                doc_extractions[doc_id] = (doc_name, toc_entries, chapters)
     else:
-        # Local CPU path (unchanged from before)
+        # Local CPU path
         converter = create_converter()
         for file_path in new_files:
             doc_name = file_path.name
+            doc_id = file_path.stem
             tracker.update(f"📄 Converting: {doc_name}", detail={"doc_name": doc_name})
             result, chunks = await asyncio.to_thread(
                 _convert_and_chunk_sync,
@@ -156,9 +177,17 @@ async def ingest_documents(
             )
             all_chunks.extend(chunks)
             tracker.update(f"  → {len(chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(chunks)})
-            # Save full text for summarization
-            full_text = "\n\n".join(c.text for c in chunks)
-            doc_texts[file_path.stem] = (doc_name, full_text)
+
+            # Extract TOC and chapters from local DoclingDocument
+            try:
+                markdown = result.document.export_to_markdown()
+            except Exception:
+                markdown = "\n\n".join(c.text for c in chunks)
+
+            # Extract TOC from local DoclingDocument object
+            toc_entries = _extract_toc_from_local_doc(result.document)
+            chapters = split_markdown_by_chapters(markdown)
+            doc_extractions[doc_id] = (doc_name, toc_entries, chapters)
 
     tracker.update(f"New: {len(all_chunks)} chunks from {len(new_files)} documents")
 
@@ -185,24 +214,18 @@ async def ingest_documents(
     )
     tracker.update(f"Indexed {store.count()} total chunks")
 
-    # 7. Summarize new docs (in parallel)
-    tracker.update("📝 Generating summaries...")
+    # 7. Summarize new docs (educational profile — one LLM call each)
+    tracker.update("📝 Generating educational profiles...")
     llm = create_llm(settings, callbacks=callbacks)
     summary_tasks = [
-        summarize_document(llm, doc_id, doc_name, full_text, callbacks=callbacks)
-        for doc_id, (doc_name, full_text) in doc_texts.items()
-    ]
-    new_summaries = await asyncio.gather(*summary_tasks)
-
-    # 8. Save new summaries to disk
-    for summary in new_summaries:
-        from dataclasses import asdict
-
-        summary_path = summaries_dir / f"{summary.doc_id}.json"
-        summary_path.write_text(
-            json.dumps(asdict(summary), ensure_ascii=False, indent=2),
-            encoding="utf-8",
+        summarize_document(
+            llm, doc_id, doc_name, toc_entries, chapters,
+            summaries_dir, callbacks=callbacks,
         )
+        for doc_id, (doc_name, toc_entries, chapters) in doc_extractions.items()
+    ]
+    await asyncio.gather(*summary_tasks)
+
     tracker.complete(
         f"Ingestion complete — {len(files)} docs, {store.count()} chunks",
         detail={"total_docs": len(files), "total_chunks": store.count()},
@@ -217,9 +240,38 @@ async def ingest_documents(
     )
 
 
+def _extract_toc_from_local_doc(document) -> list[TocEntry]:
+    """Extract TOC entries from a local DoclingDocument object."""
+    from scorm_agents.ingestion.chapter_extractor import TocEntry
+
+    entries: list[TocEntry] = []
+    try:
+        # DoclingDocument has main_text or body with items
+        for item in getattr(document, "main_text", []):
+            obj_type = getattr(item, "obj_type", "") or getattr(item, "type", "")
+            label = getattr(item, "label", "")
+            if obj_type in ("heading", "section_header") or label in (
+                "section_header",
+                "title",
+            ):
+                text = getattr(item, "text", "")
+                level = getattr(item, "level", 1) or 1
+                if isinstance(level, str):
+                    try:
+                        level = int(level)
+                    except ValueError:
+                        level = 1
+                if text.strip():
+                    entries.append(TocEntry(level=level, title=text.strip()))
+    except Exception as exc:
+        logger.debug("Failed to extract TOC from local doc: %s", exc)
+
+    return entries
+
+
 def _load_existing_summaries(
     summaries_dir: Path, files: list[Path]
-) -> list[DocumentSummary]:
+) -> list[EducationalProfile]:
     """Load summaries from disk for the given document files."""
     summaries = []
     for file_path in files:
@@ -227,11 +279,12 @@ def _load_existing_summaries(
         if summary_path.exists():
             data = json.loads(summary_path.read_text(encoding="utf-8"))
             summaries.append(
-                DocumentSummary(
+                EducationalProfile(
                     doc_id=data["doc_id"],
                     doc_name=data["doc_name"],
-                    summary=data["summary"],
-                    toc=data.get("toc", ""),
+                    native_toc=data.get("native_toc", []),
+                    educational_summary=data.get("educational_summary", {}),
+                    chapters=data.get("chapters", {}),
                     method=data.get("method", "loaded"),
                 )
             )

@@ -190,3 +190,46 @@
 **Decision**: Show the generated syllabus in Telegram as an informational message (progressive format per ADR-022), then continue straight to content generation without pausing for approval. No editing loop, no approval button.
 **Rationale**: Keeps the pipeline simple and fast. User already set their constraints (hours, sections) upfront. If the result is bad, they can regenerate. Avoids all complexity of suspended jobs, NL editing, and AFK timeouts.
 
+---
+
+## Phase 12 Discussion Decisions
+
+### ADR-025: Retrieve Full DoclingDocument from Docling Serve
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Phase 16 switched to Docling Serve with `include_converted_doc=false` — only chunks returned. Phase 12 needs the full DoclingDocument for native TOC extraction and `export_to_markdown()`.
+**Decision**: Set `include_converted_doc=true` in the Docling Serve request. Parse the returned DoclingDocument to extract native TOC (heading hierarchy) and full markdown text.
+**Rationale**: The full DoclingDocument provides 100% accurate TOC (no LLM hallucination) and structured markdown export — both critical for Phase 12's educational extraction pipeline.
+
+### ADR-026: Chapter Splitting Fallback Chain
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Not all PDFs have structured headings (especially scanned documents). Need a robust fallback when Docling doesn't find H1 headings.
+**Decision**: Fallback chain: H1 chapters → H2 sections → sentence-boundary-aware text splitting (not blind char slicing).
+**Rationale**: Ensures every document gets reasonable chapter boundaries regardless of structure quality.
+
+### ADR-027: Summary Format Migration — No Backward Compatibility
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Phase 12 changes summary JSON from `{summary, toc}` (text) to `{native_toc, educational_summary}` (structured). Architect tools read the old format.
+**Decision**: Replace the format entirely. No backward compatibility layer. Update architect tools to read the new structure.
+**Rationale**: Pipeline regenerates all data on each run — no persistent old-format data to support. Clean break is simpler.
+
+### ADR-028: Hybrid B+C Summarization — TOC + Chapter Intros, Not Full Map-Reduce
+**Date**: 2026-03-16
+**Status**: Accepted (supersedes ADR-013/014 approach)
+**Context**: Original Phase 12 plan (ADR-013/014) called for full Map-Reduce: split by H1 chapters, LLM extracts concepts/skills from each chapter (15+ LLM calls), then reduce to global profile. Research showed simpler approaches exist (K-means clustering, rolling chain). User pointed out that feeding full document text to LLM is wasteful.
+**Decision**: Hybrid approach:
+  1. **TOC** — extracted from DoclingDocument (zero LLM cost, 100% accurate)
+  2. **Chapter markdown** — split full markdown by H1 headings, save each chapter to disk
+  3. **One LLM call** — send TOC + first 2-3 paragraphs of each chapter → LLM generates educational profile (target_audience, core_topics, extractable_skills)
+  4. **Architect reads chapters on demand** — via new `get_chapter_text()` tool (see ADR-029)
+**Rationale**: 1 LLM call vs 16. Same quality — TOC is exact, educational profile captures themes. Deep reading delegated to Architect Agent who decides which chapters to read in full. Best of both worlds: cheap summarization + accurate Architect planning.
+
+### ADR-029: New Architect Tool — get_chapter_text()
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: With hybrid B+C approach, Architect gets TOC + educational profile but may need full chapter content for detailed course planning. Previously had no way to read specific document sections.
+**Decision**: Add `get_chapter_text(doc_id, chapter_title)` tool to Architect Agent. Returns the full markdown of a specific chapter (~3-7k tokens). Chapters are stored as individual `.md` files during ingestion, split from the full DoclingDocument markdown by H1 headings.
+**Rationale**: Architect is a ReAct agent — it can decide which chapters to read in full based on the TOC and educational profile. This replaces the need for the summarizer to process every chapter via LLM. Moves deep reading from batch processing (summarizer) to on-demand (Architect).
+

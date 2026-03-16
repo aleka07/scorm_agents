@@ -11,6 +11,9 @@ from scorm_agents.config import Settings
 from scorm_agents.clients.embeddings import create_embeddings
 from scorm_agents.ingestion.store import VectorStore
 
+# Max chars to return from get_chapter_text before truncation
+CHAPTER_TEXT_MAX_CHARS = 8000
+
 
 def create_architect_tools(
     settings: Settings,
@@ -27,7 +30,7 @@ def create_architect_tools(
             tools will only see/search documents in this list.
 
     Returns:
-        List of 4 LangChain tool-decorated functions.
+        List of 5 LangChain tool-decorated functions.
     """
     summaries_dir = Path(settings.chroma_persist_dir).parent / "summaries"
     store = VectorStore(settings)
@@ -55,12 +58,13 @@ def create_architect_tools(
 
     @tool
     def get_document_summary(doc_id: str) -> str:
-        """Get the full summary of a specific document.
+        """Get the educational profile summary of a specific document.
 
         Args:
             doc_id: Document identifier from list_documents().
 
-        Returns the summary text generated during ingestion.
+        Returns formatted educational profile with target audience,
+        description, core topics, and extractable skills.
         """
         if scope and doc_id not in scope:
             return f"Document '{doc_id}' is not in the current document scope."
@@ -68,7 +72,21 @@ def create_architect_tools(
             with open(fp) as f:
                 data = json.load(f)
             if data["doc_id"] == doc_id:
-                return data["summary"]
+                # New format: educational_summary dict
+                edu = data.get("educational_summary", {})
+                if edu:
+                    parts = []
+                    if edu.get("target_audience"):
+                        parts.append(f"Target Audience: {edu['target_audience']}")
+                    if edu.get("global_description"):
+                        parts.append(f"Description: {edu['global_description']}")
+                    if edu.get("core_topics"):
+                        parts.append(f"Core Topics: {', '.join(edu['core_topics'])}")
+                    if edu.get("extractable_skills"):
+                        parts.append(f"Extractable Skills: {', '.join(edu['extractable_skills'])}")
+                    return "\n".join(parts) if parts else "No educational profile available."
+                # Fallback: old format
+                return data.get("summary", "No summary available.")
         return f"Document '{doc_id}' not found."
 
     @tool
@@ -78,7 +96,7 @@ def create_architect_tools(
         Args:
             doc_id: Document identifier from list_documents().
 
-        Returns the hierarchical TOC extracted during ingestion.
+        Returns the hierarchical TOC extracted from document headings.
         """
         if scope and doc_id not in scope:
             return f"Document '{doc_id}' is not in the current document scope."
@@ -86,7 +104,71 @@ def create_architect_tools(
             with open(fp) as f:
                 data = json.load(f)
             if data["doc_id"] == doc_id:
+                # New format: native_toc list of dicts
+                native_toc = data.get("native_toc", [])
+                if native_toc:
+                    lines = []
+                    for entry in native_toc:
+                        level = entry.get("level", 1)
+                        title = entry.get("title", "")
+                        indent = "  " * (level - 1)
+                        lines.append(f"{indent}- {title}")
+                    return "\n".join(lines)
+                # Fallback: old format
                 return data.get("toc", "No TOC available.")
+        return f"Document '{doc_id}' not found."
+
+    @tool
+    def get_chapter_text(doc_id: str, chapter_title: str) -> str:
+        """Get the full text of a specific chapter from a document.
+
+        Use this when you need deeper understanding of a chapter's content
+        beyond what's visible in the TOC or summary.
+
+        Args:
+            doc_id: Document identifier from list_documents().
+            chapter_title: Chapter title as shown in the TOC.
+
+        Returns the chapter markdown content (truncated to ~8000 chars if very long).
+        """
+        if scope and doc_id not in scope:
+            return f"Document '{doc_id}' is not in the current document scope."
+
+        # Find the summary JSON for this doc
+        for fp in summaries_dir.glob("*.json"):
+            with open(fp) as f:
+                data = json.load(f)
+            if data["doc_id"] != doc_id:
+                continue
+
+            chapters = data.get("chapters", {})
+            if not chapters:
+                return f"No chapters available for document '{doc_id}'."
+
+            # Look up the chapter by title (case-insensitive)
+            rel_path = None
+            for title, path in chapters.items():
+                if title.lower() == chapter_title.lower():
+                    rel_path = path
+                    break
+
+            if not rel_path:
+                available = ", ".join(f'"{t}"' for t in chapters.keys())
+                return (
+                    f"Chapter '{chapter_title}' not found in document '{doc_id}'. "
+                    f"Available chapters: {available}"
+                )
+
+            # Read the chapter file
+            chapter_path = summaries_dir / rel_path
+            if not chapter_path.exists():
+                return f"Chapter file not found at {rel_path}."
+
+            content = chapter_path.read_text(encoding="utf-8")
+            if len(content) > CHAPTER_TEXT_MAX_CHARS:
+                content = content[:CHAPTER_TEXT_MAX_CHARS] + "\n\n... [truncated]"
+            return content
+
         return f"Document '{doc_id}' not found."
 
     @tool
@@ -129,4 +211,4 @@ def create_architect_tools(
 
         return json.dumps(results, ensure_ascii=False, indent=2)
 
-    return [list_documents, get_document_summary, get_document_toc, search_documents]
+    return [list_documents, get_document_summary, get_document_toc, get_chapter_text, search_documents]

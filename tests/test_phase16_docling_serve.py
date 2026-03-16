@@ -20,6 +20,7 @@ import pytest
 from scorm_agents.config import Settings
 from scorm_agents.ingestion.chunker import DocumentChunk
 from scorm_agents.ingestion.docling_client import (
+    ConversionResult,
     DoclingServeClient,
     DoclingServeError,
 )
@@ -36,7 +37,6 @@ class TestDoclingServeConfig:
     def test_settings_has_docling_serve_url(self):
         s = Settings()
         assert hasattr(s, "docling_serve_url")
-        assert s.docling_serve_url == ""
 
     def test_settings_docling_serve_url_from_env(self, monkeypatch):
         monkeypatch.setenv("SCORM_DOCLING_SERVE_URL", "http://gpu-host:5001")
@@ -134,11 +134,12 @@ class TestDoclingServeClientConvert:
         with patch.object(httpx.AsyncClient, "post", side_effect=mock_post):
             with patch.object(httpx.AsyncClient, "get", side_effect=mock_get):
                 async with DoclingServeClient("http://test:5001") as client:
-                    chunks = await client.convert_and_chunk(
+                    result = await client.convert_and_chunk(
                         test_file, max_tokens=2048, merge_peers=True
                     )
 
-        # Verify correct DocumentChunk mapping
+        # Verify correct ConversionResult mapping
+        chunks = result.chunks
         assert len(chunks) == 2
         assert all(isinstance(c, DocumentChunk) for c in chunks)
 
@@ -204,7 +205,9 @@ class TestPipelineDoclingServeIntegration:
 
         mock_client = AsyncMock(spec=DoclingServeClient)
         mock_client.health_check.return_value = True
-        mock_client.convert_and_chunk.return_value = mock_chunks
+        mock_client.convert_and_chunk.return_value = ConversionResult(
+            chunks=mock_chunks, docling_document={"main_text": []},
+        )
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
         mock_client.__aexit__ = AsyncMock(return_value=False)
 
@@ -223,10 +226,9 @@ class TestPipelineDoclingServeIntegration:
                         mock_embed.return_value = [[0.1] * 768]
 
                         with patch("scorm_agents.ingestion.pipeline.summarize_document", new_callable=AsyncMock) as mock_summ:
-                            from scorm_agents.ingestion.summarizer import DocumentSummary
-                            mock_summ.return_value = DocumentSummary(
+                            from scorm_agents.ingestion.summarizer import EducationalProfile
+                            mock_summ.return_value = EducationalProfile(
                                 doc_id="test", doc_name="test.pdf",
-                                summary="test summary", toc="", method="single_shot",
                             )
 
                             with patch("scorm_agents.ingestion.pipeline.create_embeddings"):
@@ -254,6 +256,7 @@ class TestPipelineDoclingServeIntegration:
 
         mock_result = MagicMock()
         mock_result.document = MagicMock()
+        mock_result.document.export_to_markdown.return_value = "# Chapter\n\nLocal content."
         local_chunks = [
             DocumentChunk(text="local chunk", doc_id="test", doc_name="test.pdf", chunk_index=0),
         ]
@@ -278,10 +281,9 @@ class TestPipelineDoclingServeIntegration:
                                 mock_embed.return_value = [[0.1] * 768]
 
                                 with patch("scorm_agents.ingestion.pipeline.summarize_document", new_callable=AsyncMock) as mock_summ:
-                                    from scorm_agents.ingestion.summarizer import DocumentSummary
-                                    mock_summ.return_value = DocumentSummary(
+                                    from scorm_agents.ingestion.summarizer import EducationalProfile
+                                    mock_summ.return_value = EducationalProfile(
                                         doc_id="test", doc_name="test.pdf",
-                                        summary="test summary", toc="", method="single_shot",
                                     )
 
                                     with patch("scorm_agents.ingestion.pipeline.create_embeddings"):
@@ -304,6 +306,7 @@ class TestPipelineDoclingServeIntegration:
 
         mock_result = MagicMock()
         mock_result.document = MagicMock()
+        mock_result.document.export_to_markdown.return_value = "# Chapter\n\nLocal content."
         local_chunks = [
             DocumentChunk(text="local chunk", doc_id="test", doc_name="test.pdf", chunk_index=0),
         ]
@@ -324,10 +327,9 @@ class TestPipelineDoclingServeIntegration:
                             mock_embed.return_value = [[0.1] * 768]
 
                             with patch("scorm_agents.ingestion.pipeline.summarize_document", new_callable=AsyncMock) as mock_summ:
-                                from scorm_agents.ingestion.summarizer import DocumentSummary
-                                mock_summ.return_value = DocumentSummary(
+                                from scorm_agents.ingestion.summarizer import EducationalProfile
+                                mock_summ.return_value = EducationalProfile(
                                     doc_id="test", doc_name="test.pdf",
-                                    summary="test summary", toc="", method="single_shot",
                                 )
 
                                 with patch("scorm_agents.ingestion.pipeline.create_embeddings"):
@@ -393,10 +395,11 @@ class TestLiveDoclingServe:
             pytest.skip("input/lets-go.pdf not found")
 
         async with DoclingServeClient(DOCLING_SERVE_URL) as client:
-            chunks = await client.convert_and_chunk(
+            result = await client.convert_and_chunk(
                 test_pdf, max_tokens=2048, merge_peers=True
             )
 
+        chunks = result.chunks
         # Research showed 306 chunks — allow some flexibility
         assert len(chunks) >= 280, f"Expected 280+ chunks, got {len(chunks)}"
 

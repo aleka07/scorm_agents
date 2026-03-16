@@ -1,165 +1,255 @@
-"""Adaptive document summarization — single-shot for small docs, map-reduce for large."""
+"""Educational profile extraction — Hybrid B+C summarization (ADR-028).
 
-import asyncio
-from dataclasses import dataclass
+One LLM call: native TOC + chapter intros → structured educational profile JSON.
+Replaces the old text-based single-shot/map-reduce summarization.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-# Rough estimate: 1 token ≈ 4 characters for multilingual (conservative)
-CHARS_PER_TOKEN = 4
-MAX_CONTEXT_TOKENS = 100_000  # leave headroom from 131K limit
-SINGLE_SHOT_THRESHOLD = MAX_CONTEXT_TOKENS  # ~400K chars
+from scorm_agents.ingestion.chapter_extractor import Chapter, TocEntry
 
-SUMMARY_SYSTEM_PROMPT = """You are a document analyst. Generate a comprehensive summary of the provided document.
+logger = logging.getLogger(__name__)
 
-Output format:
-## Summary
-[2-4 paragraph summary covering the main topics, key points, and purpose of the document]
+# Max chars to extract from each chapter intro
+CHAPTER_INTRO_MAX_CHARS = 500
 
-## Table of Contents
-[Hierarchical TOC extracted from the document structure, using markdown list format]
+EDUCATIONAL_PROFILE_SYSTEM_PROMPT = """\
+You are an educational content analyst. Your task is to analyze a document's \
+table of contents and chapter introductions to produce a structured educational profile.
 
-Write in the SAME LANGUAGE as the source document."""
+Analyze the provided document structure and chapter previews. Output a JSON object with these fields:
 
-SECTION_SUMMARY_PROMPT = """Summarize this section of a document concisely in 1-2 paragraphs.
-Preserve key facts, names, numbers, and requirements.
-Write in the SAME LANGUAGE as the source text."""
+- "target_audience": Who this document is written for (e.g., "university students", "professional engineers")
+- "global_description": 2-3 sentence description of the overall document content and purpose
+- "core_topics": List of main topics covered in the document (5-15 items)
+- "extractable_skills": List of concrete skills or knowledge items a learner can extract (5-15 items)
 
-REDUCE_PROMPT = """You are given section summaries from a large document titled "{doc_name}".
-Synthesize these into a single comprehensive document summary.
+Write ALL text in the SAME LANGUAGE as the source document.
 
-Output format:
-## Summary
-[2-4 paragraph summary covering the main topics, key points, and purpose of the document]
-
-## Table of Contents
-[Reconstruct hierarchical TOC from the sections, using markdown list format]
-
-Write in the SAME LANGUAGE as the source sections."""
+Output ONLY the JSON object — no explanation, no code fences, just raw JSON."""
 
 
 @dataclass
-class DocumentSummary:
-    """Summary and TOC for a single document."""
+class EducationalProfile:
+    """Structured educational profile for a single document (ADR-028)."""
 
     doc_id: str
     doc_name: str
-    summary: str
-    toc: str  # table of contents as markdown
-    method: str  # "single_shot" or "map_reduce"
+    native_toc: list[dict] = field(default_factory=list)
+    educational_summary: dict = field(default_factory=dict)
+    chapters: dict[str, str] = field(default_factory=dict)  # title -> relative path
+    method: str = "hybrid_bc"
 
 
 async def summarize_document(
     llm: ChatOpenAI,
     doc_id: str,
     doc_name: str,
-    full_text: str,
-    sections: list[str] | None = None,
+    toc_entries: list[TocEntry],
+    chapters: list[Chapter],
+    summaries_dir: Path,
     callbacks: list | None = None,
-) -> DocumentSummary:
-    """Adaptively summarize a document.
+) -> EducationalProfile:
+    """Produce an EducationalProfile via Hybrid B+C approach.
 
-    Uses single-shot for small docs, map-reduce for large docs.
+    1. Format native TOC as indented markdown list
+    2. Extract first ~500 chars from each chapter as intro
+    3. One LLM call → structured educational profile JSON
+    4. Save chapters as individual .md files
+    5. Return EducationalProfile with all fields
 
     Args:
         llm: Configured ChatOpenAI instance.
         doc_id: Document identifier.
         doc_name: Original filename.
-        full_text: The complete document text (for small docs).
-        sections: Optional list of section texts (for map-reduce; from Docling headings).
-        callbacks: Optional LangChain callbacks (e.g. Langfuse handler).
+        toc_entries: Native TOC from DoclingDocument heading nodes.
+        chapters: Chapter list from chapter splitter.
+        summaries_dir: Base directory for summaries.
+        callbacks: Optional LangChain callbacks.
     """
-    char_count = len(full_text)
-    token_estimate = char_count // CHARS_PER_TOKEN
+    config = {"callbacks": callbacks} if callbacks else {}
 
-    if token_estimate <= SINGLE_SHOT_THRESHOLD:
-        return await _single_shot_summary(llm, doc_id, doc_name, full_text, callbacks=callbacks)
-    else:
-        # Use sections if provided, otherwise split by rough chunks
-        if not sections:
-            sections = _split_by_size(full_text, MAX_CONTEXT_TOKENS * CHARS_PER_TOKEN // 2)
-        return await _map_reduce_summary(llm, doc_id, doc_name, sections, callbacks=callbacks)
+    # 1. Format TOC as indented markdown list
+    toc_text = _format_toc(toc_entries)
 
+    # 2. Extract chapter intros
+    chapter_intros = _extract_chapter_intros(chapters)
 
-async def _single_shot_summary(
-    llm: ChatOpenAI,
-    doc_id: str,
-    doc_name: str,
-    text: str,
-    callbacks: list | None = None,
-) -> DocumentSummary:
-    """Summarize a small document in a single LLM call."""
+    # 3. Build prompt and call LLM (one call)
+    user_prompt = _build_user_prompt(doc_name, toc_text, chapter_intros)
     messages = [
-        SystemMessage(content=SUMMARY_SYSTEM_PROMPT),
-        HumanMessage(content=text),
+        SystemMessage(content=EDUCATIONAL_PROFILE_SYSTEM_PROMPT),
+        HumanMessage(content=user_prompt),
     ]
-    config = {"callbacks": callbacks} if callbacks else {}
+
     response = await llm.ainvoke(messages, config=config)
-    summary_text, toc_text = _parse_summary_response(response.content)
-    return DocumentSummary(
+    educational_summary = _parse_json_response(response.content)
+
+    # 4. Save chapters to disk
+    chapters_map = _save_chapters_to_disk(doc_id, chapters, summaries_dir)
+
+    # 5. Build native_toc as JSON-serializable list
+    native_toc = [
+        {"level": e.level, "title": e.title, "page": e.page}
+        for e in toc_entries
+    ]
+
+    profile = EducationalProfile(
         doc_id=doc_id,
         doc_name=doc_name,
-        summary=summary_text,
-        toc=toc_text,
-        method="single_shot",
+        native_toc=native_toc,
+        educational_summary=educational_summary,
+        chapters=chapters_map,
+        method="hybrid_bc",
     )
 
+    # 6. Save profile JSON to disk
+    profile_path = summaries_dir / f"{doc_id}.json"
+    profile_path.write_text(
+        json.dumps(asdict(profile), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    logger.info("Educational profile saved: %s", profile_path)
 
-async def _map_reduce_summary(
-    llm: ChatOpenAI,
-    doc_id: str,
+    return profile
+
+
+def _format_toc(entries: list[TocEntry]) -> str:
+    """Format TocEntry list as indented markdown list."""
+    if not entries:
+        return "(No table of contents available)"
+
+    lines = []
+    for entry in entries:
+        indent = "  " * (entry.level - 1)
+        page_suffix = f" (p. {entry.page})" if entry.page else ""
+        lines.append(f"{indent}- {entry.title}{page_suffix}")
+    return "\n".join(lines)
+
+
+def _extract_chapter_intros(chapters: list[Chapter]) -> list[tuple[str, str]]:
+    """Extract first ~500 chars from each chapter as intro."""
+    intros = []
+    for chapter in chapters:
+        # Strip heading from content to get the body
+        content = chapter.content
+        # Remove the first heading line if it matches the title
+        lines = content.split("\n", 1)
+        body = lines[1].strip() if len(lines) > 1 else content.strip()
+
+        # Take first ~500 chars, trying to end at a sentence boundary
+        intro = body[:CHAPTER_INTRO_MAX_CHARS]
+        # Try to end at a sentence boundary
+        last_period = intro.rfind(".")
+        if last_period > CHAPTER_INTRO_MAX_CHARS // 2:
+            intro = intro[: last_period + 1]
+
+        intros.append((chapter.title, intro))
+    return intros
+
+
+def _build_user_prompt(
     doc_name: str,
-    sections: list[str],
-    callbacks: list | None = None,
-) -> DocumentSummary:
-    """Summarize a large document via map-reduce: parallel section summaries then merge."""
-    config = {"callbacks": callbacks} if callbacks else {}
-    # Map: summarize each section in parallel
-    tasks = [
-        llm.ainvoke(
-            [
-                SystemMessage(content=SECTION_SUMMARY_PROMPT),
-                HumanMessage(content=section),
-            ],
-            config=config,
-        )
-        for section in sections
+    toc_text: str,
+    chapter_intros: list[tuple[str, str]],
+) -> str:
+    """Build the user prompt for the LLM call."""
+    parts = [
+        f"# Document: {doc_name}\n",
+        "## Table of Contents\n",
+        toc_text,
+        "\n\n## Chapter Previews\n",
     ]
-    section_summaries = await asyncio.gather(*tasks)
 
-    # Reduce: merge section summaries
-    combined = "\n\n---\n\n".join(
-        f"### Section {i + 1}\n{resp.content}" for i, resp in enumerate(section_summaries)
+    for title, intro in chapter_intros:
+        parts.append(f"\n### {title}\n{intro}\n")
+
+    return "\n".join(parts)
+
+
+def _parse_json_response(content: str) -> dict:
+    """Parse educational profile JSON from LLM response.
+
+    Looks for ```json block first, then tries raw JSON parsing.
+    """
+    # Try to extract from ```json code block
+    match = re.search(r"```json\s*\n(.*?)\n\s*```", content, re.DOTALL)
+    if match:
+        json_str = match.group(1)
+    else:
+        # Try to find raw JSON object
+        match = re.search(r"\{[\s\S]*\}", content)
+        if match:
+            json_str = match.group(0)
+        else:
+            logger.warning("Could not parse JSON from LLM response, using defaults")
+            return {
+                "target_audience": "unknown",
+                "global_description": content[:500],
+                "core_topics": [],
+                "extractable_skills": [],
+            }
+
+    # Remove trailing commas
+    json_str = re.sub(r",\s*([}\]])", r"\1", json_str)
+
+    try:
+        return json.loads(json_str)
+    except json.JSONDecodeError as e:
+        logger.warning("JSON parse error: %s, using raw content", e)
+        return {
+            "target_audience": "unknown",
+            "global_description": content[:500],
+            "core_topics": [],
+            "extractable_skills": [],
+        }
+
+
+def _slugify(title: str) -> str:
+    """Convert a title to a URL-safe slug."""
+    slug = title.lower().strip()
+    slug = re.sub(r"[^\w\s-]", "", slug)
+    slug = re.sub(r"[\s_]+", "-", slug)
+    slug = re.sub(r"-+", "-", slug)
+    return slug[:80] or "untitled"
+
+
+def _save_chapters_to_disk(
+    doc_id: str,
+    chapters: list[Chapter],
+    summaries_dir: Path,
+) -> dict[str, str]:
+    """Save each chapter as a .md file and return the chapters map.
+
+    Returns:
+        Dict mapping chapter title to relative path from summaries_dir.
+    """
+    chapters_dir = summaries_dir / doc_id / "chapters"
+    chapters_dir.mkdir(parents=True, exist_ok=True)
+
+    chapters_map: dict[str, str] = {}
+    for chapter in chapters:
+        slug = _slugify(chapter.title)
+        chapter_path = chapters_dir / f"{slug}.md"
+        chapter_path.write_text(chapter.content, encoding="utf-8")
+
+        # Relative path from summaries_dir
+        rel_path = f"{doc_id}/chapters/{slug}.md"
+        chapters_map[chapter.title] = rel_path
+
+    logger.info(
+        "Saved %d chapters for %s to %s",
+        len(chapters),
+        doc_id,
+        chapters_dir,
     )
-
-    reduce_messages = [
-        SystemMessage(content=REDUCE_PROMPT.format(doc_name=doc_name)),
-        HumanMessage(content=combined),
-    ]
-    final = await llm.ainvoke(reduce_messages, config=config)
-    summary_text, toc_text = _parse_summary_response(final.content)
-
-    return DocumentSummary(
-        doc_id=doc_id,
-        doc_name=doc_name,
-        summary=summary_text,
-        toc=toc_text,
-        method="map_reduce",
-    )
-
-
-def _parse_summary_response(content: str) -> tuple[str, str]:
-    """Parse LLM response into (summary, toc) parts."""
-    parts = content.split("## Table of Contents")
-    summary = parts[0].replace("## Summary", "").strip()
-    toc = parts[1].strip() if len(parts) > 1 else ""
-    return summary, toc
-
-
-def _split_by_size(text: str, max_chars: int) -> list[str]:
-    """Split text into roughly equal sections by character count."""
-    sections = []
-    for i in range(0, len(text), max_chars):
-        sections.append(text[i : i + max_chars])
-    return sections
+    return chapters_map

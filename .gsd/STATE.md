@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-16T16:55
-> **Current Phase**: Phase 12 planned ✅
-> **Status**: Ready for execution
+> **Last Updated**: 2026-03-16T17:15
+> **Current Phase**: Phase 12 complete ✅
+> **Status**: Ready for Phase 13
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 12 — Smart Summarization (planned, not yet executed)
-- **Status**: Planning complete ✅
+- **Phase**: 12 — Smart Summarization (completed)
+- **Status**: Verified ✅
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,14 +46,15 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 12 (Smart Summarization) planning complete:
-- 3 plans created across 2 waves, 7 tasks total
-- Plan 12.1: DoclingServeClient `include_converted_doc=true` + chapter_extractor.py (wave 1)
-- Plan 12.2: Summarizer rewrite (Hybrid B+C) + pipeline integration + architect tools (wave 1)
-- Plan 12.3: 17+ Phase 12 tests + full regression (wave 2)
+Phase 12 (Smart Summarization) executed successfully:
+- 3 plans, 7 tasks completed across 2 waves
+- Plan 12.1: DoclingServeClient `include_converted_doc=true` + chapter_extractor.py
+- Plan 12.2: Summarizer rewrite (Hybrid B+C EducationalProfile) + pipeline integration + architect tools (5 tools)
+- Plan 12.3: 19 Phase 12 tests + full regression (192 passed, 0 new failures)
 
 ## Next Steps
-1. `/execute 12` — Execute Phase 12 (Smart Summarization)
+1. `/plan 13` — Plan Phase 13 (RAG Context Isolation)
+2. `/execute 13` — Execute Phase 13
 
 ## Blockers
 - None

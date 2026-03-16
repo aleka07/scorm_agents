@@ -9,6 +9,7 @@ Uses the async endpoint flow to bypass the 120s sync timeout:
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
@@ -16,6 +17,14 @@ import httpx
 from scorm_agents.ingestion.chunker import DocumentChunk
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class ConversionResult:
+    """Result of a Docling Serve conversion: chunks + optional DoclingDocument."""
+
+    chunks: list[DocumentChunk]
+    docling_document: dict | None = field(default=None, repr=False)
 
 
 class DoclingServeError(Exception):
@@ -33,7 +42,9 @@ class DoclingServeClient:
 
         async with DoclingServeClient("http://192.168.0.196:5001") as client:
             if await client.health_check():
-                chunks = await client.convert_and_chunk(file_path, max_tokens=2048)
+                result = await client.convert_and_chunk(file_path, max_tokens=2048)
+                chunks = result.chunks
+                doc_json = result.docling_document
     """
 
     def __init__(self, base_url: str, timeout: float = 600.0) -> None:
@@ -64,10 +75,11 @@ class DoclingServeClient:
         file_path: Path,
         max_tokens: int = 2048,
         merge_peers: bool = True,
-    ) -> list[DocumentChunk]:
-        """Send a file to Docling Serve and return chunked results.
+    ) -> ConversionResult:
+        """Send a file to Docling Serve and return chunked results + DoclingDocument.
 
         Uses the async endpoint to avoid the 120s sync timeout limit.
+        Returns a ConversionResult with both chunks and the full DoclingDocument JSON.
         """
         task_id = await self._submit_task(file_path, max_tokens, merge_peers)
         logger.info("Docling Serve task submitted: %s for %s", task_id, file_path.name)
@@ -87,7 +99,7 @@ class DoclingServeClient:
                 "/v1/chunk/hybrid/file/async",
                 files={"files": (file_path.name, f, "application/octet-stream")},
                 data={
-                    "include_converted_doc": "false",
+                    "include_converted_doc": "true",
                     "chunking_max_tokens": str(max_tokens),
                     "chunking_merge_peers": str(merge_peers).lower(),
                 },
@@ -140,17 +152,20 @@ class DoclingServeClient:
 
     async def _fetch_result(
         self, task_id: str, file_path: Path
-    ) -> list[DocumentChunk]:
-        """Fetch the completed result and map to DocumentChunk list."""
+    ) -> ConversionResult:
+        """Fetch the completed result and map to ConversionResult."""
         resp = await self._client.get(f"/v1/result/{task_id}")
         resp.raise_for_status()
         data = resp.json()
+
+        # Extract the full DoclingDocument JSON (ADR-025)
+        docling_document = data.get("document") or data.get("converted_document")
 
         # The result contains a `chunks` array
         raw_chunks = data.get("chunks", [])
         if not raw_chunks:
             logger.warning("Docling Serve returned 0 chunks for %s", file_path.name)
-            return []
+            return ConversionResult(chunks=[], docling_document=docling_document)
 
         chunks: list[DocumentChunk] = []
         for item in raw_chunks:
@@ -171,4 +186,4 @@ class DoclingServeClient:
             file_path.name,
             task_id,
         )
-        return chunks
+        return ConversionResult(chunks=chunks, docling_document=docling_document)
