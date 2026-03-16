@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-16T21:05
-> **Current Phase**: Phase 12.5 planned ✅
-> **Status**: Ready for execution (/execute 12.5)
+> **Last Updated**: 2026-03-16T21:18
+> **Current Phase**: Phase 12.5 complete ✅
+> **Status**: Ready for Phase 13 (/plan 13)
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 12.5 — Debug: Reranker Bypass & Re-ingestion (planned)
-- **Status**: 2 plans created (wave 1), ready for execution
+- **Phase**: 12.5 — Debug: Reranker Bypass & Re-ingestion (complete)
+- **Status**: 2 plans executed, all verified
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,12 +46,12 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 12.5 planned — 2 plans, 1 wave:
-- 12.5.1: Config (reranker_enabled, retrieval_top_n) + _retrieve_and_rerank() if/else + health check
-- 12.5.2: 9 tests (config, cosine path, reranker path, health check) + full regression
+Phase 12.5 executed — 2 plans, 1 wave:
+- 12.5.1: Config (reranker_enabled=False, retrieval_top_n=15), _retrieve_and_rerank() if/else cosine-ranked path, conditional health check
+- 12.5.2: 9 tests all pass, full regression 201 passed (1 known pre-existing e2e failure)
 
 ## Next Steps
-1. `/execute 12.5` — Execute both plans
+1. `/plan 13` — Plan Phase 13: RAG Context Isolation
 
 ## Blockers
 - None
