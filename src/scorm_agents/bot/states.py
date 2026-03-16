@@ -19,3 +19,10 @@ class UploadStates(StatesGroup):
     """Document upload flow states."""
 
     collecting = State()  # user is uploading files, waiting for more or "done"
+
+
+class SyllabusConfigStates(StatesGroup):
+    """Syllabus configuration flow states."""
+
+    asking_hours = State()     # waiting for course duration
+    asking_sections = State()  # waiting for section count

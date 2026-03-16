@@ -55,6 +55,16 @@ class PendingUpload(BaseModel):
     uploaded_at: datetime
 
 
+class SyllabusConfig(BaseModel):
+    """Per-user syllabus configuration (course duration + section count)."""
+
+    id: int
+    user_id: int
+    course_hours: float = 2.0
+    num_sections: int = 3
+    created_at: datetime
+
+
 class Conversation(BaseModel):
     """Single conversation message for LLM memory."""
 

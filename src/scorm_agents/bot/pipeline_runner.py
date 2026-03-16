@@ -18,7 +18,9 @@ from aiogram import Bot, types
 
 from scorm_agents.bot.db import (
     create_course,
+    delete_syllabus_config,
     get_job,
+    get_syllabus_config,
     get_user,
     increment_free_runs_used,
     update_course_status,
@@ -303,6 +305,10 @@ async def run_pipeline_job(
 
         max_retries = 3
         structure = None
+
+        # Load syllabus config for architect constraints
+        syllabus_config = await get_syllabus_config(db, job.user_id)
+
         for attempt in range(1, max_retries + 1):
             try:
                 structure = await run_architect(
@@ -310,6 +316,8 @@ async def run_pipeline_job(
                     on_message=_architect_msg_adapter,
                     doc_ids=doc_ids,
                     callbacks=callbacks,
+                    course_hours=syllabus_config.course_hours if syllabus_config else None,
+                    num_sections=syllabus_config.num_sections if syllabus_config else None,
                 )
                 break  # success
             except ValueError as e:
@@ -329,6 +337,10 @@ async def run_pipeline_job(
         # Auto-detect title from structure
         if not job.title and structure.title:
             await update_job_status(db, job_id, "processing", title=structure.title)
+
+        # Clean up syllabus config after successful architect run
+        if syllabus_config:
+            await delete_syllabus_config(db, job.user_id)
 
         # Save structure
         structure_path = output_dir / "course_structure.json"

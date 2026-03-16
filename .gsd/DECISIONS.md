@@ -158,3 +158,35 @@
 **Decision**: Before any code changes, manually test the `/v1/chunk/hybrid/file` endpoint with a user-provided test file. Verify response format, chunk quality, and heading extraction.
 **Rationale**: Empirical validation prevents building on untested assumptions about the API response format.
 
+---
+
+## Phase 11 Decisions
+
+### ADR-021: Simple Pre-Configuration Before Pipeline
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: ROADMAP proposed three configuration modes (AI decide / Manual / Mix) with a full NL editing loop. User wants simplicity.
+**Decision**: Simple pre-configuration step RIGHT AFTER upload, BEFORE the pipeline runs. Bot asks two questions: (1) course duration in hours (default: 2), (2) number of sections/modules. These parameters are passed to the Architect Agent, which uses them as constraints when generating the `CourseStructure`. No "3-mode" flow.
+**Rationale**: Users want quick, predictable setup — not a complex configuration wizard. Two questions + sensible defaults = fast path to generation.
+
+### ADR-022: Progressive Syllabus Display
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: CourseStructure can have many modules/lessons/objectives. Full dump in one Telegram message is overwhelming.
+**Decision**: Show compact view first (module titles + lesson count per module). User can tap "Show details" per module to expand lesson titles and objectives.
+**Rationale**: Keeps the initial message scannable while allowing drill-down when needed.
+
+### ADR-023: Preserve Syllabus State on Navigation
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: User may navigate away (/menu) during syllabus review and come back later.
+**Decision**: Persist the syllabus configuration state (user preferences + generated structure) in the database. If user returns to the upload/course flow, restore the pending syllabus instead of starting over. Do NOT clear state on navigation.
+**Rationale**: Consistent with how pending uploads already survive navigation (Phase 8 pattern).
+
+### ADR-024: No Approval Gate — Informational Syllabus Display
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Considered adding an "approve/edit" step after architect generates the syllabus. Would require pausing the pipeline, NL editing loop, and timeout handling.
+**Decision**: Show the generated syllabus in Telegram as an informational message (progressive format per ADR-022), then continue straight to content generation without pausing for approval. No editing loop, no approval button.
+**Rationale**: Keeps the pipeline simple and fast. User already set their constraints (hours, sections) upfront. If the result is bad, they can regenerate. Avoids all complexity of suspended jobs, NL editing, and AFK timeouts.
+

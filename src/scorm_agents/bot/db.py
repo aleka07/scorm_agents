@@ -7,7 +7,14 @@ from datetime import datetime, timezone
 
 import aiosqlite
 
-from scorm_agents.bot.models import Conversation, Course, Job, PendingUpload, User
+from scorm_agents.bot.models import (
+    Conversation,
+    Course,
+    Job,
+    PendingUpload,
+    SyllabusConfig,
+    User,
+)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -62,6 +69,15 @@ CREATE INDEX IF NOT EXISTS idx_courses_user ON courses(user_id);
 CREATE INDEX IF NOT EXISTS idx_conversations_user ON conversations(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_jobs_user ON jobs(user_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
+CREATE TABLE IF NOT EXISTS syllabus_config (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id),
+    course_hours REAL NOT NULL DEFAULT 2.0,
+    num_sections INTEGER NOT NULL DEFAULT 3,
+    created_at   TEXT NOT NULL,
+    UNIQUE(user_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_pending_uploads_user ON pending_uploads(user_id);
 """
 
@@ -484,6 +500,56 @@ async def clear_pending_uploads(
     await db.commit()
 
 
+# ── Syllabus Config ──────────────────────────────────────────────────
+
+
+async def upsert_syllabus_config(
+    db: aiosqlite.Connection,
+    user_id: int,
+    course_hours: float,
+    num_sections: int,
+) -> SyllabusConfig:
+    """Create or update the syllabus config for a user (one pending config at a time)."""
+    now = _now_iso()
+    await db.execute(
+        "INSERT INTO syllabus_config (user_id, course_hours, num_sections, created_at) "
+        "VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(user_id) DO UPDATE SET "
+        "course_hours = excluded.course_hours, "
+        "num_sections = excluded.num_sections, "
+        "created_at = excluded.created_at",
+        (user_id, course_hours, num_sections, now),
+    )
+    await db.commit()
+    # Fetch the row back to get the id
+    cursor = await db.execute(
+        "SELECT * FROM syllabus_config WHERE user_id = ?", (user_id,)
+    )
+    row = await cursor.fetchone()
+    return _row_to_syllabus_config(row)  # type: ignore[arg-type]
+
+
+async def get_syllabus_config(
+    db: aiosqlite.Connection, user_id: int
+) -> SyllabusConfig | None:
+    """Fetch pending syllabus config for a user, or None."""
+    cursor = await db.execute(
+        "SELECT * FROM syllabus_config WHERE user_id = ?", (user_id,)
+    )
+    row = await cursor.fetchone()
+    return _row_to_syllabus_config(row) if row else None
+
+
+async def delete_syllabus_config(
+    db: aiosqlite.Connection, user_id: int
+) -> None:
+    """Delete the pending syllabus config for a user (cleanup after job creation)."""
+    await db.execute(
+        "DELETE FROM syllabus_config WHERE user_id = ?", (user_id,)
+    )
+    await db.commit()
+
+
 # ── Internal helpers ─────────────────────────────────────────────────
 
 
@@ -549,4 +615,14 @@ def _row_to_pending_upload(row: aiosqlite.Row) -> PendingUpload:
         file_name=row["file_name"],
         file_path=row["file_path"],
         uploaded_at=datetime.fromisoformat(row["uploaded_at"]),
+    )
+
+
+def _row_to_syllabus_config(row: aiosqlite.Row) -> SyllabusConfig:
+    return SyllabusConfig(
+        id=row["id"],
+        user_id=row["user_id"],
+        course_hours=row["course_hours"],
+        num_sections=row["num_sections"],
+        created_at=datetime.fromisoformat(row["created_at"]),
     )

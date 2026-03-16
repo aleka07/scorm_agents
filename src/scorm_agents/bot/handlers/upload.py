@@ -16,13 +16,16 @@ from scorm_agents.bot.db import (
     clear_pending_uploads,
     create_job,
     delete_pending_upload,
+    delete_syllabus_config,
     get_free_runs_used,
     get_pending_uploads,
     get_queued_jobs_count,
+    get_syllabus_config,
     get_user,
+    upsert_syllabus_config,
 )
 from scorm_agents.bot.keyboards import main_menu_keyboard
-from scorm_agents.bot.states import UploadStates
+from scorm_agents.bot.states import SyllabusConfigStates, UploadStates
 from scorm_agents.bot.utils import safe_callback_answer
 
 logger = logging.getLogger(__name__)
@@ -267,7 +270,40 @@ async def on_document(
     await message.answer(text, reply_markup=_upload_keyboard(len(uploads)))
 
 
-# ── Upload done ──────────────────────────────────────────────────────
+# ── Syllabus config keyboards ────────────────────────────────────────
+
+
+def _hours_keyboard() -> types.InlineKeyboardMarkup:
+    """Quick-pick keyboard for course duration."""
+    return types.InlineKeyboardMarkup(inline_keyboard=[
+        [
+            types.InlineKeyboardButton(text="1 час", callback_data="config_hours_1"),
+            types.InlineKeyboardButton(text="2 часа", callback_data="config_hours_2"),
+            types.InlineKeyboardButton(text="4 часа", callback_data="config_hours_4"),
+            types.InlineKeyboardButton(text="8 часов", callback_data="config_hours_8"),
+        ],
+        [
+            types.InlineKeyboardButton(text="🏠 Меню", callback_data="config_cancel"),
+        ],
+    ])
+
+
+def _sections_keyboard() -> types.InlineKeyboardMarkup:
+    """Quick-pick keyboard for section count."""
+    return types.InlineKeyboardMarkup(inline_keyboard=[
+        [
+            types.InlineKeyboardButton(text="2", callback_data="config_sections_2"),
+            types.InlineKeyboardButton(text="3", callback_data="config_sections_3"),
+            types.InlineKeyboardButton(text="5", callback_data="config_sections_5"),
+            types.InlineKeyboardButton(text="7", callback_data="config_sections_7"),
+        ],
+        [
+            types.InlineKeyboardButton(text="🏠 Меню", callback_data="config_cancel"),
+        ],
+    ])
+
+
+# ── Upload done → syllabus config ────────────────────────────────────
 
 
 @upload_router.callback_query(
@@ -278,20 +314,9 @@ async def cb_upload_done(
     callback: types.CallbackQuery,
     state: FSMContext,
 ) -> None:
-    """Finalize upload — create job and enqueue."""
+    """Finalize upload — transition to syllabus config flow."""
     db = callback.bot.__dict__.get("_dp_db")
-    queue = callback.bot.__dict__.get("_dp_queue")
-    if not db or not queue:
-        try:
-            await callback.message.edit_text(  # type: ignore[union-attr]
-                "❌ Ошибка: сервис очереди недоступен.",
-                reply_markup=main_menu_keyboard(),
-            )
-        except TelegramBadRequest as e:
-            if "message is not modified" not in str(e):
-                await callback.message.answer("❌ Ошибка: сервис очереди недоступен.")  # type: ignore[union-attr]
-        except Exception:
-            await callback.message.answer("❌ Ошибка: сервис очереди недоступен.")  # type: ignore[union-attr]
+    if not db:
         await safe_callback_answer(callback)
         return
 
@@ -336,11 +361,164 @@ async def cb_upload_done(
         await safe_callback_answer(callback)
         return
 
+    # Save default syllabus config
+    await upsert_syllabus_config(db, user.id, 2.0, 3)
+
+    # Transition to asking_hours
+    await state.set_state(SyllabusConfigStates.asking_hours)
+
+    config_text = (
+        "⚙️ <b>Настройка курса</b>\n\n"
+        "Сколько часов должен длиться курс?\n\n"
+        "Отправьте число (например: 2, 4, 8) или нажмите кнопку:"
+    )
+    try:
+        await callback.message.edit_text(  # type: ignore[union-attr]
+            config_text,
+            reply_markup=_hours_keyboard(),
+        )
+    except TelegramBadRequest as e:
+        if "message is not modified" not in str(e):
+            await callback.message.answer(  # type: ignore[union-attr]
+                config_text,
+                reply_markup=_hours_keyboard(),
+            )
+    except Exception:
+        await callback.message.answer(  # type: ignore[union-attr]
+            config_text,
+            reply_markup=_hours_keyboard(),
+        )
+    await safe_callback_answer(callback)
+
+
+# ── Config hours handlers ────────────────────────────────────────────
+
+
+async def _handle_hours_selected(
+    target_msg: types.Message,
+    state: FSMContext,
+    db: object,
+    user_id: int,
+    hours: float,
+) -> None:
+    """Shared logic for hours selection (button or text)."""
+    # Update config
+    config = await get_syllabus_config(db, user_id)  # type: ignore[arg-type]
+    num_sections = config.num_sections if config else 3
+    await upsert_syllabus_config(db, user_id, hours, num_sections)  # type: ignore[arg-type]
+
+    # Transition to asking_sections
+    await state.set_state(SyllabusConfigStates.asking_sections)
+
+    sections_text = (
+        f"✅ Длительность: {hours:g} ч.\n\n"
+        "Сколько разделов (модулей) в курсе?\n\n"
+        "Отправьте число или нажмите кнопку:"
+    )
+    try:
+        await target_msg.edit_text(sections_text, reply_markup=_sections_keyboard())
+    except (TelegramBadRequest, Exception):
+        await target_msg.answer(sections_text, reply_markup=_sections_keyboard())
+
+
+@upload_router.callback_query(
+    SyllabusConfigStates.asking_hours,
+    F.data.startswith("config_hours_"),
+)
+async def cb_config_hours(
+    callback: types.CallbackQuery, state: FSMContext
+) -> None:
+    """Handle hours quick-pick button."""
+    db = callback.bot.__dict__.get("_dp_db")
+    if not db:
+        await safe_callback_answer(callback)
+        return
+
+    try:
+        hours = float(callback.data.split("config_hours_")[1])  # type: ignore[union-attr]
+    except (ValueError, IndexError):
+        await safe_callback_answer(callback, "❌ Некорректное значение")
+        return
+
+    await _handle_hours_selected(
+        callback.message, state, db, callback.from_user.id, hours  # type: ignore[arg-type]
+    )
+    await safe_callback_answer(callback)
+
+
+@upload_router.message(SyllabusConfigStates.asking_hours)
+async def on_config_hours_text(
+    message: types.Message, state: FSMContext
+) -> None:
+    """Handle free-text numeric input for hours."""
+    db = message.bot.__dict__.get("_dp_db")  # type: ignore[union-attr]
+    if not db:
+        await message.answer("❌ Сервис недоступен.")
+        return
+
+    try:
+        hours = float(message.text.strip())  # type: ignore[union-attr]
+        if hours <= 0:
+            raise ValueError
+    except (ValueError, TypeError):
+        await message.answer(
+            "⚠️ Введите положительное число (например: 2, 4, 8).",
+            reply_markup=_hours_keyboard(),
+        )
+        return
+
+    await _handle_hours_selected(
+        message, state, db, message.from_user.id, hours  # type: ignore[union-attr]
+    )
+
+
+# ── Config sections handlers ─────────────────────────────────────────
+
+
+async def _handle_sections_selected(
+    callback_or_message: types.CallbackQuery | types.Message,
+    state: FSMContext,
+    db: object,
+    user_id: int,
+    num_sections: int,
+    queue: object,
+) -> None:
+    """Shared logic for sections selection — finalize and create job."""
+    # Update config
+    config = await get_syllabus_config(db, user_id)  # type: ignore[arg-type]
+    course_hours = config.course_hours if config else 2.0
+    await upsert_syllabus_config(db, user_id, course_hours, num_sections)  # type: ignore[arg-type]
+
+    # Now create and enqueue the job
+    # Determine the message target
+    if isinstance(callback_or_message, types.CallbackQuery):
+        msg = callback_or_message.message
+        bot = callback_or_message.bot
+    else:
+        msg = callback_or_message
+        bot = callback_or_message.bot
+
+    await _create_and_enqueue_job(msg, state, db, queue, user_id, bot)  # type: ignore[arg-type]
+
+
+async def _create_and_enqueue_job(
+    message: types.Message,
+    state: FSMContext,
+    db: object,
+    queue: object,
+    user_id: int,
+    bot: Bot,
+) -> None:
+    """Create job from pending uploads and enqueue for processing."""
+    uploads = await get_pending_uploads(db, user_id)  # type: ignore[arg-type]
+    user = await get_user(db, user_id)  # type: ignore[arg-type]
+    if not uploads or not user:
+        return
+
     # Create job using the stable per-user upload dir
-    upload_dir = _get_upload_dir(callback.from_user.id)
+    upload_dir = _get_upload_dir(user_id)
 
     # ── Clean upload dir: remove anything NOT in pending_uploads ──────
-    # Prevents stale files/subdirs from previous sessions being processed.
     tracked_paths = {u.file_path for u in uploads}
     for entry in os.listdir(upload_dir):
         full_path = os.path.join(upload_dir, entry)
@@ -357,14 +535,14 @@ async def cb_upload_done(
 
     file_names = [u.file_name for u in uploads]
     title = file_names[0].rsplit(".", 1)[0] if len(file_names) == 1 else None
-    job = await create_job(db, user.id, upload_dir, title=title)
+    job = await create_job(db, user.id, upload_dir, title=title)  # type: ignore[arg-type]
 
     # Clear pending uploads from DB (files stay on disk for the pipeline)
-    await clear_pending_uploads(db, user.id)
+    await clear_pending_uploads(db, user.id)  # type: ignore[arg-type]
 
     # Enqueue
-    queue_size = await queue.enqueue(job.id)
-    pending = await get_queued_jobs_count(db)
+    await queue.enqueue(job.id)  # type: ignore[union-attr]
+    pending = await get_queued_jobs_count(db)  # type: ignore[arg-type]
 
     if pending <= 1:
         pos_msg = "🚀 Ваш курс первый в очереди — начинаю генерацию!"
@@ -378,13 +556,97 @@ async def cb_upload_done(
         f"Я сообщу, когда курс будет готов! ⏳"
     )
     try:
-        await callback.message.edit_text(enqueue_text)  # type: ignore[union-attr]
+        await message.edit_text(enqueue_text)  # type: ignore[union-attr]
+    except (TelegramBadRequest, Exception):
+        await message.answer(enqueue_text)  # type: ignore[union-attr]
+    await state.clear()
+
+
+@upload_router.callback_query(
+    SyllabusConfigStates.asking_sections,
+    F.data.startswith("config_sections_"),
+)
+async def cb_config_sections(
+    callback: types.CallbackQuery, state: FSMContext
+) -> None:
+    """Handle sections quick-pick button."""
+    db = callback.bot.__dict__.get("_dp_db")
+    queue = callback.bot.__dict__.get("_dp_queue")
+    if not db or not queue:
+        await safe_callback_answer(callback)
+        return
+
+    try:
+        num_sections = int(callback.data.split("config_sections_")[1])  # type: ignore[union-attr]
+    except (ValueError, IndexError):
+        await safe_callback_answer(callback, "❌ Некорректное значение")
+        return
+
+    await _handle_sections_selected(
+        callback, state, db, callback.from_user.id, num_sections, queue
+    )
+    await safe_callback_answer(callback)
+
+
+@upload_router.message(SyllabusConfigStates.asking_sections)
+async def on_config_sections_text(
+    message: types.Message, state: FSMContext
+) -> None:
+    """Handle free-text numeric input for sections."""
+    db = message.bot.__dict__.get("_dp_db")  # type: ignore[union-attr]
+    queue = message.bot.__dict__.get("_dp_queue")  # type: ignore[union-attr]
+    if not db or not queue:
+        await message.answer("❌ Сервис недоступен.")
+        return
+
+    try:
+        num_sections = int(message.text.strip())  # type: ignore[union-attr]
+        if num_sections < 1:
+            raise ValueError
+    except (ValueError, TypeError):
+        await message.answer(
+            "⚠️ Введите целое положительное число (например: 3, 5, 7).",
+            reply_markup=_sections_keyboard(),
+        )
+        return
+
+    await _handle_sections_selected(
+        message, state, db, message.from_user.id, num_sections, queue  # type: ignore[union-attr]
+    )
+
+
+# ── Config cancel → main menu ────────────────────────────────────────
+
+
+@upload_router.callback_query(
+    SyllabusConfigStates.asking_hours,
+    F.data == "config_cancel",
+)
+@upload_router.callback_query(
+    SyllabusConfigStates.asking_sections,
+    F.data == "config_cancel",
+)
+async def cb_config_cancel(
+    callback: types.CallbackQuery, state: FSMContext
+) -> None:
+    """Return to main menu from config flow — preserve config in DB."""
+    await state.clear()
+    try:
+        await callback.message.edit_text(  # type: ignore[union-attr]
+            "📋 <b>Главное меню</b>",
+            reply_markup=main_menu_keyboard(),
+        )
     except TelegramBadRequest as e:
         if "message is not modified" not in str(e):
-            await callback.message.answer(enqueue_text)  # type: ignore[union-attr]
+            await callback.message.answer(  # type: ignore[union-attr]
+                "📋 <b>Главное меню</b>",
+                reply_markup=main_menu_keyboard(),
+            )
     except Exception:
-        await callback.message.answer(enqueue_text)  # type: ignore[union-attr]
-    await state.clear()
+        await callback.message.answer(  # type: ignore[union-attr]
+            "📋 <b>Главное меню</b>",
+            reply_markup=main_menu_keyboard(),
+        )
     await safe_callback_answer(callback)
 
 
