@@ -55,6 +55,7 @@ Phase 10-hotfix (Reset Bug, Button Grid, User Pagination) executed and verified:
 
 ## Next Steps
 1. `/plan 11` — Plan Phase 11: Interactive Syllabus Configuration & Editing
+2. `/plan 16` — Plan Phase 16: GPU-Accelerated Docling Serve Integration (can be done independently)
 
 ## Blockers
 - None

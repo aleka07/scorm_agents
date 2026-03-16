@@ -182,3 +182,10 @@
 **Objective**: End-to-end verification of the complete v3.0 pipeline. (1) Upload a 400+ page PDF and verify: Docling TOC extracted correctly, educational summary generated, syllabus proposed and editable. (2) Edit syllabus via natural language and verify structure updates. (3) Generate course and verify: assessments test only lesson content, no off-topic questions. (4) Full regression: all tests pass. (5) Deploy via systemd service and verify auto-restart, journal logging.
 **Depends on**: Phase 14
 
+---
+
+### Phase 16: GPU-Accelerated Docling Serve Integration
+**Status**: ⬜ Not Started
+**Objective**: Replace the local Docling Python library with the GPU-accelerated Docker Docling Serve API (`http://192.168.0.196:5001`, v1.14.3) for dramatically faster document conversion. Currently `converter.py` runs Docling locally on CPU (~50s per document) inside `asyncio.to_thread()`. The Docling Serve container runs on GPU and exposes a REST API for both conversion (`POST /v1/convert/file`) and chunking (`POST /v1/chunk/hybrid/file`). (1) Add `DOCLING_SERVE_URL` config option to `Settings` (default: `http://192.168.0.196:5001`). (2) Create `docling_client.py` — async HTTP client (`httpx.AsyncClient`) that sends files to Docling Serve's `/v1/convert/file` endpoint (multipart/form-data) and returns the `ConvertDocumentResponse` JSON (which includes the `DoclingDocument`). (3) Create `_convert_and_chunk_remote()` — async alternative to `_convert_and_chunk_sync()` that calls Docling Serve's `/v1/chunk/hybrid/file` endpoint with `include_converted_doc=true` to get both converted document and chunks in one call. (4) Update `pipeline.py` to use the remote client when `DOCLING_SERVE_URL` is set, falling back to local Docling if unavailable. (5) Add health check — call `/health` before processing and fall back to local if Docling Serve is down. (6) Remove local `docling` Python dependency from the project (it's ~2GB with models). (7) Update `.env` / deploy config with `DOCLING_SERVE_URL`. (8) Tests + regression.
+**Depends on**: Phase 10
+
