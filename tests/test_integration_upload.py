@@ -140,7 +140,11 @@ async def test_invalid_file_type(db, fsm_state, mock_bot):
 
 @pytest.mark.asyncio
 async def test_upload_done_enqueues_job(db, fsm_state):
-    """Press done after uploading → job created in DB, confirmation sent."""
+    """Press done after uploading → syllabus config flow starts (Phase 11 change).
+
+    cb_upload_done now transitions to SyllabusConfigStates.asking_hours
+    instead of immediately creating a job. Job is created after config completes.
+    """
     await create_registered_user(db, user_id=500)
 
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -152,31 +156,29 @@ async def test_upload_done_enqueues_job(db, fsm_state):
 
         await fsm_state.set_state(UploadStates.collecting)
 
-        from scorm_agents.bot.queue import JobQueue
-        queue = JobQueue()
-
         cb = make_callback("upload_done", user_id=500)
         cb.bot.__dict__["_dp_db"] = db
-        cb.bot.__dict__["_dp_queue"] = queue
 
         with patch("scorm_agents.bot.handlers.upload.get_bot_settings") as mock_settings:
             mock_settings.return_value.upload_dir = tmpdir
             await cb_upload_done(cb, fsm_state)
 
-    # Job created in DB
-    from scorm_agents.bot.db import get_user_jobs
-    jobs = await get_user_jobs(db, 500)
-    assert len(jobs) == 1
-    assert jobs[0].status == "queued"
-
-    # Confirmation message sent
+    # Config prompt shown (not job creation)
     cb.message.edit_text.assert_called()
     call_text = cb.message.edit_text.call_args.args[0]
-    assert "Задание создано" in call_text
+    assert "Настройка курса" in call_text
 
-    # FSM cleared
+    # FSM transitions to asking_hours (not cleared)
+    from scorm_agents.bot.states import SyllabusConfigStates
     data = await fsm_state.get_data()
-    assert data.get("__fsm_state__") is None
+    assert data.get("__fsm_state__") == SyllabusConfigStates.asking_hours
+
+    # Syllabus config created in DB with defaults
+    from scorm_agents.bot.db import get_syllabus_config
+    config = await get_syllabus_config(db, 500)
+    assert config is not None
+    assert config.course_hours == 2.0
+    assert config.num_sections == 3
 
 
 @pytest.mark.asyncio
