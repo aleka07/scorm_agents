@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-16T13:50
-> **Current Phase**: Phase 16 complete — ready for next phase
-> **Status**: Phase 16 executed and verified ✅
+> **Last Updated**: 2026-03-16T15:50
+> **Current Phase**: Phase 11 planned — ready for execution
+> **Status**: Phase 11 plans created ✅
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 16 — GPU-Accelerated Docling Serve Integration (completed)
-- **Status**: Verified ✅
+- **Phase**: 11 — Interactive Syllabus Configuration & Editing (planned)
+- **Status**: Plans ready for execution
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,15 +46,14 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 16 (GPU-Accelerated Docling Serve Integration) executed successfully:
-- 2 plans executed: 16.1 (config + client + pipeline, wave 1), 16.2 (tests + regression, wave 2)
-- `docling_client.py` created with async submit→poll→fetch flow via httpx
-- `pipeline.py` updated: remote GPU path when URL set, local CPU fallback on empty/unhealthy
-- 12/12 Phase 16 tests pass, including live integration test (306 chunks, 130s)
-- Full regression: 156 passed, 1 pre-existing e2e failure, zero new failures
+Phase 11 (Interactive Syllabus Configuration & Editing) planned:
+- 3 plans created across 2 waves
+- Plan 11.1: Syllabus Config FSM + DB schema + upload flow rewiring (wave 1)
+- Plan 11.2: Architect Agent constraints + progressive syllabus display (wave 1)
+- Plan 11.3: Tests + full regression verification (wave 2)
 
 ## Next Steps
-1. `/plan 11` — Plan Phase 11: Interactive Syllabus Configuration & Editing
+1. `/execute 11` — Execute Phase 11 plans
 2. Plan remaining phases (12-15) for v3.0
 
 ## Blockers
