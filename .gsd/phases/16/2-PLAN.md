@@ -52,7 +52,50 @@ Write a comprehensive test suite for Phase 16 changes and run full regression to
     Follow existing test patterns from test_phase7_fixes.py.
   </action>
   <verify>uv run python -m pytest tests/test_phase16_docling_serve.py -v</verify>
-  <done>All Phase 16 tests pass</done>
+  <done>All Phase 16 unit tests pass</done>
+</task>
+
+<task type="auto">
+  <name>Write live integration test against real Docling Serve</name>
+  <files>
+    tests/test_phase16_docling_serve.py
+  </files>
+  <action>
+    Add a live integration test to the same test file (or a separate section):
+    
+    **Skip condition:**
+    ```python
+    def _docling_serve_reachable():
+        try:
+            import httpx
+            r = httpx.get("http://192.168.0.196:5001/health", timeout=5)
+            return r.status_code == 200
+        except Exception:
+            return False
+
+    skip_no_server = pytest.mark.skipif(
+        not _docling_serve_reachable(),
+        reason="Docling Serve not reachable at http://192.168.0.196:5001"
+    )
+    ```
+    
+    **Tests (all decorated with `@skip_no_server`):**
+    - `test_live_health_check` — verify real /health returns ok
+    - `test_live_convert_and_chunk` — send `input/lets-go.pdf` (6.8MB Go programming book) to real server:
+      1. Create real `DoclingServeClient("http://192.168.0.196:5001")`
+      2. Call `convert_and_chunk(Path("input/lets-go.pdf"), max_tokens=2048, merge_peers=True)`
+      3. Assert returns 300+ chunks (research showed 306)
+      4. Assert all chunks have `doc_id == "lets-go"`
+      5. Assert all chunks have `doc_name == "lets-go.pdf"`
+      6. Assert heading coverage is high (>95% of chunks have headings)
+      7. Assert no chunk exceeds max_tokens (2048)
+      8. Mark with `@pytest.mark.timeout(300)` — real processing takes ~100s
+    
+    This validates the real API contract matches our client implementation.
+    Uses `input/lets-go.pdf` which is already in the repo from research.
+  </action>
+  <verify>uv run python -m pytest tests/test_phase16_docling_serve.py -k "live" -v</verify>
+  <done>Live integration tests pass when Docling Serve is reachable, skip cleanly when not</done>
 </task>
 
 <task type="auto">

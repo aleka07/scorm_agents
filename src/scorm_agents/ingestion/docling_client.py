@@ -1,0 +1,168 @@
+"""Async HTTP client for Docling Serve GPU-accelerated document conversion (ADR-015).
+
+Uses the async endpoint flow to bypass the 120s sync timeout:
+  POST /v1/chunk/hybrid/file/async → task_id
+  GET /v1/status/poll/{task_id}?wait=30 → poll until success
+  GET /v1/result/{task_id} → full result JSON
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+import httpx
+
+from scorm_agents.ingestion.chunker import DocumentChunk
+
+logger = logging.getLogger(__name__)
+
+
+class DoclingServeError(Exception):
+    """Error from Docling Serve API."""
+
+
+class DoclingServeTimeoutError(DoclingServeError):
+    """Polling timeout waiting for Docling Serve task to complete."""
+
+
+class DoclingServeClient:
+    """Async HTTP client for the Docling Serve REST API.
+
+    Usage::
+
+        async with DoclingServeClient("http://192.168.0.196:5001") as client:
+            if await client.health_check():
+                chunks = await client.convert_and_chunk(file_path, max_tokens=2048)
+    """
+
+    def __init__(self, base_url: str, timeout: float = 600.0) -> None:
+        self.base_url = base_url.rstrip("/")
+        self._client = httpx.AsyncClient(base_url=self.base_url, timeout=timeout)
+
+    async def __aenter__(self) -> DoclingServeClient:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self._client.aclose()
+
+    # ── Health ────────────────────────────────────────────────────────
+
+    async def health_check(self) -> bool:
+        """Return True if Docling Serve is healthy, False on any error."""
+        try:
+            resp = await self._client.get("/health", timeout=10.0)
+            data = resp.json()
+            return data.get("status") == "ok"
+        except Exception:
+            return False
+
+    # ── Convert + Chunk (async flow) ─────────────────────────────────
+
+    async def convert_and_chunk(
+        self,
+        file_path: Path,
+        max_tokens: int = 2048,
+        merge_peers: bool = True,
+    ) -> list[DocumentChunk]:
+        """Send a file to Docling Serve and return chunked results.
+
+        Uses the async endpoint to avoid the 120s sync timeout limit.
+        """
+        task_id = await self._submit_task(file_path, max_tokens, merge_peers)
+        logger.info("Docling Serve task submitted: %s for %s", task_id, file_path.name)
+
+        await self._poll_until_done(task_id)
+
+        return await self._fetch_result(task_id, file_path)
+
+    # ── Private helpers ──────────────────────────────────────────────
+
+    async def _submit_task(
+        self, file_path: Path, max_tokens: int, merge_peers: bool
+    ) -> str:
+        """POST the file to the async chunking endpoint, return task_id."""
+        with open(file_path, "rb") as f:
+            resp = await self._client.post(
+                "/v1/chunk/hybrid/file/async",
+                files={"files": (file_path.name, f, "application/octet-stream")},
+                data={
+                    "include_converted_doc": "false",
+                    "chunking_max_tokens": str(max_tokens),
+                    "chunking_merge_peers": str(merge_peers).lower(),
+                },
+            )
+        resp.raise_for_status()
+        data = resp.json()
+        task_id = data.get("task_id") or data.get("id")
+        if not task_id:
+            raise DoclingServeError(f"No task_id in response: {data}")
+        return task_id
+
+    async def _poll_until_done(self, task_id: str) -> None:
+        """Poll the status endpoint until the task completes or fails."""
+        poll_count = 0
+        while True:
+            poll_count += 1
+            resp = await self._client.get(
+                f"/v1/status/poll/{task_id}",
+                params={"wait": 30},
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            status = data.get("task_status", "")
+
+            if status == "success":
+                logger.info(
+                    "Docling Serve task %s completed after %d polls", task_id, poll_count
+                )
+                return
+
+            if status == "failure":
+                error_msg = data.get("error_message", "unknown error")
+                raise DoclingServeError(
+                    f"Docling Serve task {task_id} failed: {error_msg}"
+                )
+
+            # Still processing — log progress
+            if poll_count % 2 == 0:
+                logger.info(
+                    "Docling Serve task %s still processing (poll %d)...",
+                    task_id,
+                    poll_count,
+                )
+
+    async def _fetch_result(
+        self, task_id: str, file_path: Path
+    ) -> list[DocumentChunk]:
+        """Fetch the completed result and map to DocumentChunk list."""
+        resp = await self._client.get(f"/v1/result/{task_id}")
+        resp.raise_for_status()
+        data = resp.json()
+
+        # The result contains a `chunks` array
+        raw_chunks = data.get("chunks", [])
+        if not raw_chunks:
+            logger.warning("Docling Serve returned 0 chunks for %s", file_path.name)
+            return []
+
+        chunks: list[DocumentChunk] = []
+        for item in raw_chunks:
+            filename = item.get("filename", file_path.name)
+            chunks.append(
+                DocumentChunk(
+                    text=item.get("text", ""),
+                    doc_id=Path(filename).stem,
+                    doc_name=filename,
+                    chunk_index=item.get("chunk_index", 0),
+                    headings=item.get("headings") or [],
+                )
+            )
+
+        logger.info(
+            "Docling Serve: %d chunks from %s (task %s)",
+            len(chunks),
+            file_path.name,
+            task_id,
+        )
+        return chunks

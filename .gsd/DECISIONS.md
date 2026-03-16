@@ -112,3 +112,49 @@
 **Decision**: For Map-Reduce, split by Docling H1 (chapter-level) headings extracted from the native TOC. Chapters that exceed the single-shot threshold themselves are split at H2 level. Each chunk is a logically complete section.
 **Rationale**: Docling already parses document hierarchy. Using real chapter boundaries means the LLM always gets a complete, coherent section — no broken sentences, no lost context between arbitrary cuts. Each parallel Map request contains ~5-7k tokens (a single chapter), which is ideal for precise educational extraction.
 
+---
+
+## Phase 16 Decisions
+
+### ADR-015: Async Chunk+Convert Endpoint via Docling Serve
+**Date**: 2026-03-16 (updated after API testing)
+**Status**: Accepted
+**Context**: Phase 16 replaces local CPU Docling with GPU-accelerated Docling Serve (`http://192.168.0.196:5001`, v1.14.3). Two strategies: (A) single chunk+convert call, or (B) convert remotely then chunk locally. API testing revealed the sync endpoint has a server-side `DOCLING_SERVE_MAX_SYNC_WAIT=120` limit — any PDF >120s processing time gets HTTP 504. Must use the **async** flow.
+**Decision**: Option A with **async endpoint**: `POST /v1/chunk/hybrid/file/async` → poll `GET /v1/status/poll/{task_id}?wait=30` → fetch `GET /v1/result/{task_id}`. Returns `ChunkedDocumentResultItem[]` with `text`, `headings`, `chunk_index`.
+**Rationale**: One logical operation replaces both `converter.py` and `chunker.py`. Async flow has no timeout limit. Tested with 6.8MB PDF — 306 chunks, 99.8s, 100% heading coverage. See `.gsd/research/phase16-docling-serve-api-test.md`.
+
+### ADR-016: No Local Fallback
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Could implement try-remote-else-local fallback for resilience, but adds complexity.
+**Decision**: Hard dependency on Docling Serve. No local fallback. If the service is down, the pipeline fails with a clear error.
+**Rationale**: Keeps implementation simple. Docling Serve runs on the same LAN as the bot. The service is stable and can be restarted if needed.
+
+### ADR-017: Qwen3-Embedding-8B Tokenizer for Remote Chunking
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Docling Serve defaults to `sentence-transformers/all-MiniLM-L6-v2` tokenizer for chunk size calculation. Our embedding model is `Qwen/Qwen3-Embedding-8B`.
+**Decision**: Pass `chunking_tokenizer="Qwen/Qwen3-Embedding-8B"` in every chunk request.
+**Rationale**: Ensures chunk token counts match our embedding model's tokenization, producing optimally-sized chunks for RAG.
+
+### ADR-018: OCR Enabled on Docling Serve
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Local Docling had OCR disabled. Docling Serve runs GPU-accelerated OCR (easyocr by default).
+**Decision**: Leave OCR enabled (server default `convert_do_ocr=true`).
+**Rationale**: GPU-accelerated OCR is fast and improves quality for scanned PDFs. No performance penalty on GPU.
+
+### ADR-019: Keep docling Python Package Installed
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: With Option A, local `docling` imports in `converter.py` and `chunker.py` are no longer used. Could remove the ~2GB package.
+**Decision**: Keep `docling` in `pyproject.toml` for now. Do not remove the dependency yet.
+**Rationale**: May need it for future local development/testing. Can be removed in a follow-up cleanup phase.
+
+### ADR-020: Manual API Testing Before Code Changes
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Need to verify Docling Serve API works correctly with actual test files before writing integration code.
+**Decision**: Before any code changes, manually test the `/v1/chunk/hybrid/file` endpoint with a user-provided test file. Verify response format, chunk quality, and heading extraction.
+**Rationale**: Empirical validation prevents building on untested assumptions about the API response format.
+

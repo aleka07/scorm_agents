@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     )
 
     # LLM Service (ADR-012)
-    llm_base_url: str = "http://192.168.8.7:8000/v1"
+    llm_base_url: str = "http://localhost:8000/v1"
     llm_model: str = "Qwen3.5-122B-A10B-NVFP4"
     llm_api_key: str = "EMPTY"
     llm_temperature: float = 0.7
@@ -27,12 +27,12 @@ class Settings(BaseSettings):
     llm_timeout: float = 18000.0  # seconds — 30 min, pipeline generation can be very long
 
     # Embedding Service (ADR-012)
-    embedding_base_url: str = "http://192.168.8.7:8001/v1"
+    embedding_base_url: str = "http://localhost:8001/v1"
     embedding_model: str = "Qwen/Qwen3-Embedding-8B"
     embedding_api_key: str = "EMPTY"
 
     # Reranker Service (ADR-012)
-    reranker_base_url: str = "http://192.168.8.7:8002/v1"
+    reranker_base_url: str = "http://localhost:8002/v1"
     reranker_model: str = "Qwen/Qwen3-Reranker-8B"
     reranker_api_key: str = "EMPTY"
     reranker_top_n: int = 20
@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = "http://localhost:3000"
+
+    # Docling Serve (GPU-accelerated, optional — empty = use local Docling)
+    docling_serve_url: str = ""
 
     # Course defaults
     default_mastery_score: int = 70

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,10 +14,13 @@ from scorm_agents.ingestion.converter import (
     create_converter,
     discover_documents,
 )
+from scorm_agents.ingestion.docling_client import DoclingServeClient
 from scorm_agents.ingestion.embedder import embed_chunks
 from scorm_agents.ingestion.store import VectorStore
 from scorm_agents.ingestion.summarizer import DocumentSummary, summarize_document
 from scorm_agents.progress import ProgressCallback, StageType, create_stage_tracker
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -100,30 +104,61 @@ async def ingest_documents(
             summaries=existing_summaries,
         )
 
-    # 3. Convert new documents (CPU-bound, sequential — Docling is not async)
-    converter = create_converter()
+    # 3. Convert new documents
     all_chunks: list[DocumentChunk] = []
     doc_texts: dict[str, tuple[str, str]] = {}  # doc_id -> (doc_name, full_text)
 
-    for file_path in new_files:
-        doc_id = file_path.stem
-        doc_name = file_path.name
-        tracker.update(f"📄 Converting: {doc_name}", detail={"doc_name": doc_name})
+    # Decide: remote (GPU) or local (CPU) conversion
+    use_remote = False
+    if settings.docling_serve_url:
+        try:
+            async with DoclingServeClient(settings.docling_serve_url) as client:
+                healthy = await client.health_check()
+            if healthy:
+                use_remote = True
+                tracker.update("🚀 Using GPU-accelerated Docling Serve")
+                logger.info("Docling Serve healthy at %s — using remote conversion", settings.docling_serve_url)
+            else:
+                tracker.update("⚠️ Docling Serve unhealthy — falling back to local")
+                logger.warning("Docling Serve at %s not healthy, falling back to local", settings.docling_serve_url)
+        except Exception as exc:
+            tracker.update("⚠️ Docling Serve unreachable — falling back to local")
+            logger.warning("Docling Serve check failed: %s — falling back to local", exc)
 
-        # Run CPU-bound Docling operations in a thread to avoid blocking the event loop
-        result, chunks = await asyncio.to_thread(
-            _convert_and_chunk_sync,
-            converter,
-            file_path,
-            settings.chunk_max_tokens,
-            settings.chunk_merge_peers,
-        )
-        all_chunks.extend(chunks)
-        tracker.update(f"  → {len(chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(chunks)})
-
-        # Save full text for summarization
-        full_text = "\n\n".join(c.text for c in chunks)
-        doc_texts[doc_id] = (doc_name, full_text)
+    if use_remote:
+        # GPU-accelerated path (natively async, no to_thread needed)
+        async with DoclingServeClient(settings.docling_serve_url) as client:
+            for file_path in new_files:
+                doc_name = file_path.name
+                tracker.update(f"📄 Converting (GPU): {doc_name}", detail={"doc_name": doc_name})
+                chunks = await client.convert_and_chunk(
+                    file_path,
+                    max_tokens=settings.chunk_max_tokens,
+                    merge_peers=settings.chunk_merge_peers,
+                )
+                all_chunks.extend(chunks)
+                tracker.update(f"  → {len(chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(chunks)})
+                # Save full text for summarization
+                full_text = "\n\n".join(c.text for c in chunks)
+                doc_texts[file_path.stem] = (doc_name, full_text)
+    else:
+        # Local CPU path (unchanged from before)
+        converter = create_converter()
+        for file_path in new_files:
+            doc_name = file_path.name
+            tracker.update(f"📄 Converting: {doc_name}", detail={"doc_name": doc_name})
+            result, chunks = await asyncio.to_thread(
+                _convert_and_chunk_sync,
+                converter,
+                file_path,
+                settings.chunk_max_tokens,
+                settings.chunk_merge_peers,
+            )
+            all_chunks.extend(chunks)
+            tracker.update(f"  → {len(chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(chunks)})
+            # Save full text for summarization
+            full_text = "\n\n".join(c.text for c in chunks)
+            doc_texts[file_path.stem] = (doc_name, full_text)
 
     tracker.update(f"New: {len(all_chunks)} chunks from {len(new_files)} documents")
 

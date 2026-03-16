@@ -38,7 +38,7 @@ class BotSettings(BaseSettings):
     max_free_runs: int = 1
 
     # LLM connection for conversational agent
-    llm_base_url: str = "http://192.168.8.7:8000/v1"
+    llm_base_url: str = "http://localhost:8000/v1"
     llm_model: str = "/root/.cache/huggingface/hub/Qwen3.5-122B-A10B-NVFP4"
     llm_timeout: float = 120.0  # shorter than pipeline — chat should be snappy
 
