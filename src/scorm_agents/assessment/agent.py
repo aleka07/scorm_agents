@@ -135,16 +135,12 @@ async def generate_lesson_assessment(
     """Generate grounded assessment questions for a single lesson.
 
     Returns a LessonAssessment with MCQ, True/False, and Matching questions.
-    Questions are grounded in lesson content and source chunks.
+    Questions are grounded in lesson content.
     Includes validation with one retry on structural errors.
     """
-    system_prompt = """You are an assessment designer. Create questions based ONLY on the provided lesson content and source material. Every correct answer must be verifiable from the source text. Write in the SAME LANGUAGE as the lesson content.
+    system_prompt = """You are an assessment designer. Create questions based ONLY on the provided lesson content. Every correct answer must be verifiable from the lesson text. Write in the SAME LANGUAGE as the lesson content.
 
 Output ONLY valid JSON matching the provided schema. No markdown fences, no explanations outside the JSON."""
-
-    source_text = "\n\n".join(
-        f"[Source {i+1}]: {chunk}" for i, chunk in enumerate(lesson_content.source_chunks)
-    ) if lesson_content.source_chunks else "(No source chunks available)"
 
     user_prompt = f"""Create assessment questions for this lesson.
 
@@ -152,9 +148,6 @@ Output ONLY valid JSON matching the provided schema. No markdown fences, no expl
 
 **Content**:
 {lesson_content.content[:8000]}
-
-**Source Material**:
-{source_text}
 
 Generate:
 - 3-5 MCQ questions (4 options each, exactly ONE correct)

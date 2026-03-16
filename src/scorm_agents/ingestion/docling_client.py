@@ -187,3 +187,14 @@ class DoclingServeClient:
             task_id,
         )
         return ConversionResult(chunks=chunks, docling_document=docling_document)
+
+    # ── Cache management ─────────────────────────────────────────────
+
+    async def clear_converters(self) -> None:
+        """Clear Docling Serve converter cache to prevent OOM (ADR-043)."""
+        try:
+            resp = await self._client.get("/v1/clear/converters")
+            resp.raise_for_status()
+            logger.info("Docling Serve converter cache cleared")
+        except Exception as exc:
+            logger.warning("Failed to clear Docling Serve cache: %s", exc)

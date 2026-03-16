@@ -67,17 +67,19 @@ These chunks get high cosine similarity scores for broad queries and pollute the
 
 ## Resolution Map
 
-| Issue | Fix | Phase 13 ADR | Status |
-|-------|-----|--------------|--------|
-| `get_chapter_text` fails on old docs | Re-ingest with new pipeline | — | **Needs re-ingestion** |
-| Garbage chunks in ChromaDB | Filter noise at ingestion (metadata, bios, forewords) | — | **Not in any plan** |
-| `reranker_top_n` too high | 20 → 15 | ADR-032 / Plan 13.1 | Planned, not executed |
-| No `doc_id` routing per lesson | Add `source_doc_ids` to Lesson schema | ADR-030 / Plan 13.2 | Planned, not executed |
-| No heading context in reranked chunks | Format chunks with heading breadcrumbs | ADR-033 / Plan 13.3 | Planned, not executed |
-| Assessment uses source_chunks | Remove, use lesson text only | Plan 13.1 | Planned, not executed |
+| Issue | Fix | ADR | Status |
+|-------|-----|-----|--------|
+| `get_chapter_text` fails on old docs | Re-ingest with new pipeline | ADR-044 | **Phase 13 Task 0** |
+| Garbage chunks in ChromaDB | Filter noise at ingestion | ADR-039 | Deferred (0.4% noise) |
+| `reranker_top_n` too high | Bypassed entirely (cosine-ranked) | ADR-034 | ✅ Phase 12.5 |
+| No `doc_id` routing per lesson | Add `source_doc_ids` to Lesson schema | ADR-030/042 | **Phase 13 Task 3** |
+| No heading context in chunks | Format chunks with heading breadcrumbs | ADR-041 | **Phase 13 Task 2** |
+| Assessment uses source_chunks | Remove from prompt, use lesson text only | ADR-040 | **Phase 13 Task 1** |
+| Docling Serve memory leak (OOM) | Call `/v1/clear/converters` after batch | ADR-043 | **Phase 13 Task 4** |
 
 > [!IMPORTANT]
 > The missing issue NOT covered by Phase 13 plans:
 > 1. **Noise filtering at ingestion** — need to filter out book metadata, author bios, forewords before embedding.
 >
 > **NOTE on "Objectives grounding":** We previously suspected the Architect Agent might have hallucinated the "Умный рудник" learning objective because it couldn't read the chapter text. **This is FALSE.** Manual verification confirmed the exact text about "Умный рудник" (АО «Хиагда» – предприятие Уранового холдинга «АРМЗ») exists in the book. The Architect was 100% correct based on the TOC. The failure is entirely on the Retriever/Reranker failing to find the relevant text and drowning it in noise.
+

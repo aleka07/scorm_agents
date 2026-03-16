@@ -311,3 +311,42 @@
 **Decision**: Do not add ingestion-level noise filtering in Phase 12.5. Revisit if noise becomes a measurable problem after Phase 13 `doc_id` routing.
 **Rationale**: 0.4% noise rate doesn't justify the complexity. Phase 13's per-lesson doc_id routing will solve the bigger problem (cross-document contamination).
 
+---
+
+## Phase 13 Discussion Decisions (2026-03-16)
+
+### ADR-040: Keep source_chunks for Audit, Remove from Assessment Prompt
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Assessment LLM receives raw `source_chunks` (noisy RAG chunks) alongside lesson content. DEBUG.md showed 19/20 chunks irrelevant — assessment questions test noise, not lesson material.
+**Decision**: Keep `source_chunks` field in `LessonContent` for audit/traceability. Remove `source_chunks` from the assessment prompt entirely — feed ONLY `lesson_content.content` (the already-generated markdown).
+**Rationale**: The generated lesson content is already filtered and coherent. Assessment should test what the lesson teaches, not random RAG noise. Keeping the field allows debugging retrieval quality without polluting assessment generation.
+
+### ADR-041: Heading Context Format — `[Контекст: ...]` Prefix
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: ChromaDB stores `headings` as JSON metadata per chunk (pipeline.py L210). Writer's `_retrieve_and_rerank()` never fetches metadata — only documents + distances. Need to surface heading context to Writer LLM.
+**Decision**: Format retrieved chunks as `[Контекст: Heading1 > Heading2]\n{text}` before sending to Writer LLM. Request `include=["metadatas"]` in ChromaDB queries.
+**Rationale**: Matches the doc-language convention (Russian). Gives the Writer LLM structural awareness of where each chunk originates in the source document.
+
+### ADR-042: Per-Lesson doc_id Fallback — Use All Documents
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Per-lesson `source_doc_ids` (ADR-030) requires Architect LLM to output a new field in JSON. Without structured outputs (ADR-031 deferred), the LLM may omit the field.
+**Decision**: If `source_doc_ids` is empty or missing for a lesson, fall back to ALL doc_ids (current behavior). No error, no warning — silent fallback.
+**Rationale**: Graceful degradation. Single-doc courses (the common case) work identically. Multi-doc courses get improved precision when the Architect cooperates, and don't break when it doesn't.
+
+### ADR-043: Docling Serve Cache Clear After Batch Processing
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Known Docling Serve bug (Issues #366, #474, Discussion #2115) — no `gc.collect()` or `torch.cuda.empty_cache()` after processing. PyTorch tensors accumulate, causing OOM crashes. Confirmed on docling-serve 1.14.3 / docling 2.80.0. Built-in endpoint `GET /v1/clear/converters` exists.
+**Decision**: Call `GET {docling_serve_url}/v1/clear/converters` from the ingestion pipeline after each document batch completes. Use existing `httpx.AsyncClient` in `DoclingServeClient`.
+**Rationale**: Prevents OOM that crashed the main pipeline. Doesn't kill the service — just flushes cached models. They reload on next request. Minimal latency cost vs. catastrophic failure.
+
+### ADR-044: Re-ingest Old-Format Documents Before Phase 13
+**Date**: 2026-03-16
+**Status**: Accepted (pre-requisite for Phase 13)
+**Context**: `digital_twin_book.json` still has old `map_reduce` format (no `chapters` key, no `native_toc`). `get_chapter_text` tool returns "No chapters available". Phase 12.5 planned re-ingestion (ADR-037) but it was not executed.
+**Decision**: Phase 13 Task 0 — re-ingest `digital_twin_book.pdf`: delete old `summary.json` + ChromaDB data, re-run pipeline through Phase 12 (Docling Serve + chapter extraction).
+**Rationale**: Architect Agent cannot plan courses properly without `get_chapter_text`. Must be fixed before context isolation work.
+

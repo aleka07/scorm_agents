@@ -161,6 +161,9 @@ async def ingest_documents(
                     chapters = split_markdown_by_chapters(full_text)
 
                 doc_extractions[doc_id] = (doc_name, toc_entries, chapters)
+
+            # Clear GPU cache to prevent OOM (ADR-043)
+            await client.clear_converters()
     else:
         # Local CPU path
         converter = create_converter()
