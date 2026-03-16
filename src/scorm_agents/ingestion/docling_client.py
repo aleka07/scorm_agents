@@ -101,7 +101,10 @@ class DoclingServeClient:
 
     async def _poll_until_done(self, task_id: str) -> None:
         """Poll the status endpoint until the task completes or fails."""
+        import asyncio
+
         poll_count = 0
+        poll_interval = 5  # seconds between polls
         while True:
             poll_count += 1
             resp = await self._client.get(
@@ -114,7 +117,8 @@ class DoclingServeClient:
 
             if status == "success":
                 logger.info(
-                    "Docling Serve task %s completed after %d polls", task_id, poll_count
+                    "Docling Serve task %s completed after %d polls (~%ds)",
+                    task_id, poll_count, poll_count * poll_interval,
                 )
                 return
 
@@ -124,13 +128,15 @@ class DoclingServeClient:
                     f"Docling Serve task {task_id} failed: {error_msg}"
                 )
 
-            # Still processing — log progress
-            if poll_count % 2 == 0:
+            # Still processing — log every 6th poll (~30s)
+            if poll_count % 6 == 0:
                 logger.info(
-                    "Docling Serve task %s still processing (poll %d)...",
+                    "Docling Serve task %s still processing (~%ds elapsed)...",
                     task_id,
-                    poll_count,
+                    poll_count * poll_interval,
                 )
+
+            await asyncio.sleep(poll_interval)
 
     async def _fetch_result(
         self, task_id: str, file_path: Path
