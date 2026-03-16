@@ -224,6 +224,46 @@ class TelegramReporter:
             text = self._render()
             asyncio.create_task(self._send_or_edit(text, force=True))
 
+# ── Syllabus display helpers ─────────────────────────────────────────
+
+
+def _pluralize_lessons(n: int) -> str:
+    """Russian pluralization for 'урок/урока/уроков'."""
+    if 11 <= n % 100 <= 14:
+        return "уроков"
+    last = n % 10
+    if last == 1:
+        return "урок"
+    if 2 <= last <= 4:
+        return "урока"
+    return "уроков"
+
+
+def _build_syllabus_compact(structure: "CourseStructure") -> str:
+    """Build compact syllabus view: module titles + lesson counts."""
+    from scorm_agents.architect.schema import CourseStructure as _CS  # noqa: F811
+
+    lines = [f"📋 <b>Структура курса: {structure.title}</b>\n"]
+    if structure.description:
+        lines.append(f"<i>{structure.description}</i>\n")
+    for i, mod in enumerate(structure.modules, 1):
+        lesson_count = len(mod.lessons)
+        word = _pluralize_lessons(lesson_count)
+        lines.append(f"📕 <b>Модуль {i}:</b> {mod.title} ({lesson_count} {word})")
+    total = sum(len(m.lessons) for m in structure.modules)
+    lines.append(f"\n📊 Всего: {total} {_pluralize_lessons(total)}")
+    return "\n".join(lines)
+
+
+def _build_module_detail(mod: "Module", index: int) -> str:
+    """Build detailed view for one module with lessons and objectives."""
+    lines = [f"📕 <b>Модуль {index}: {mod.title}</b>\n"]
+    for j, lesson in enumerate(mod.lessons, 1):
+        lines.append(f"  📝 {j}. {lesson.title}")
+        for obj in lesson.objectives:
+            lines.append(f"      • {obj.text}")
+    return "\n".join(lines)
+
 
 async def run_pipeline_job(
     db: "aiosqlite.Connection",
@@ -345,6 +385,26 @@ async def run_pipeline_job(
         # Save structure
         structure_path = output_dir / "course_structure.json"
         structure_path.write_text(structure.to_json(), encoding="utf-8")
+
+        # --- Syllabus display (non-blocking — pipeline continues) ---
+        try:
+            syllabus_text = _build_syllabus_compact(structure)
+            detail_rows = []
+            for i, mod in enumerate(structure.modules):
+                truncated_title = mod.title[:30]
+                detail_rows.append([types.InlineKeyboardButton(
+                    text=f"📕 Модуль {i+1}: {truncated_title}",
+                    callback_data=f"syllabus_mod_{job_id}_{i}",
+                )])
+            syllabus_kb = types.InlineKeyboardMarkup(inline_keyboard=detail_rows)
+            await bot.send_message(
+                chat_id=chat_id,
+                text=syllabus_text,
+                parse_mode="HTML",
+                reply_markup=syllabus_kb,
+            )
+        except Exception:
+            logger.debug("Failed to send syllabus display", exc_info=True)
 
         # --- Stage 3: Content Generation + Assessment ---
         _check_cancel()

@@ -69,28 +69,54 @@ Output ONLY the JSON block as your final answer — no additional commentary.
 """
 
 
-def build_system_prompt(goals: list[str] | None = None) -> str:
+def build_system_prompt(
+    goals: list[str] | None = None,
+    *,
+    course_hours: float | None = None,
+    num_sections: int | None = None,
+) -> str:
     """Build the architect system prompt, optionally augmented with learning goals.
 
     Args:
         goals: Optional list of user-defined learning goals.
+        course_hours: Optional target duration in hours.
+        num_sections: Optional target number of modules/sections.
 
     Returns:
-        The system prompt string (SYSTEM_PROMPT unchanged when no goals).
+        The system prompt string (SYSTEM_PROMPT unchanged when no goals/constraints).
     """
-    if not goals:
-        return SYSTEM_PROMPT
+    prompt = SYSTEM_PROMPT
 
-    numbered = "\n".join(f"{i}. {g}" for i, g in enumerate(goals, 1))
-    goals_section = (
-        "\n\n## User-Defined Learning Goals\n\n"
-        "The user has specified the following learning goals for this course.\n"
-        "You MUST prioritise these topics when structuring the course:\n\n"
-        f"{numbered}\n\n"
-        "Focus modules and lessons on content that directly addresses these goals.\n"
-        "Filter out document content that is not relevant to these objectives."
-    )
-    return SYSTEM_PROMPT + goals_section
+    if goals:
+        numbered = "\n".join(f"{i}. {g}" for i, g in enumerate(goals, 1))
+        prompt += (
+            "\n\n## User-Defined Learning Goals\n\n"
+            "The user has specified the following learning goals for this course.\n"
+            "You MUST prioritise these topics when structuring the course:\n\n"
+            f"{numbered}\n\n"
+            "Focus modules and lessons on content that directly addresses these goals.\n"
+            "Filter out document content that is not relevant to these objectives."
+        )
+
+    if course_hours is not None or num_sections is not None:
+        lines = ["\n\n## Course Constraints\n"]
+        lines.append("The user has specified the following constraints for this course:")
+        if course_hours is not None:
+            lines.append(f"- Target course duration: {course_hours:g} hours")
+        if num_sections is not None:
+            lines.append(f"- Number of modules/sections: {num_sections}")
+        lines.append("")
+        if num_sections is not None:
+            lines.append(f"You MUST structure the course to have EXACTLY {num_sections} modules.")
+        if course_hours is not None:
+            lines.append(
+                f"Distribute lessons across modules so the total course duration "
+                f"is approximately {course_hours:g} hours."
+            )
+            lines.append("Assume each lesson takes approximately 10-15 minutes of study time.")
+        prompt += "\n".join(lines)
+
+    return prompt
 
 
 async def run_architect(
@@ -99,6 +125,8 @@ async def run_architect(
     doc_ids: list[str] | None = None,
     callbacks: list | None = None,
     goals: list[str] | None = None,
+    course_hours: float | None = None,
+    num_sections: int | None = None,
 ) -> CourseStructure:
     """Run the Architect Agent to explore documents and propose a course structure.
 
@@ -109,6 +137,8 @@ async def run_architect(
         doc_ids: Optional list of doc_ids to scope tools to.
         callbacks: Optional LangChain callbacks (e.g. Langfuse handler).
         goals: Optional user-defined learning goals to inject into the prompt.
+        course_hours: Optional target duration in hours.
+        num_sections: Optional target number of modules/sections.
 
     Returns:
         Proposed CourseStructure.
@@ -119,7 +149,9 @@ async def run_architect(
     llm = create_llm(settings, callbacks=callbacks)
     tools = create_architect_tools(settings, doc_ids=doc_ids)
 
-    prompt = build_system_prompt(goals)
+    prompt = build_system_prompt(
+        goals, course_hours=course_hours, num_sections=num_sections
+    )
 
     agent = create_react_agent(
         model=llm,

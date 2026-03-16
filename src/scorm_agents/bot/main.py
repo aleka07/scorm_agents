@@ -17,6 +17,7 @@ from scorm_agents.bot.handlers.conversation import conversation_router
 from scorm_agents.bot.handlers.global_commands import global_commands_router
 from scorm_agents.bot.handlers.registration import registration_router
 from scorm_agents.bot.handlers.upload import upload_router
+from scorm_agents.bot.handlers.syllabus import syllabus_router
 from scorm_agents.bot.queue import JobQueue
 
 logger = logging.getLogger(__name__)
@@ -66,7 +67,8 @@ async def main() -> None:
     # Global commands FIRST — /start, /menu, /help break out of any FSM state
     dp.include_router(global_commands_router)
     dp.include_router(registration_router)
-    dp.include_router(upload_router)  # BEFORE commands — intercepts create_course
+    dp.include_router(upload_router)  # BEFORE commands — intercepts create_course + config
+    dp.include_router(syllabus_router)  # Syllabus module detail drill-down (no FSM state)
     dp.include_router(admin_router)  # BEFORE commands — admin filter gates access
     dp.include_router(commands_router)
     dp.include_router(conversation_router)  # LAST — catches all free-text
