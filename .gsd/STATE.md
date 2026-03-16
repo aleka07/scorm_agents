@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-16T21:18
-> **Current Phase**: Phase 12.5 complete ✅
-> **Status**: Ready for Phase 13 (/plan 13)
+> **Last Updated**: 2026-03-16T22:38
+> **Current Phase**: Phase 13 planned ✅
+> **Status**: Ready for execution (/execute 13)
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 12.5 — Debug: Reranker Bypass & Re-ingestion (complete)
-- **Status**: 2 plans executed, all verified
+- **Phase**: 13 — RAG Context Isolation (planned ✅)
+- **Status**: Plans created, ready for execution
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,12 +46,14 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 12.5 executed — 2 plans, 1 wave:
-- 12.5.1: Config (reranker_enabled=False, retrieval_top_n=15), _retrieve_and_rerank() if/else cosine-ranked path, conditional health check
-- 12.5.2: 9 tests all pass, full regression 201 passed (1 known pre-existing e2e failure)
+Phase 13 planned — 3 execution plans created from existing RESEARCH.md (ADR-040 to ADR-044):
+- Plan 13.1 (wave 1): Assessment grounding (ADR-040) + Docling cache clear (ADR-043)
+- Plan 13.2 (wave 1): Heading context (ADR-041) + per-lesson doc_id routing (ADR-042)
+- Plan 13.3 (wave 2): 12 targeted tests + full regression
+- Note: Task 13.0 (re-ingestion) is a manual data operation, not in plans
 
 ## Next Steps
-1. `/plan 13` — Plan Phase 13: RAG Context Isolation
+1. `/execute 13` — Execute Phase 13: RAG Context Isolation
 
 ## Blockers
 - None
