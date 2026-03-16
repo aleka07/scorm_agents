@@ -283,4 +283,31 @@
 **Decision**: Phase 12.5 includes re-ingestion of test documents through the Phase 12 pipeline (Docling Serve + chapter extraction). Delete old `summary.json` + ChromaDB data for affected docs, then re-run ingestion.
 **Rationale**: Phase 12 fundamentally changed the summary format (ADR-027: no backward compatibility). Old docs must be re-ingested to use new Architect tools (`get_chapter_text`, structured TOC).
 
+### ADR-036: Cosine-Ranked Retrieval Without Reranker
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: With reranker bypassed (ADR-034), need a ranking strategy for the deduplicated chunks returned by multi-query ChromaDB retrieval.
+**Decision**: Keep `n_results=50` per query (unchanged). Capture ChromaDB `distances` alongside `documents`. During deduplication, keep the **best** (smallest) distance for each unique chunk. After dedup, sort by distance ascending and return top `retrieval_top_n` (default: 15). Single function with if/else in `_retrieve_and_rerank()` (Option A).
+**Rationale**: 50 per query maximizes candidate pool — dedup is cheap. Cosine distance from Qwen3-Embedding-8B (MTEB 70.58) is sufficient for single/few-doc retrieval. Option A minimizes code surface.
+
+### ADR-037: Re-ingestion Strategy — Delete and Re-run
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: Old-format documents (pre-Phase 12) need re-ingestion. Could build a CLI command or do one-time manual cleanup.
+**Decision**: One-time manual operation: delete old ChromaDB data + old `summary.json` for affected doc(s), then re-run the full ingestion pipeline. No new CLI command.
+**Rationale**: Only `digital_twin_book.pdf` needs re-ingestion currently. Building a CLI for a one-time op is overengineering.
+
+### ADR-038: Health Check Shows Reranker as "Disabled"
+**Date**: 2026-03-16
+**Status**: Accepted
+**Context**: `cli.py` health check pings the reranker endpoint. With reranker off by default, the check would fail.
+**Decision**: When `reranker_enabled=false`, show reranker status as "⏭ Disabled" instead of pinging the endpoint.
+**Rationale**: Avoids false alarms in health checks.
+
+### ADR-039: Noise Filtering at Ingestion — Deferred
+**Date**: 2026-03-16
+**Status**: Deferred
+**Context**: DEBUG.md identified book metadata, author bios, and forewords in ChromaDB. Analysis showed only 3/740 chunks (0.4%) are noise.
+**Decision**: Do not add ingestion-level noise filtering in Phase 12.5. Revisit if noise becomes a measurable problem after Phase 13 `doc_id` routing.
+**Rationale**: 0.4% noise rate doesn't justify the complexity. Phase 13's per-lesson doc_id routing will solve the bigger problem (cross-document contamination).
 

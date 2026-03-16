@@ -317,7 +317,7 @@ def health() -> None:
 
 
 async def _health_check() -> None:
-    """Verify all three services are reachable."""
+    """Verify all services are reachable."""
     import httpx
     from scorm_agents.config import get_settings
 
@@ -326,7 +326,6 @@ async def _health_check() -> None:
     services = {
         "LLM": f"{settings.llm_base_url}/models",
         "Embedding": f"{settings.embedding_base_url}/models",
-        "Reranker": f"{settings.reranker_base_url}/models",
     }
 
     async with httpx.AsyncClient(timeout=10.0) as client:
@@ -339,3 +338,17 @@ async def _health_check() -> None:
                 typer.echo(f"✅ {name}: {model_name}")
             except Exception as e:
                 typer.echo(f"❌ {name}: {e}")
+
+        # Reranker: conditional (ADR-038)
+        if settings.reranker_enabled:
+            url = f"{settings.reranker_base_url}/models"
+            try:
+                response = await client.get(url)
+                response.raise_for_status()
+                models = response.json().get("data", [])
+                model_name = models[0]["id"] if models else "unknown"
+                typer.echo(f"✅ Reranker: {model_name}")
+            except Exception as e:
+                typer.echo(f"❌ Reranker: {e}")
+        else:
+            typer.echo("⏭ Reranker: Disabled")

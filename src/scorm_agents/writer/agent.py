@@ -71,7 +71,7 @@ async def _retrieve_and_rerank(
     doc_ids: list[str] | None,
     callbacks: list | None = None,
 ) -> list[str]:
-    """Multi-query retrieval + deduplication + reranking."""
+    """Multi-query retrieval + deduplication + reranking (or cosine-ranked bypass)."""
     embeddings_client = create_embeddings(settings, callbacks=callbacks)
     store = VectorStore(settings)
 
@@ -86,38 +86,60 @@ async def _retrieve_and_rerank(
     # Embed all queries
     query_embeddings = await embeddings_client.aembed_documents(queries)
 
-    # Retrieve chunks for each query
-    all_chunks: dict[str, str] = {}  # text -> text (deduplicate by content)
-    for qe in query_embeddings:
-        results = store.query(
-            query_embeddings=[qe],
-            n_results=50,
-            where=where,
-        )
-        for doc_text in results.get("documents", [[]])[0]:
-            if doc_text and doc_text not in all_chunks:
-                all_chunks[doc_text] = doc_text
+    if settings.reranker_enabled:
+        # --- Reranker path (original behavior) ---
+        all_chunks: dict[str, str] = {}  # text -> text (deduplicate by content)
+        for qe in query_embeddings:
+            results = store.query(
+                query_embeddings=[qe],
+                n_results=50,
+                where=where,
+            )
+            for doc_text in results.get("documents", [[]])[0]:
+                if doc_text and doc_text not in all_chunks:
+                    all_chunks[doc_text] = doc_text
 
-    unique_chunks = list(all_chunks.values())
+        unique_chunks = list(all_chunks.values())
 
-    if not unique_chunks:
-        logger.warning("No chunks retrieved for queries: %s", queries)
-        return []
+        if not unique_chunks:
+            logger.warning("No chunks retrieved for queries: %s", queries)
+            return []
 
-    # Truncate chunks for reranker
-    truncated_chunks = [c[:MAX_CHUNK_CHARS] for c in unique_chunks]
+        # Truncate chunks for reranker
+        truncated_chunks = [c[:MAX_CHUNK_CHARS] for c in unique_chunks]
 
-    # Rerank
-    async with RerankerClient(settings) as reranker:
-        results = await reranker.rerank(
-            query=lesson_title,
-            documents=truncated_chunks,
-            top_n=settings.reranker_top_n,
-        )
+        # Rerank
+        async with RerankerClient(settings) as reranker:
+            results = await reranker.rerank(
+                query=lesson_title,
+                documents=truncated_chunks,
+                top_n=settings.reranker_top_n,
+            )
 
-    # Return the original (non-truncated) chunks in reranked order
-    reranked_chunks = [unique_chunks[r.index] for r in results]
-    return reranked_chunks
+        # Return the original (non-truncated) chunks in reranked order
+        return [unique_chunks[r.index] for r in results]
+    else:
+        # --- Cosine-ranked path (ADR-036) ---
+        best_dist: dict[str, float] = {}  # text -> smallest cosine distance
+        for qe in query_embeddings:
+            results = store.query(
+                query_embeddings=[qe],
+                n_results=50,
+                where=where,
+            )
+            documents = results.get("documents", [[]])[0]
+            distances = results.get("distances", [[]])[0]
+            for doc_text, dist in zip(documents, distances):
+                if doc_text and (doc_text not in best_dist or dist < best_dist[doc_text]):
+                    best_dist[doc_text] = dist
+
+        if not best_dist:
+            logger.warning("No chunks retrieved for queries: %s", queries)
+            return []
+
+        ranked = sorted(best_dist.items(), key=lambda x: x[1])
+        top_n = settings.retrieval_top_n
+        return [text for text, _dist in ranked[:top_n]]
 
 
 async def write_lesson(

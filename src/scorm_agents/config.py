@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     reranker_model: str = "Qwen/Qwen3-Reranker-8B"
     reranker_api_key: str = "EMPTY"
     reranker_top_n: int = 20
+    reranker_enabled: bool = False   # ADR-034 — bypass reranker by default
+    retrieval_top_n: int = 15        # ADR-036 — cosine-ranked top-N when reranker off
 
     # Chunking (HybridChunker)
     chunk_max_tokens: int = 2048
