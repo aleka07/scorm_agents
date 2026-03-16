@@ -150,9 +150,19 @@
 ---
 
 ### Phase 11: Interactive Syllabus Configuration & Editing
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: After document upload, the bot enters an interactive syllabus configuration flow. Step 1: Bot asks the user how they want to configure the course — "🤖 Let AI decide", "✍ I'll configure manually" (answering questions about # modules, # lessons per module, learning goals, target audience, tone, etc.), or "🔄 Mix" (AI proposes, user tweaks). Step 2: Architect Agent generates the syllabus (CourseStructure). Step 3: Bot displays the syllabus as a formatted message and asks: "Approve or edit?" Step 4: User can send natural-language edit requests (e.g., "merge modules 2 and 3", "add a lesson about safety", "remove the last lesson from module 1") — the bot sends the current syllabus + edit request back to the LLM to produce an updated version. Repeat until user approves. Step 5: Approved syllabus proceeds to content generation. This integrates into the existing pipeline between upload and generation — does NOT break the current flow.
 **Depends on**: Phase 10
+
+**Tasks**:
+- [x] 11.1: Syllabus Config FSM + DB schema + upload flow rewiring (wave 1)
+- [x] 11.2: Architect Agent constraints + progressive syllabus display (wave 1)
+- [x] 11.3: Tests + full regression verification (wave 2)
+
+**Verification**:
+- All Phase 11 tests pass (17/17) ✅
+- Full regression: 172 passed, 2 pre-existing failures ✅
+- Zero new failures ✅
 
 ---
 
