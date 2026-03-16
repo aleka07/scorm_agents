@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-16T16:10
-> **Current Phase**: Phase 11 complete ✅
-> **Status**: Ready for next phase
+> **Last Updated**: 2026-03-16T16:25
+> **Current Phase**: Phase 12 planned ✅
+> **Status**: Ready for execution
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 11 — Interactive Syllabus Configuration & Editing (complete)
-- **Status**: Verified ✅
+- **Phase**: 12 — Smart Summarization: Docling TOC & Educational Map-Reduce (planned)
+- **Status**: 3 plans created, ready for /execute 12
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,15 +46,13 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 11 (Interactive Syllabus Configuration & Editing) executed successfully:
-- 3 plans completed across 2 waves, 7 tasks total
-- Plan 11.1: Syllabus Config FSM + DB schema + upload flow rewiring
-- Plan 11.2: Architect constraints + progressive syllabus display
-- Plan 11.3: 17 Phase 11 tests + full regression (172 passed, 0 new failures)
+Phase 12 planned — 3 plans across 2 waves:
+- Plan 12.1 (wave 1): Core summarizer rewrite + TOC extraction + pipeline integration
+- Plan 12.2 (wave 1): Architect tools updated for new summary format
+- Plan 12.3 (wave 2): Phase 12 test suite + full regression
 
 ## Next Steps
-1. `/plan 12` — Plan Phase 12 (Smart Summarization)
-2. `/execute 12` — Execute Phase 12
+1. `/execute 12` — Execute Phase 12 plans
 
 ## Blockers
 - None
