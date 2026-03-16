@@ -61,6 +61,11 @@ def distribute_lessons(state: PipelineState) -> list[Send]:
     for mi, module in enumerate(structure.modules):
         for li, lesson in enumerate(module.lessons):
             objectives = [obj.text for obj in lesson.objectives]
+            # Per-lesson doc_id routing (ADR-042): use lesson-specific IDs if specified
+            lesson_doc_ids = (
+                lesson.source_doc_ids if hasattr(lesson, 'source_doc_ids') and lesson.source_doc_ids
+                else state["doc_ids"]
+            )
             sends.append(
                 Send(
                     "process_lesson",
@@ -72,7 +77,7 @@ def distribute_lessons(state: PipelineState) -> list[Send]:
                         "module_index": mi,
                         "lesson_index": li,
                         "course_title": structure.title,
-                        "doc_ids": state["doc_ids"],
+                        "doc_ids": lesson_doc_ids,
                         "callbacks": state.get("callbacks"),
                     },
                 )

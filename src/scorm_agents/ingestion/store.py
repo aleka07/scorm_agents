@@ -51,6 +51,7 @@ class VectorStore:
         query_embeddings: list[list[float]],
         n_results: int = 50,
         where: dict | None = None,
+        include: list[str] | None = None,
     ) -> dict:
         """Query the collection with embedding vectors.
 
@@ -58,6 +59,8 @@ class VectorStore:
             query_embeddings: Query embedding vectors.
             n_results: Maximum number of results to return.
             where: Optional metadata filter dict.
+            include: Optional list of ChromaDB include fields
+                (e.g. ["documents", "metadatas", "distances"]).
 
         Returns:
             ChromaDB query results dict.
@@ -68,6 +71,8 @@ class VectorStore:
         }
         if where:
             kwargs["where"] = where
+        if include:
+            kwargs["include"] = include
         return self.collection.query(**kwargs)
 
     def has_document(self, doc_id: str) -> bool:

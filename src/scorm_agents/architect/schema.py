@@ -23,6 +23,7 @@ class Lesson:
     title: str
     objectives: list[LearningObjective] = field(default_factory=list)
     description: str = ""
+    source_doc_ids: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -118,6 +119,7 @@ class CourseStructure:
                         title=l.get("title", ""),
                         objectives=objs,
                         description=l.get("description", ""),
+                        source_doc_ids=l.get("source_doc_ids", []),
                     )
                 )
             modules.append(Module(title=m.get("title", ""), lessons=lessons))

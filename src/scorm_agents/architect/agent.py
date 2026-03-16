@@ -59,13 +59,18 @@ After your analysis, output the course structure as a JSON code block:
           "description": "Brief lesson description",
           "objectives": [
             {"text": "Learner will be able to ..."}
-          ]
+          ],
+          "source_doc_ids": ["doc-stem-1"]
         }
       ]
     }
   ]
 }
 ```
+
+For each lesson, optionally include `source_doc_ids` — a list of document IDs \
+(stem names from `list_documents()`) indicating which document(s) this lesson \
+draws from. If a lesson uses all documents, use an empty array `[]`.
 
 Output ONLY the JSON block as your final answer — no additional commentary.
 """

@@ -87,26 +87,36 @@ async def _retrieve_and_rerank(
     query_embeddings = await embeddings_client.aembed_documents(queries)
 
     if settings.reranker_enabled:
-        # --- Reranker path (original behavior) ---
-        all_chunks: dict[str, str] = {}  # text -> text (deduplicate by content)
+        # --- Reranker path (original behavior + heading context ADR-041) ---
+        all_chunks: dict[str, list[str]] = {}  # text -> headings
         for qe in query_embeddings:
             results = store.query(
                 query_embeddings=[qe],
                 n_results=50,
                 where=where,
+                include=["documents", "metadatas", "distances"],
             )
-            for doc_text in results.get("documents", [[]])[0]:
+            for doc_text, meta in zip(
+                results.get("documents", [[]])[0],
+                results.get("metadatas", [[]])[0],
+            ):
                 if doc_text and doc_text not in all_chunks:
-                    all_chunks[doc_text] = doc_text
+                    headings_raw = (meta or {}).get("headings", "[]")
+                    try:
+                        headings = json.loads(headings_raw)
+                    except (json.JSONDecodeError, TypeError):
+                        headings = []
+                    all_chunks[doc_text] = headings
 
-        unique_chunks = list(all_chunks.values())
+        unique_texts = list(all_chunks.keys())
+        all_headings = list(all_chunks.values())
 
-        if not unique_chunks:
+        if not unique_texts:
             logger.warning("No chunks retrieved for queries: %s", queries)
             return []
 
         # Truncate chunks for reranker
-        truncated_chunks = [c[:MAX_CHUNK_CHARS] for c in unique_chunks]
+        truncated_chunks = [c[:MAX_CHUNK_CHARS] for c in unique_texts]
 
         # Rerank
         async with RerankerClient(settings) as reranker:
@@ -116,30 +126,54 @@ async def _retrieve_and_rerank(
                 top_n=settings.reranker_top_n,
             )
 
-        # Return the original (non-truncated) chunks in reranked order
-        return [unique_chunks[r.index] for r in results]
+        # Format with heading context (ADR-041)
+        formatted = []
+        for r in results:
+            text = unique_texts[r.index]
+            headings = all_headings[r.index]
+            if headings:
+                heading_ctx = " > ".join(headings)
+                formatted.append(f"[Контекст: {heading_ctx}]\n{text}")
+            else:
+                formatted.append(text)
+        return formatted
     else:
-        # --- Cosine-ranked path (ADR-036) ---
-        best_dist: dict[str, float] = {}  # text -> smallest cosine distance
+        # --- Cosine-ranked path (ADR-036 + heading context ADR-041) ---
+        # text -> (best_distance, headings_list)
+        best_chunks: dict[str, tuple[float, list[str]]] = {}
         for qe in query_embeddings:
             results = store.query(
                 query_embeddings=[qe],
                 n_results=50,
                 where=where,
+                include=["documents", "metadatas", "distances"],
             )
             documents = results.get("documents", [[]])[0]
             distances = results.get("distances", [[]])[0]
-            for doc_text, dist in zip(documents, distances):
-                if doc_text and (doc_text not in best_dist or dist < best_dist[doc_text]):
-                    best_dist[doc_text] = dist
+            metadatas = results.get("metadatas", [[]])[0]
+            for doc_text, dist, meta in zip(documents, distances, metadatas):
+                if doc_text and (doc_text not in best_chunks or dist < best_chunks[doc_text][0]):
+                    headings_raw = (meta or {}).get("headings", "[]")
+                    try:
+                        headings = json.loads(headings_raw)
+                    except (json.JSONDecodeError, TypeError):
+                        headings = []
+                    best_chunks[doc_text] = (dist, headings)
 
-        if not best_dist:
+        if not best_chunks:
             logger.warning("No chunks retrieved for queries: %s", queries)
             return []
 
-        ranked = sorted(best_dist.items(), key=lambda x: x[1])
+        ranked = sorted(best_chunks.items(), key=lambda x: x[1][0])
         top_n = settings.retrieval_top_n
-        return [text for text, _dist in ranked[:top_n]]
+        formatted = []
+        for text, (_dist, headings) in ranked[:top_n]:
+            if headings:
+                heading_ctx = " > ".join(headings)
+                formatted.append(f"[Контекст: {heading_ctx}]\n{text}")
+            else:
+                formatted.append(text)
+        return formatted
 
 
 async def write_lesson(
