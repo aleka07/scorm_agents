@@ -233,3 +233,35 @@
 **Decision**: Add `get_chapter_text(doc_id, chapter_title)` tool to Architect Agent. Returns the full markdown of a specific chapter (~3-7k tokens). Chapters are stored as individual `.md` files during ingestion, split from the full DoclingDocument markdown by H1 headings.
 **Rationale**: Architect is a ReAct agent — it can decide which chapters to read in full based on the TOC and educational profile. This replaces the need for the summarizer to process every chapter via LLM. Moves deep reading from batch processing (summarizer) to on-demand (Architect).
 
+---
+
+## Phase 13 Discussion Decisions
+
+### ADR-030: Per-Lesson doc_id Routing via Architect
+**Date**: 2026-03-16
+**Status**: Accepted (revised after discussion)
+**Context**: Users can upload multiple documents on different topics (e.g., SQL book + HR manual). Without per-lesson filtering, Writer Agent searches ALL docs and reranker may pick irrelevant chunks.
+**Decision**: Add `source_doc_ids: list[str]` to `Lesson` schema. Architect Agent specifies which document(s) each lesson draws from. Pipeline passes per-lesson doc_ids to Writer Agent instead of global doc_ids.
+**Rationale**: With doc_id filtering, reranked chunks are guaranteed to come from the relevant document(s). Combined with heading context (ADR-033), this dramatically reduces noise for multi-doc courses.
+
+### ADR-031: No Structured Outputs (Pydantic with_structured_output) — Deferred
+**Date**: 2026-03-16
+**Status**: Deferred
+**Context**: Phase 13 ROADMAP included using `llm.with_structured_output()` for Assessment and Architect JSON. This requires vLLM's `guided_json` / `tool_choice` support with Qwen3.5-122B. Not tested.
+**Decision**: Skip structured outputs in Phase 13. Keep current JSON parsing (manual `json.loads()` + fence stripping + retry). Can revisit after testing Qwen structured output compatibility with vLLM.
+**Rationale**: Risk of breaking working pipeline for untested feature. Current JSON parsing with retry is reliable enough. Structured outputs can be a separate future phase after empirical validation.
+
+### ADR-032: Reranker top_n Default 15, Configurable via Env
+**Date**: 2026-03-16
+**Status**: Accepted (revised: 8 → 15)
+**Context**: Current `reranker_top_n=20` sends ~40K tokens of context to Writer LLM. 8 was considered but may be too few for broad topics. With per-lesson doc_id filtering (ADR-030), chunks are already more focused.
+**Decision**: Change default from 20 to 15. Keep configurable via `SCORM_RERANKER_TOP_N` environment variable (already works via pydantic-settings).
+**Rationale**: 15 chunks (~30K tokens) from the **right document** (via doc_id filter) is better than 20 chunks from all docs. Sweet spot between focus and coverage.
+
+### ADR-033: Split Phase 13 Into Independent Tasks
+**Date**: 2026-03-16
+**Status**: Accepted (revised scope)
+**Context**: Phase 13 combines multiple tasks. Each is independent and testable separately.
+**Decision**: Split into independent plans within Phase 13. Four tasks: (1) assessment grounding in lesson text only, (2) reranker_top_n 20→15, (3) heading context in reranked chunks, (4) per-lesson doc_id routing via Architect. Structured outputs deferred (ADR-031).
+**Rationale**: Smaller tasks = easier to test, debug, and verify. Each change can be verified in isolation.
+

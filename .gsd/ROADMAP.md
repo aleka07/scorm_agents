@@ -12,12 +12,12 @@
 - [ ] Educational Map-Reduce summarization — split by chapters (H1), extract concepts/skills/terms per chapter, then reduce to global educational profile
 - [ ] Structured JSON summary output — `summary.json` with `native_toc`, `educational_summary` (target_audience, core_topics, extractable_skills)
 - [ ] Assessment grounded in lesson text only — remove raw source_chunks from assessment prompt
-- [ ] ChromaDB metadata filtering by doc_id — architect passes doc_id to lesson generation
-- [ ] Reranker top_n reduced from 20 to 8 — focused LLM context
+- [ ] Per-lesson doc_id routing — Architect specifies source_doc_ids per lesson, Writer filters ChromaDB accordingly
+- [ ] Reranker top_n reduced from 20 to 15 (default, configurable via env) — focused LLM context
 - [ ] Heading context in reranked chunks — `[Контекст: {headings}]\n{text}` format
 
 ## Nice-to-Haves
-- [ ] Structured Outputs (Pydantic schemas) for assessment and architect JSON
+- [ ] Structured Outputs (Pydantic schemas) for assessment and architect JSON — deferred (ADR-031), needs vLLM/Qwen testing first
 - [ ] Markdown export from Docling for summarization instead of joining chunks
 - [ ] Kazakh language interface improvements
 
@@ -185,22 +185,15 @@
 
 ### Phase 13: RAG Context Isolation
 **Status**: ⬜ Not Started
-**Objective**: Fix context leakage that causes hallucinated test questions and diluted lesson content. (1) Assessment grounded in lesson text only — remove raw `source_chunks` from the assessment generator prompt; feed only the generated `LessonContent.markdown` so 100% of test questions have answers in the lecture. (2) ChromaDB metadata filtering by doc_id — Architect Agent passes the source doc_id to `process_lesson`, which filters `collection.query(where={"doc_id": target_doc_id})`. (3) Reduce reranker_top_n from 20 to 8 — the LLM stops spreading attention over 40K tokens of loosely-related context. (4) Heading context in chunks — format reranked chunks as `[Контекст: {chunk.metadata.headings}]\n{chunk.text}` before sending to the LLM.
+**Objective**: Fix context leakage and improve retrieval precision for lesson content and assessment generation. Four independent tasks (ADR-033): (1) Assessment grounded in lesson text only — remove raw `source_chunks` from the assessment generator prompt; feed only the generated `LessonContent.markdown` so 100% of test questions have answers in the lecture. (2) Reduce reranker_top_n from 20 to 15 (ADR-032) — focused context from the right document; configurable via `SCORM_RERANKER_TOP_N` env var. (3) Heading context in chunks — format reranked chunks as `[Контекст: {chunk.metadata.headings}]\n{chunk.text}` before sending to Writer LLM. (4) Per-lesson doc_id routing (ADR-030) — add `source_doc_ids` to Lesson schema, Architect specifies which document(s) each lesson draws from, pipeline passes per-lesson doc_ids to Writer Agent. Structured outputs deferred (ADR-031).
 **Depends on**: Phase 12
 
 ---
 
-### Phase 14: Large PDF Handling & Reliability
-**Status**: ⬜ Not Started
-**Objective**: Ensure the pipeline handles 400+ page documents without breaking. (1) Safe Map-Reduce splitting — replace blind `text[:200000]` slicing with chunk-boundary-aware batching that groups complete chunks until a token budget is reached. (2) Structured Outputs for JSON — use Pydantic schemas with LangChain's `with_structured_output()` for assessment generation and architect course structure, eliminating all JSON parse failures from missing commas, quotes, or fields. (3) Comprehensive test suite for all v3.0 changes. (4) Full regression verification — all existing 128+ tests pass.
-**Depends on**: Phase 13
-
----
-
-### Phase 15: V3.0 Verification & Launch
+### Phase 14: V3.0 Verification & Launch
 **Status**: ⬜ Not Started
 **Objective**: End-to-end verification of the complete v3.0 pipeline. (1) Upload a 400+ page PDF and verify: Docling TOC extracted correctly, educational summary generated, syllabus proposed and editable. (2) Edit syllabus via natural language and verify structure updates. (3) Generate course and verify: assessments test only lesson content, no off-topic questions. (4) Full regression: all tests pass. (5) Deploy via systemd service and verify auto-restart, journal logging.
-**Depends on**: Phase 14
+**Depends on**: Phase 13
 
 ---
 
