@@ -51,6 +51,7 @@ class TestCosineRankedRetrieval:
         mock_query_result = {
             "documents": [["chunk_A", "chunk_B", "chunk_C", "chunk_D", "chunk_E"]],
             "distances": [[0.3, 0.1, 0.5, 0.2, 0.4]],
+            "metadatas": [[{"headings": "[]"}, {"headings": "[]"}, {"headings": "[]"}, {"headings": "[]"}, {"headings": "[]"}]],
         }
 
         mock_store = MagicMock()
@@ -79,11 +80,13 @@ class TestCosineRankedRetrieval:
         result1 = {
             "documents": [["chunk_A", "chunk_B"]],
             "distances": [[0.5, 0.2]],
+            "metadatas": [[{"headings": "[]"}, {"headings": "[]"}]],
         }
         # Query 2: chunk_A at distance 0.3 (better), chunk_C at 0.1
         result2 = {
             "documents": [["chunk_A", "chunk_C"]],
             "distances": [[0.3, 0.1]],
+            "metadatas": [[{"headings": "[]"}, {"headings": "[]"}]],
         }
 
         mock_store = MagicMock()
@@ -140,6 +143,7 @@ class TestRerankerEnabledPath:
         mock_query_result = {
             "documents": [["chunk_X", "chunk_Y", "chunk_Z"]],
             "distances": [[0.1, 0.2, 0.3]],
+            "metadatas": [[{"headings": "[]"}, {"headings": "[]"}, {"headings": "[]"}]],
         }
 
         mock_store = MagicMock()
