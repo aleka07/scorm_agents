@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-16T17:15
-> **Current Phase**: Phase 12 complete ✅
-> **Status**: Ready for Phase 13
+> **Last Updated**: 2026-03-16T17:55
+> **Current Phase**: Phase 13 planned ✅
+> **Status**: Ready for execution
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 12 — Smart Summarization (completed)
-- **Status**: Verified ✅
+- **Phase**: 13 — RAG Context Isolation (planned, 3 plans / 2 waves)
+- **Status**: Plans created, awaiting execution
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,15 +46,14 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 12 (Smart Summarization) executed successfully:
-- 3 plans, 7 tasks completed across 2 waves
-- Plan 12.1: DoclingServeClient `include_converted_doc=true` + chapter_extractor.py
-- Plan 12.2: Summarizer rewrite (Hybrid B+C EducationalProfile) + pipeline integration + architect tools (5 tools)
-- Plan 12.3: 19 Phase 12 tests + full regression (192 passed, 0 new failures)
+Phase 13 (RAG Context Isolation) planned:
+- 3 plans created across 2 waves
+- Plan 13.1: Assessment grounding (remove source_chunks from prompt) + reranker_top_n 20→15 (wave 1)
+- Plan 13.2: Heading context in reranked chunks + per-lesson doc_id routing via Architect (wave 1)
+- Plan 13.3: 12 Phase 13 tests + full regression (wave 2)
 
 ## Next Steps
-1. `/plan 13` — Plan Phase 13 (RAG Context Isolation)
-2. `/execute 13` — Execute Phase 13
+1. `/execute 13` — Execute Phase 13
 
 ## Blockers
 - None
