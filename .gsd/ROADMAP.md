@@ -189,10 +189,13 @@
 **Depends on**: Phase 12
 
 **Tasks**:
-- [ ] TBD (run /plan 12.5 to create)
+- [ ] 12.5.1: Config (`reranker_enabled`, `retrieval_top_n`) + `_retrieve_and_rerank()` if/else + health check (wave 1)
+- [ ] 12.5.2: Tests (9 tests) + full regression (wave 1)
 
 **Verification**:
-- TBD
+- All Phase 12.5 tests pass (9/9)
+- Full regression: zero new failures
+- Health check shows "⏭ Reranker: Disabled" when off
 
 ---
 
