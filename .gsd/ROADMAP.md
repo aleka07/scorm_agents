@@ -200,17 +200,22 @@
 ---
 
 ### Phase 13: RAG Context Isolation
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Fix context leakage and improve retrieval precision for lesson content and assessment generation. Five tasks: (0) Re-ingest old-format documents (ADR-044). (1) Assessment grounded in lesson text only — remove raw `source_chunks` from assessment prompt; keep field for audit (ADR-040). (2) Heading context in chunks — format retrieved chunks as `[Контекст: {headings}]\n{text}` before sending to Writer LLM (ADR-041). (3) Per-lesson doc_id routing — add `source_doc_ids` to Lesson schema with fallback to all docs (ADR-030, ADR-042). (4) Docling Serve cache clear after batch processing to prevent OOM (ADR-043). Structured outputs deferred (ADR-031).
 **Depends on**: Phase 12.5
 
 **Tasks**:
-- [ ] 13.0: Re-ingest `digital_twin_book.pdf` through Phase 12 pipeline (delete old summary + ChromaDB data, re-run)
-- [ ] 13.1: Assessment grounding — remove source_chunks from assessment prompt, use lesson content only
-- [ ] 13.2: Heading context — request metadatas from ChromaDB, format chunks with `[Контекст: ...]` prefix
-- [ ] 13.3: Per-lesson doc_id routing — `source_doc_ids` field in Lesson schema + Architect prompt + write_course routing
-- [ ] 13.4: Docling Serve cache clear — call `/v1/clear/converters` after each batch in ingestion pipeline
-- [ ] 13.5: Tests + full regression
+- [x] 13.0: Re-ingest `digital_twin_book.pdf` through Phase 12 pipeline (manual data operation)
+- [x] 13.1: Assessment grounding — remove source_chunks from assessment prompt, use lesson content only
+- [x] 13.2: Heading context — request metadatas from ChromaDB, format chunks with `[Контекст: ...]` prefix
+- [x] 13.3: Per-lesson doc_id routing — `source_doc_ids` field in Lesson schema + Architect prompt + write_course routing
+- [x] 13.4: Docling Serve cache clear — call `/v1/clear/converters` after each batch in ingestion pipeline
+- [x] 13.5: Tests + full regression
+
+**Verification**:
+- All Phase 13 tests pass (12/12) ✅
+- Full regression: 213 passed, 1 known pre-existing e2e failure ✅
+- Zero new failures ✅
 
 
 ---

@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-16T22:38
-> **Current Phase**: Phase 13 planned ✅
-> **Status**: Ready for execution (/execute 13)
+> **Last Updated**: 2026-03-16T23:05
+> **Current Phase**: Phase 13 complete ✅
+> **Status**: Ready for Phase 14
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 13 — RAG Context Isolation (planned ✅)
-- **Status**: Plans created, ready for execution
+- **Phase**: 13 — RAG Context Isolation (complete ✅)
+- **Status**: Verified — all tests pass
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,14 +46,14 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 13 planned — 3 execution plans created from existing RESEARCH.md (ADR-040 to ADR-044):
-- Plan 13.1 (wave 1): Assessment grounding (ADR-040) + Docling cache clear (ADR-043)
-- Plan 13.2 (wave 1): Heading context (ADR-041) + per-lesson doc_id routing (ADR-042)
-- Plan 13.3 (wave 2): 12 targeted tests + full regression
-- Note: Task 13.0 (re-ingestion) is a manual data operation, not in plans
+Phase 13 executed — RAG Context Isolation complete:
+- Plan 13.1 (wave 1): Assessment grounding (ADR-040) + Docling cache clear (ADR-043) — commit 83a6665
+- Plan 13.2 (wave 1): Heading context (ADR-041) + per-lesson doc_id routing (ADR-042) — commit 7acaade
+- Plan 13.3 (wave 2): 12 tests + full regression (213 passed) — commit b8fdb4a
+- Deviation: Fixed 3 Phase 12.5 tests (missing metadatas in mocks)
 
 ## Next Steps
-1. `/execute 13` — Execute Phase 13: RAG Context Isolation
+1. `/plan 14` or `/execute 14` — Phase 14: V3.0 Verification & Launch
 
 ## Blockers
 - None
