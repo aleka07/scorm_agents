@@ -70,10 +70,11 @@
 - Set `max_iterations` limit in LangGraph `create_react_agent()`
 - Add call-count guard in `get_chapter_text` implementation (max 2 per session)
 
-**7B — Writer as Agent (agentic retrieval):**
-- Convert Writer from deterministic pipeline (`_generate_queries → embed → ChromaDB → rerank → generate`) into a LangGraph ReAct agent that can iteratively search, evaluate chunk quality, and request more context before writing
-- Give Writer its own tools: `search_for_content(query)`, `get_section_detail(doc_id, heading)`, `write_lesson_draft(sources)`
-- Agent loop: search → evaluate relevance → optionally dig deeper → write
+**7B — Hybrid retrieval for Writer (vector + chapter text):**
+- After vector search, extract top headings from chunk metadata
+- Auto-fetch full section text via `get_chapter_text` for top-3 headings (deterministic, no agent loop)
+- Combine: full sections (context) + ranked chunks (precision) → feed to LLM
+- Fallback plan: if deterministic hybrid isn't enough, evolve into full ReAct Writer agent
 
 **Depends on**: Phase 6
 
