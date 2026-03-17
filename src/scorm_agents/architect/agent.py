@@ -7,6 +7,7 @@ import re
 from typing import Callable
 
 from langchain_core.messages import HumanMessage
+from langgraph.errors import GraphRecursionError
 from langgraph.prebuilt import create_react_agent
 
 from scorm_agents.architect.schema import CourseStructure
@@ -192,11 +193,20 @@ async def run_architect(
     else:
         human_content = "Explore the documents and design a course structure."
 
-    config = {"callbacks": callbacks} if callbacks else {}
-    result = await agent.ainvoke(
-        {"messages": [HumanMessage(content=human_content)]},
-        config=config,
-    )
+    config = {"callbacks": callbacks, "recursion_limit": settings.architect_recursion_limit} if callbacks else {"recursion_limit": settings.architect_recursion_limit}
+    try:
+        result = await agent.ainvoke(
+            {"messages": [HumanMessage(content=human_content)]},
+            config=config,
+        )
+    except GraphRecursionError as e:
+        raise ValueError(
+            f"Architect exceeded iteration limit "
+            f"({settings.architect_recursion_limit} steps). "
+            f"The agent may be reading documents exhaustively. "
+            f"Consider increasing architect_recursion_limit or "
+            f"reviewing the agent's search strategy."
+        ) from e
 
     # Extract messages and call on_message for progress
     messages = result.get("messages", [])

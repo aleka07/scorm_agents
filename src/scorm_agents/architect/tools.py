@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from pathlib import Path
 
 from langchain_core.tools import tool
@@ -36,6 +37,10 @@ def create_architect_tools(
     store = VectorStore(settings)
     embeddings_client = create_embeddings(settings)
     scope = set(doc_ids) if doc_ids else None
+
+    # Per-document chapter-read counter (ADR-050)
+    chapter_read_counts: dict[str, int] = defaultdict(int)
+    max_chapters = settings.architect_max_chapters_per_doc
 
     @tool
     def list_documents() -> str:
@@ -142,6 +147,15 @@ def create_architect_tools(
         """
         if scope and doc_id not in scope:
             return f"Document '{doc_id}' is not in the current document scope."
+
+        # Per-document chapter-read guard (ADR-050)
+        if chapter_read_counts[doc_id] >= max_chapters:
+            return (
+                f"⚠️ Limit reached: You have already read {max_chapters} chapters "
+                f"from document '{doc_id}'. Use search_documents(query, doc_id='{doc_id}') "
+                f"to find specific information instead."
+            )
+        chapter_read_counts[doc_id] += 1
 
         # Find the summary JSON for this doc
         for fp in summaries_dir.glob("*.json"):
