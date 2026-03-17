@@ -350,3 +350,20 @@
 **Decision**: Phase 13 Task 0 — re-ingest `digital_twin_book.pdf`: delete old `summary.json` + ChromaDB data, re-run pipeline through Phase 12 (Docling Serve + chapter extraction).
 **Rationale**: Architect Agent cannot plan courses properly without `get_chapter_text`. Must be fixed before context isolation work.
 
+### ADR-045: Native TOC Extraction — 3-Tier Fallback with Chunk Headings
+**Date**: 2026-03-17
+**Status**: Accepted (bugfix)
+**Context**: `extract_native_toc` always returned `[]` for all documents. Root cause: (1) the function parsed raw JSON dicts with guessed field names (`type == "heading"`), but real Docling Serve returns typed `DoclingDocument` JSON with `$ref` pointers and `label == "section_header"`, (2) even with corrected parsing, Docling's layout model doesn't classify headings as `SectionHeaderItem` for many PDFs (no structural PDF heading tags). However, the `HybridChunker` does extract heading context — 306/307 chunks had headings in metadata.
+**Decision**: 3-tier fallback in `extract_native_toc`:
+  1. **DoclingDocument API** — `model_validate(json)` → `iterate_items()` → collect `SectionHeaderItem`/`TitleItem`
+  2. **Raw JSON parsing** — check `texts[].label in ("section_header", "title")`
+  3. **Chunk headings** — deduplicated top-level headings from `HybridChunker` metadata
+Also: `get_document_toc` falls back to `chapters` map when `native_toc` is empty; `get_chapter_text` has fuzzy substring matching.
+**Rationale**: Tests used fake JSON that didn't match real Docling output — bug was hidden. Chunk headings are the most reliable source since `HybridChunker` always extracts hierarchical context regardless of PDF structure quality.
+
+### ADR-046: Unified TOC Extraction — Remove Duplicate Local Path
+**Date**: 2026-03-17
+**Status**: Accepted
+**Context**: `pipeline.py` had two separate functions: `extract_native_toc` (for remote JSON) and `_extract_toc_from_local_doc` (for local `DoclingDocument` objects). Both were broken differently.
+**Decision**: Remove `_extract_toc_from_local_doc`. Local path converts `result.document.model_dump()` and calls the same `extract_native_toc`. One function, one codepath.
+**Rationale**: DRY. Avoids having two broken implementations when one correct one suffices.

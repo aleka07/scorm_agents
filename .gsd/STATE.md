@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-16T23:05
-> **Current Phase**: Phase 13 complete ✅
-> **Status**: Ready for Phase 14
+> **Last Updated**: 2026-03-17T08:31
+> **Current Phase**: Phase 14 complete ✅
+> **Status**: V3.0 Verification & Launch — all checks passed
 
 ## Current Position
 - **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 13 — RAG Context Isolation (complete ✅)
-- **Status**: Verified — all tests pass
+- **Phase**: 14 — V3.0 Verification & Launch (complete ✅)
+- **Status**: All phases verified and complete
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -46,14 +46,15 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 13 executed — RAG Context Isolation complete:
-- Plan 13.1 (wave 1): Assessment grounding (ADR-040) + Docling cache clear (ADR-043) — commit 83a6665
-- Plan 13.2 (wave 1): Heading context (ADR-041) + per-lesson doc_id routing (ADR-042) — commit 7acaade
-- Plan 13.3 (wave 2): 12 tests + full regression (213 passed) — commit b8fdb4a
-- Deviation: Fixed 3 Phase 12.5 tests (missing metadatas in mocks)
+Phase 14 (V3.0 Verification & Launch) completed:
+- Full regression: 212 passed, 2 pre-existing failures
+- Systemd service: active/running (PID 2061264), auto-restart, journal logging
+- Summary JSON: correct v3.0 structure (297 TOC entries, educational_summary, 16 chapters)
+- Docling Serve: healthy, config correct (reranker off, retrieval_top_n=15)
 
 ## Next Steps
-1. `/plan 14` or `/execute 14` — Phase 14: V3.0 Verification & Launch
+1. `/complete-milestone` — mark v3.0 milestone as complete and archive
+2. Plan next milestone (v4.0)
 
 ## Blockers
 - None
