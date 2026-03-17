@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T14:16
-> **Current Phase**: Phase 1 — Not started
-> **Status**: v4.0 milestone planned — ready for `/plan 1`
+> **Last Updated**: 2026-03-17T14:32
+> **Current Phase**: Phase 1 — Planning complete
+> **Status**: Plans created — ready for `/execute 1`
 
 ## Current Position
 - **Milestone**: v4.0 — RAG Quality Overhaul
-- **Phase**: Not started
-- **Status**: Milestone planned, phases defined
+- **Phase**: 1 — Critical RAG Fixes
+- **Status**: Planning complete, 2 plans created (wave 1)
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -47,5 +47,6 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-v4.0 milestone created based on RAG pipeline audit and hierarchical summarization proposal.
-Phases: Critical RAG Fixes → Retrieval Tuning → Hierarchical Summarization → Architect-Writer Integration → Per-Document Filtering → Re-Ingest & Regression.
+Phase 1 planned. 2 plans created:
+- Plan 1.1: Heading prepend in remote path + chunk_max_tokens 2048→512
+- Plan 1.2: Multilingual query generation + test suite (7 tests)
