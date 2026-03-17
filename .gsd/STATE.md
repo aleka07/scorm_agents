@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T08:33
-> **Current Phase**: Between milestones
-> **Status**: v3.0 milestone complete ✅ — ready for next milestone
+> **Last Updated**: 2026-03-17T14:16
+> **Current Phase**: Phase 1 — Not started
+> **Status**: v4.0 milestone planned — ready for `/plan 1`
 
 ## Current Position
-- **Milestone**: v3.0 complete — no active milestone
-- **Phase**: None — milestone archived
-- **Status**: Ready for `/new-milestone` to define v4.0
+- **Milestone**: v4.0 — RAG Quality Overhaul
+- **Phase**: Not started
+- **Status**: Milestone planned, phases defined
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -47,14 +47,5 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-v3.0 milestone completed and archived:
-- 12 phases (7–14, 16, plus hotfixes) — all verified ✅
-- 90 commits, 225 files changed, 18,565 lines added
-- 212 tests passing, 2 pre-existing failures
-- Systemd service running, Docling Serve healthy
-
-## Next Steps
-1. `/new-milestone` — define v4.0 scope and phases
-
-## Blockers
-- None
+v4.0 milestone created based on RAG pipeline audit and hierarchical summarization proposal.
+Phases: Critical RAG Fixes → Retrieval Tuning → Hierarchical Summarization → Architect-Writer Integration → Per-Document Filtering → Re-Ingest & Regression.

@@ -1,27 +1,59 @@
 # ROADMAP.md
 
-> **Current Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-> **Goal**: Transform the SCORM pipeline from a basic summarize-and-generate tool into an intelligent, production-ready system: (1) package the bot as a background service, (2) let users interactively configure and edit the course syllabus before generation, (3) replace naive summarization with Docling-native TOC extraction + educational Map-Reduce, (4) isolate RAG context so tests match lessons and searches target the right document, (5) handle 400+ page PDFs without splitting mid-sentence.
-> **Previous Milestone**: v2.0 — Telegram Bot Client ✅ Complete (2026-03-12)
+> **Current Milestone**: v4.0 — RAG Quality Overhaul
+> **Goal**: Fix all retrieval quality issues identified in the pipeline audit, implement hierarchical summarization, and add per-document filtering — bringing RAG precision from ~7% to 90%+.
+> **Previous Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus ✅ Complete (2026-03-17)
 
 ## Must-Haves
-- [ ] systemd service unit for running the bot as a background daemon (auto-restart, journal logging)
-- [ ] Interactive syllabus configuration — user answers questions about course preferences (# modules, # lessons, learning goals) or lets AI decide
-- [ ] Syllabus review & natural-language editing — user sees the generated syllabus and can request changes in free text before generation starts
-- [ ] Docling-native TOC extraction — hierarchical headings from DoclingDocument, no LLM hallucination
-- [ ] Educational Map-Reduce summarization — split by chapters (H1), extract concepts/skills/terms per chapter, then reduce to global educational profile
-- [ ] Structured JSON summary output — `summary.json` with `native_toc`, `educational_summary` (target_audience, core_topics, extractable_skills)
-- [ ] Assessment grounded in lesson text only — remove raw source_chunks from assessment prompt
-- [ ] Per-lesson doc_id routing — Architect specifies source_doc_ids per lesson, Writer filters ChromaDB accordingly
-- [ ] Reranker top_n reduced from 20 to 15 (default, configurable via env) — focused LLM context
-- [ ] Heading context in reranked chunks — `[Контекст: {headings}]\n{text}` format
+- [ ] Heading prepend in remote (Docling Serve) path — parity with local chunker
+- [ ] `chunk_max_tokens` reduced from 2048 → 512
+- [ ] Multilingual query generation (match document language)
+- [ ] Similarity threshold for retrieval (drop low-quality chunks)
+- [ ] Reduce `n_results` per query from 50 → 15
+- [ ] Writer citation format `[Источник N]` for traceability
+- [ ] Config cleanup: consistent top-N, temperature 0.3 for writer
+- [ ] Full source_chunks stored (no 500-char truncation)
+- [ ] Hierarchical summarization (Map-Reduce by heading groups → educational profile)
+- [ ] Architect → Writer heading pass-through (`relevant_headings` field in Lesson)
+- [ ] Per-document filtering (`doc_id` routing in ChromaDB `where` clause)
+- [ ] Incremental ingest (skip already-indexed docs, add new ones only)
+- [ ] Re-ingest all documents after fixes + end-to-end regression test
 
 ## Nice-to-Haves
-- [ ] Structured Outputs (Pydantic schemas) for assessment and architect JSON — deferred (ADR-031), needs vLLM/Qwen testing first
+- [ ] Heading summaries saved as JSON index for future query expansion
 - [ ] Markdown export from Docling for summarization instead of joining chunks
-- [ ] Kazakh language interface improvements
+- [ ] Structured Outputs (Pydantic schemas) for assessment and architect JSON
 
 ## Phases
 
-*No active phases. Run `/new-milestone` to define v4.0.*
+### Phase 1: Critical RAG Fixes
+**Status**: ⬜ Not Started
+**Objective**: Fix the 3 issues causing ~90% of retrieval degradation — heading prepend in remote path, chunk size reduction to 512, and multilingual query generation.
 
+**Source**: [rag_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/rag_pipeline_audit.md) — Issues #1, #2, #3
+
+### Phase 2: Retrieval Quality Tuning
+**Status**: ⬜ Not Started
+**Objective**: Add similarity threshold, reduce n_results to 15, add citation format, store full source_chunks, cleanup config (temperature 0.3, consistent top-N).
+
+**Source**: [rag_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/rag_pipeline_audit.md) — Issues #4, #5, #7, #8 + [full_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/full_pipeline_audit.md) — Issues #11, #13
+
+### Phase 3: Hierarchical Summarization
+**Status**: ⬜ Not Started
+**Objective**: Replace naive TOC+intro summarizer with Map-Reduce: group chunks by heading → per-heading LLM summary (parallel) → reduce to global educational profile. Save heading summaries JSON for future use.
+
+**Source**: [hierarchical_summarization_proposal.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/hierarchical_summarization_proposal.md)
+
+### Phase 4: Architect–Writer Integration
+**Status**: ⬜ Not Started
+**Objective**: Add `relevant_headings: list[str]` to Lesson schema. Architect populates it during course planning. Writer uses headings for metadata filtering in ChromaDB queries, narrowing search to relevant sections.
+
+**Source**: [full_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/full_pipeline_audit.md) — Issue #6
+
+### Phase 5: Per-Document Filtering
+**Status**: ⬜ Not Started
+**Objective**: Implement `doc_id` routing so retrieval searches only among chunks from the uploaded documents for the current course. Support incremental ingest — skip already-indexed docs, add only new ones.
+
+### Phase 6: Re-Ingest & Regression
+**Status**: ⬜ Not Started
+**Objective**: `store.reset()`, re-ingest all test documents with fixed pipeline. Run end-to-end quality test comparing against Docling_test baseline results to validate precision improvement from ~7% to 90%+.
