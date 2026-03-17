@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     llm_base_url: str = "http://localhost:8000/v1"
     llm_model: str = "Qwen3.5-122B-A10B-NVFP4"
     llm_api_key: str = "EMPTY"
-    llm_temperature: float = 0.7
+    llm_temperature: float = 0.3
     llm_max_tokens: int = 8192
     llm_enable_thinking: bool = False  # ADR-010
     llm_timeout: float = 18000.0  # seconds — 30 min, pipeline generation can be very long
@@ -35,9 +35,11 @@ class Settings(BaseSettings):
     reranker_base_url: str = "http://localhost:8002/v1"
     reranker_model: str = "Qwen/Qwen3-Reranker-8B"
     reranker_api_key: str = "EMPTY"
-    reranker_top_n: int = 20
+    reranker_top_n: int = 10
     reranker_enabled: bool = False   # ADR-034 — bypass reranker by default
-    retrieval_top_n: int = 15        # ADR-036 — cosine-ranked top-N when reranker off
+    retrieval_top_n: int = 10        # ADR-036 — cosine-ranked top-N when reranker off
+    retrieval_similarity_threshold: float = 0.45  # ADR-P2 — max cosine distance (1-similarity); chunks above this are filtered
+    retrieval_n_results: int = 15    # ADR-P2 — per-query ChromaDB results limit
 
     # Chunking (HybridChunker)
     chunk_max_tokens: int = 512

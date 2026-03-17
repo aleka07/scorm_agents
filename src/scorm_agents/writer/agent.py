@@ -94,7 +94,7 @@ async def _retrieve_and_rerank(
         for qe in query_embeddings:
             results = store.query(
                 query_embeddings=[qe],
-                n_results=50,
+                n_results=settings.retrieval_n_results,
                 where=where,
                 include=["documents", "metadatas", "distances"],
             )
@@ -146,7 +146,7 @@ async def _retrieve_and_rerank(
         for qe in query_embeddings:
             results = store.query(
                 query_embeddings=[qe],
-                n_results=50,
+                n_results=settings.retrieval_n_results,
                 where=where,
                 include=["documents", "metadatas", "distances"],
             )
@@ -167,6 +167,9 @@ async def _retrieve_and_rerank(
             return []
 
         ranked = sorted(best_chunks.items(), key=lambda x: x[1][0])
+        # Quality gate: filter chunks above distance threshold (ADR-P2)
+        ranked = [(text, (dist, hdgs)) for text, (dist, hdgs) in ranked if dist < settings.retrieval_similarity_threshold]
+        logger.info("After threshold filter (<%s): %d chunks remain", settings.retrieval_similarity_threshold, len(ranked))
         top_n = settings.retrieval_top_n
         formatted = []
         for text, (_dist, headings) in ranked[:top_n]:
@@ -222,7 +225,8 @@ Guidelines:
 - Include relevant details, examples, and explanations from the source material
 - Cover all learning objectives if provided
 - Use bullet points and numbered lists where appropriate
-- Maintain a professional, educational tone"""
+- Maintain a professional, educational tone
+- When using information from a source, cite it inline as [Source N] where N matches the source number provided in the Source Material"""
 
     user_prompt = f"""Write a comprehensive lesson on the following topic.
 
@@ -251,7 +255,7 @@ Write the lesson content in Markdown format. Start with a level-1 heading."""
         title=lesson_title,
         objectives=objectives,
         content=response.content,
-        source_chunks=[c[:500] for c in source_chunks],  # Store truncated citations
+        source_chunks=source_chunks,
     )
 
 
