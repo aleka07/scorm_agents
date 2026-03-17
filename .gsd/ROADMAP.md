@@ -64,22 +64,27 @@
 **Status**: ⬜ Not Started
 **Objective**: Two-part improvement to retrieval quality:
 
-**7A — Fix Architect exhaustive reading:**
+**7A — Fix Architect exhaustive reading (ADR-050, ADR-051):**
 - Harden system prompt: search-first mandate, few-shot examples of correct vs wrong behavior
 - Add WARNING to `get_chapter_text` tool description (high token cost, prefer `search_documents`)
-- Set `max_iterations` limit in LangGraph `create_react_agent()`
-- Add call-count guard in `get_chapter_text` implementation (max 2 per session)
+- Set `max_iterations=15` in LangGraph `create_react_agent()`
+- Add per-document call-count guard in `get_chapter_text` (max 3-5 per doc_id)
 
-**7B — Hybrid retrieval for Writer (vector + chapter text):**
-- After vector search, extract top headings from chunk metadata
-- Auto-fetch full section text via `get_chapter_text` for top-3 headings (deterministic, no agent loop)
-- Combine: full sections (context) + ranked chunks (precision) → feed to LLM
-- Fallback plan: if deterministic hybrid isn't enough, evolve into full ReAct Writer agent
+**7B — ReAct Writer Agent (ADR-052):**
+- Convert Writer from fixed pipeline to ReAct agent with tools
+- Tools: `search_chunks(query)` (vector search), `get_chapter_text(doc_id, chapter)` (full section)
+- Same anti-exhaustive-read guards: max_iterations, search-first prompt, per-doc chapter limit
+- Deduplicate: remove chunks whose text is subset of fetched chapter text
+- Chapter-read logic duplicated from Architect tools (not shared)
 
 **Depends on**: Phase 6
+**Execution order**: 7A first → quality checkpoint → 7B (ADR-053)
 
 **Tasks**:
-- [ ] TBD (run /plan 7 to create)
+- [ ] 7.1 — Architect anti-exhaustive-read (config + prompt + chapter guard + recursion_limit)
+- [ ] 7.2 — ReAct Writer Agent (writer/tools.py + write_lesson conversion)
+- [ ] 7.3 — Tests (10 new tests + full regression suite)
 
 **Verification**:
-- TBD
+- `uv run pytest tests/test_phase7_agentic_retrieval.py -v`
+- `uv run pytest tests/ -v --timeout=60`
