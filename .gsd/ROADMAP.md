@@ -51,7 +51,7 @@
 **Source**: [full_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/full_pipeline_audit.md) — Issue #6
 
 ### Phase 5: Per-Document Filtering
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Implement `doc_id` routing so retrieval searches only among chunks from the uploaded documents for the current course. Support incremental ingest — skip already-indexed docs, add only new ones.
 
 ### Phase 6: Re-Ingest & Regression

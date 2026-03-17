@@ -1,12 +1,12 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T16:30
-> **Current Phase**: Phase 4 — Complete ✅
-> **Status**: All 3 plans executed, 8 new tests passing
+> **Last Updated**: 2026-03-17T16:35
+> **Current Phase**: Phase 5 — Complete ✅
+> **Status**: 5 new tests passing, all coverage gaps closed
 
 ## Current Position
 - **Milestone**: v4.0 — RAG Quality Overhaul
-- **Phase**: 4 — Architect–Writer Integration (complete)
+- **Phase**: 5 — Per-Document Filtering (complete)
 - **Status**: Verified
 
 ## Completed Milestones
@@ -47,11 +47,10 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 4 executed successfully. 3 plans, 2 waves completed:
-- Wave 1: Plan 4.1 (schema + prompt) + Plan 4.2 (writer query augmentation)
-- Wave 2: Plan 4.3 (8 new tests + full regression — 46/47 pass)
+Phase 5 executed successfully. Code was already implemented (v3.0 Phase 13).
+1 plan executed: 5 new tests closing coverage gaps for has_document(), incremental ingest skip, and multi-doc $in filter.
+Full regression: 254/257 pass (3 pre-existing failures unrelated to Phase 5).
 
 ## Next Steps
-1. `/plan 5` — plan Phase 5: Per-Document Filtering
-2. `/execute 5` — execute Phase 5
-3. `/plan 6` — plan Phase 6: Re-Ingest & Regression
+1. `/plan 6` — plan Phase 6: Re-Ingest & Regression
+2. `/execute 6` — execute Phase 6
