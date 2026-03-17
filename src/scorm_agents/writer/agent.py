@@ -250,6 +250,9 @@ async def write_lesson(
     ]
     if objectives_text:
         parts.append(f"\nLearning objectives:\n{objectives_text}")
+    if doc_ids:
+        ids_text = ", ".join(f'"{d}"' for d in doc_ids)
+        parts.append(f"\nAvailable document IDs (use these exact values with tools): {ids_text}")
     if relevant_headings:
         headings_text = ", ".join(relevant_headings)
         parts.append(
