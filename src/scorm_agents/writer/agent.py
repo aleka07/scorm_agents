@@ -23,11 +23,16 @@ MAX_CHUNK_CHARS = 24_000
 
 
 @retry_async(max_retries=3, backoff=1.0)
-async def _generate_queries(settings: Settings, lesson_title: str, objectives: list[str], module_title: str, course_title: str, callbacks: list | None = None) -> list[str]:
+async def _generate_queries(settings: Settings, lesson_title: str, objectives: list[str], module_title: str, course_title: str, relevant_headings: list[str] | None = None, callbacks: list | None = None) -> list[str]:
     """Generate 3-5 diverse search queries for a lesson using LLM."""
     llm = create_llm(settings, callbacks=callbacks)
 
     objectives_text = "\n".join(f"- {obj}" for obj in objectives) if objectives else "- (no specific objectives)"
+
+    headings_hint = ""
+    if relevant_headings:
+        headings_text = "\n".join(f"- {h}" for h in relevant_headings)
+        headings_hint = f"\n\nFocus your queries on content from these document sections:\n{headings_text}\nInclude section/chapter names in your queries to improve retrieval precision."
 
     prompt = f"""Generate 3 to 5 search queries to find information about the following lesson topic.
 The queries should be diverse and cover different aspects of the topic.
@@ -37,7 +42,7 @@ CRITICAL: Generate ALL queries in the SAME LANGUAGE as the lesson title. If the 
 Lesson title: {lesson_title}
 Learning objectives:
 {objectives_text}
-Context: This is part of module '{module_title}' in course '{course_title}'.
+Context: This is part of module '{module_title}' in course '{course_title}'.{headings_hint}
 
 Output ONLY a JSON array of query strings, nothing else. Example:
 ["query 1", "query 2", "query 3"]"""
@@ -188,6 +193,7 @@ async def write_lesson(
     module_title: str,
     course_title: str,
     doc_ids: list[str] | None = None,
+    relevant_headings: list[str] | None = None,
     callbacks: list | None = None,
 ) -> LessonContent:
     """Generate grounded content for a single lesson using multi-query RAG.
@@ -195,7 +201,7 @@ async def write_lesson(
     Pipeline: query generation → embed → search → dedupe → rerank → generate.
     """
     # Step 1: Generate diverse search queries
-    queries = await _generate_queries(settings, lesson_title, objectives, module_title, course_title, callbacks=callbacks)
+    queries = await _generate_queries(settings, lesson_title, objectives, module_title, course_title, relevant_headings=relevant_headings, callbacks=callbacks)
     logger.info("Generated %d queries for lesson '%s'", len(queries), lesson_title)
 
     # Step 2-5: Retrieve and rerank
@@ -294,6 +300,9 @@ async def write_course(
 
             objectives = [obj.text for obj in lesson.objectives]
 
+            # Resolve per-lesson headings (silent fallback to None)
+            lesson_headings = lesson.relevant_headings if lesson.relevant_headings else None
+
             content = await write_lesson(
                 settings=settings,
                 lesson_title=lesson.title,
@@ -301,6 +310,7 @@ async def write_course(
                 module_title=module.title,
                 course_title=structure.title,
                 doc_ids=doc_ids,
+                relevant_headings=lesson_headings,
             )
             lesson_contents.append(content)
 

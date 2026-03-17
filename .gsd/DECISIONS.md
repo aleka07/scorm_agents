@@ -367,3 +367,21 @@ Also: `get_document_toc` falls back to `chapters` map when `native_toc` is empty
 **Context**: `pipeline.py` had two separate functions: `extract_native_toc` (for remote JSON) and `_extract_toc_from_local_doc` (for local `DoclingDocument` objects). Both were broken differently.
 **Decision**: Remove `_extract_toc_from_local_doc`. Local path converts `result.document.model_dump()` and calls the same `extract_native_toc`. One function, one codepath.
 **Rationale**: DRY. Avoids having two broken implementations when one correct one suffices.
+
+---
+
+## Phase 4 Discussion Decisions
+
+### ADR-047: Soft Query Augmentation for Heading Pass-Through
+**Date**: 2026-03-17
+**Status**: Accepted
+**Context**: Architect Agent reads documents via `get_document_toc()`, `get_chapter_text()`, and `search_documents()` and knows which sections are relevant per lesson. But this knowledge is lost — Writer must re-discover relevant sections from scratch. Three options considered: (A) hard ChromaDB metadata filter on headings, (B) soft query augmentation — inject headings into query generation prompt, (C) hybrid A+B.
+**Decision**: Option B — Soft Query Augmentation. Add `relevant_headings: list[str]` to `Lesson` schema. Architect populates it during course planning. Writer passes headings to `_generate_queries()` prompt: "Focus on sections: {headings}". No ChromaDB `where` clause changes.
+**Rationale**: Hard filtering (Option A) is brittle — heading text from Architect (e.g., "Глава 3: Цифровые двойники") may not exactly match ChromaDB metadata (e.g., ["Цифровые двойники"]). Soft augmentation works with approximate names, keeps the pipeline simple, and complements existing `[Контекст: ...]` heading context (ADR-041).
+
+### ADR-048: Silent Fallback When Headings Absent
+**Date**: 2026-03-17
+**Status**: Accepted
+**Context**: Architect LLM may omit the new `relevant_headings` field (same risk as `source_doc_ids`, ADR-042).
+**Decision**: If `relevant_headings` is empty or missing, Writer falls back to current behavior — generates queries from title and objectives only. No error, no warning.
+**Rationale**: Graceful degradation. Follows ADR-042 pattern. Single-doc courses work identically. Multi-section targeting is a bonus when Architect cooperates.

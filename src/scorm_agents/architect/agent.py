@@ -60,7 +60,8 @@ After your analysis, output the course structure as a JSON code block:
           "objectives": [
             {"text": "Learner will be able to ..."}
           ],
-          "source_doc_ids": ["doc-stem-1"]
+          "source_doc_ids": ["doc-stem-1"],
+          "relevant_headings": ["Chapter 3: Topic Name", "3.2 Subtopic"]
         }
       ]
     }
@@ -71,6 +72,11 @@ After your analysis, output the course structure as a JSON code block:
 For each lesson, optionally include `source_doc_ids` — a list of document IDs \
 (stem names from `list_documents()`) indicating which document(s) this lesson \
 draws from. If a lesson uses all documents, use an empty array `[]`.
+
+For each lesson, optionally include `relevant_headings` — a list of heading titles \
+from the document TOC that are most relevant to this lesson's topic. These help the \
+Writer Agent focus its search on the right sections. Use headings exactly as they \
+appear in `get_document_toc()` output. If unsure, use an empty array `[]`.
 
 Output ONLY the JSON block as your final answer — no additional commentary.
 """

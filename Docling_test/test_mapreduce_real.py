@@ -35,6 +35,7 @@ async def main():
     groups = _group_chunks_by_heading(chunks)
     print(f"Heading groups: {len(groups)}")
 
+    settings.llm_enable_thinking = False
     llm = create_llm(settings, callbacks=callbacks)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
