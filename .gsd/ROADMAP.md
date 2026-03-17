@@ -33,7 +33,7 @@
 **Source**: [rag_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/rag_pipeline_audit.md) — Issues #1, #2, #3
 
 ### Phase 2: Retrieval Quality Tuning
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Add similarity threshold, reduce n_results to 15, add citation format, store full source_chunks, cleanup config (temperature 0.3, consistent top-N).
 
 **Source**: [rag_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/rag_pipeline_audit.md) — Issues #4, #5, #7, #8 + [full_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/full_pipeline_audit.md) — Issues #11, #13
