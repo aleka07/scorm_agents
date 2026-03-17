@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T16:20
-> **Current Phase**: Phase 4 — Planned ✅
-> **Status**: 3 plans created across 2 waves, ready for execution
+> **Last Updated**: 2026-03-17T16:30
+> **Current Phase**: Phase 4 — Complete ✅
+> **Status**: All 3 plans executed, 8 new tests passing
 
 ## Current Position
 - **Milestone**: v4.0 — RAG Quality Overhaul
-- **Phase**: 4 — Architect–Writer Integration (planned)
-- **Status**: Ready for execution
+- **Phase**: 4 — Architect–Writer Integration (complete)
+- **Status**: Verified
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -47,12 +47,11 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 4 planned. 3 plans across 2 waves:
-- Plan 4.1 (wave 1): Add `relevant_headings` to Lesson schema + update Architect prompt JSON example
-- Plan 4.2 (wave 1): Writer query augmentation — inject headings into `_generate_queries()` prompt (ADR-047)
-- Plan 4.3 (wave 2): 8 new tests + full regression suite
+Phase 4 executed successfully. 3 plans, 2 waves completed:
+- Wave 1: Plan 4.1 (schema + prompt) + Plan 4.2 (writer query augmentation)
+- Wave 2: Plan 4.3 (8 new tests + full regression — 46/47 pass)
 
 ## Next Steps
-1. `/execute 4` — execute Phase 4: Architect–Writer Integration
-2. `/verify 4` — verify Phase 4
-3. `/plan 5` — plan Phase 5: Per-Document Filtering
+1. `/plan 5` — plan Phase 5: Per-Document Filtering
+2. `/execute 5` — execute Phase 5
+3. `/plan 6` — plan Phase 6: Re-Ingest & Regression

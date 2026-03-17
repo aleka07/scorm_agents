@@ -45,7 +45,7 @@
 **Source**: [hierarchical_summarization_proposal.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/hierarchical_summarization_proposal.md)
 
 ### Phase 4: Architect–Writer Integration
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Add `relevant_headings: list[str]` to Lesson schema. Architect populates it during course planning. Writer uses headings for metadata filtering in ChromaDB queries, narrowing search to relevant sections.
 
 **Source**: [full_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/full_pipeline_audit.md) — Issue #6
