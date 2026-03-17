@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T16:35
-> **Current Phase**: Phase 5 — Complete ✅
-> **Status**: 5 new tests passing, all coverage gaps closed
+> **Last Updated**: 2026-03-17T17:05
+> **Current Phase**: Phase 6 — Planning complete, ready for /execute
+> **Status**: 2 plans created (6.1 revert + tests, 6.2 re-ingest + regression)
 
 ## Current Position
 - **Milestone**: v4.0 — RAG Quality Overhaul
-- **Phase**: 5 — Per-Document Filtering (complete)
-- **Status**: Verified
+- **Phase**: 6 — Summarizer Revert + Re-Ingest & Regression (planned)
+- **Status**: Planning complete
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -47,10 +47,9 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 5 executed successfully. Code was already implemented (v3.0 Phase 13).
-1 plan executed: 5 new tests closing coverage gaps for has_document(), incremental ingest skip, and multi-doc $in filter.
-Full regression: 254/257 pass (3 pre-existing failures unrelated to Phase 5).
+Phase 6 planned. 2 plans created:
+- 6.1 (wave 1): Revert summarize_document() from Map-Reduce to Hybrid B+C, update tests
+- 6.2 (wave 2): Wipe store, re-ingest docs, end-to-end regression
 
 ## Next Steps
-1. `/plan 6` — plan Phase 6: Re-Ingest & Regression
-2. `/execute 6` — execute Phase 6
+1. `/execute 6` — execute Phase 6
