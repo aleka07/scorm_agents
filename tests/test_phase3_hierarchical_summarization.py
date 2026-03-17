@@ -1,10 +1,10 @@
-"""Phase 3 tests — Hierarchical Summarization: Map-Reduce by heading groups.
+"""Phase 3 tests — Hierarchical Summarization.
 
 Tests:
   - Chunk grouping: group by heading[0], __no_heading__ sentinel, skip bibliography
   - Map phase: parallel per-heading LLM summaries, concurrency, error handling
   - Reduce phase: heading summaries → educational profile
-  - Full flow: summarize_document() with Map-Reduce
+  - Full flow: summarize_document() with Hybrid B+C single-shot
   - Pipeline integration: chunks passed to summarizer
 """
 
@@ -226,39 +226,30 @@ class TestReducePhase:
 
 
 # ────────────────────────────────────────────────────────────────────
-# 4. TestSummarizeDocumentMapReduce
+# 4. TestSummarizeDocumentHybridBC
 # ────────────────────────────────────────────────────────────────────
 
 
-class TestSummarizeDocumentMapReduce:
-    """Async tests for the rewritten summarize_document()."""
+class TestSummarizeDocumentHybridBC:
+    """Async tests for the reverted summarize_document() (Hybrid B+C)."""
 
-    def _make_map_reduce_llm(self):
-        """LLM that returns valid JSON for both Map and Reduce phases."""
-        responses = iter([
-            # Map response (per heading)
-            json.dumps({"key_topics": ["t1"], "definitions": [], "key_facts": ["f1"], "summary": "heading summary"}),
-            # Reduce response
-            json.dumps({
+    def _make_hybrid_bc_llm(self):
+        """LLM that returns a single valid JSON response for Hybrid B+C."""
+        llm = AsyncMock()
+        llm.ainvoke.return_value = MagicMock(
+            content=json.dumps({
                 "target_audience": "students",
                 "global_description": "An educational document.",
                 "core_topics": ["t1"],
                 "extractable_skills": ["s1"],
-                "key_terms_glossary": [],
-            }),
-        ])
-
-        async def respond(*args, **kwargs):
-            return MagicMock(content=next(responses))
-
-        llm = AsyncMock()
-        llm.ainvoke.side_effect = respond
+            })
+        )
         return llm
 
     @pytest.mark.asyncio
-    async def test_full_map_reduce_flow(self, tmp_path):
-        """Provide chunks → mock LLM → EducationalProfile with method='map_reduce'."""
-        llm = self._make_map_reduce_llm()
+    async def test_full_hybrid_bc_flow(self, tmp_path):
+        """Provide chapters + TOC → 1 LLM call → EducationalProfile with method='hybrid_bc'."""
+        llm = self._make_hybrid_bc_llm()
         chunks = [_make_chunk("Some content about physics.", ["Introduction"], 0)]
         chapters = [Chapter(title="Introduction", content="# Introduction\n\nSome content.")]
         toc = [TocEntry(level=1, title="Introduction")]
@@ -269,31 +260,14 @@ class TestSummarizeDocumentMapReduce:
 
         assert isinstance(profile, EducationalProfile)
         assert profile.doc_id == "doc-1"
-        assert profile.method == "map_reduce"
+        assert profile.method == "hybrid_bc"
         assert profile.educational_summary["target_audience"] == "students"
+        assert llm.ainvoke.call_count == 1
 
     @pytest.mark.asyncio
-    async def test_heading_summaries_saved_to_disk(self, tmp_path):
-        """Check {doc_id}_heading_summaries.json exists."""
-        llm = self._make_map_reduce_llm()
-        chunks = [_make_chunk("Content.", ["Chapter 1"], 0)]
-        chapters = [Chapter(title="Chapter 1", content="# Chapter 1\n\nContent.")]
-
-        await summarize_document(
-            llm, "doc-hs", "doc-hs.pdf", [], chapters, chunks, tmp_path, concurrency=5,
-        )
-
-        hs_path = tmp_path / "doc-hs_heading_summaries.json"
-        assert hs_path.exists()
-        hs_data = json.loads(hs_path.read_text())
-        assert isinstance(hs_data, list)
-        assert len(hs_data) >= 1
-        assert hs_data[0]["heading"] == "Chapter 1"
-
-    @pytest.mark.asyncio
-    async def test_profile_json_has_heading_summaries(self, tmp_path):
-        """Profile JSON includes heading_summaries array."""
-        llm = self._make_map_reduce_llm()
+    async def test_profile_json_has_empty_heading_summaries(self, tmp_path):
+        """Profile JSON includes heading_summaries as empty list."""
+        llm = self._make_hybrid_bc_llm()
         chunks = [_make_chunk("Content.", ["Section A"], 0)]
         chapters = []
 
@@ -306,11 +280,26 @@ class TestSummarizeDocumentMapReduce:
         data = json.loads(profile_path.read_text())
         assert "heading_summaries" in data
         assert isinstance(data["heading_summaries"], list)
+        assert len(data["heading_summaries"]) == 0
+
+    @pytest.mark.asyncio
+    async def test_no_heading_summaries_file_created(self, tmp_path):
+        """No {doc_id}_heading_summaries.json file should be created."""
+        llm = self._make_hybrid_bc_llm()
+        chunks = [_make_chunk("Content.", ["Chapter 1"], 0)]
+        chapters = [Chapter(title="Chapter 1", content="# Chapter 1\n\nContent.")]
+
+        await summarize_document(
+            llm, "doc-hs", "doc-hs.pdf", [], chapters, chunks, tmp_path, concurrency=5,
+        )
+
+        hs_path = tmp_path / "doc-hs_heading_summaries.json"
+        assert not hs_path.exists()
 
     @pytest.mark.asyncio
     async def test_backward_compatible_profile(self, tmp_path):
         """Profile JSON still has educational_summary, native_toc, chapters."""
-        llm = self._make_map_reduce_llm()
+        llm = self._make_hybrid_bc_llm()
         chunks = [_make_chunk("Content.", ["Intro"], 0)]
         chapters = [Chapter(title="Intro", content="# Intro\n\nContent.")]
         toc = [TocEntry(level=1, title="Intro", page=1)]
@@ -324,6 +313,21 @@ class TestSummarizeDocumentMapReduce:
         assert "native_toc" in data
         assert "chapters" in data
         assert data["native_toc"][0]["title"] == "Intro"
+        assert data["method"] == "hybrid_bc"
+
+    @pytest.mark.asyncio
+    async def test_empty_chapters_and_toc(self, tmp_path):
+        """Empty chapters=[] and toc=[] still produce a valid profile."""
+        llm = self._make_hybrid_bc_llm()
+
+        profile = await summarize_document(
+            llm, "doc-empty", "doc-empty.pdf", [], [], [], tmp_path, concurrency=5,
+        )
+
+        assert isinstance(profile, EducationalProfile)
+        assert profile.method == "hybrid_bc"
+        assert profile.educational_summary["target_audience"] == "students"
+        assert llm.ainvoke.call_count == 1
 
 
 # ────────────────────────────────────────────────────────────────────
@@ -371,7 +375,7 @@ class TestPipelineIntegration:
 
         mock_profile = EducationalProfile(
             doc_id="test", doc_name="test.pdf",
-            method="map_reduce",
+            method="hybrid_bc",
         )
 
         with patch("scorm_agents.ingestion.pipeline.DoclingServeClient", return_value=mock_client):

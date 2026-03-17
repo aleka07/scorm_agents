@@ -13,7 +13,7 @@
 - [ ] Writer citation format `[Источник N]` for traceability
 - [ ] Config cleanup: consistent top-N, temperature 0.3 for writer
 - [ ] Full source_chunks stored (no 500-char truncation)
-- [ ] Hierarchical summarization (Map-Reduce by heading groups → educational profile)
+- [ ] Summarization revert: Map-Reduce → single-shot Hybrid B+C (ADR-049)
 - [ ] Architect → Writer heading pass-through (`relevant_headings` field in Lesson)
 - [ ] Per-document filtering (`doc_id` routing in ChromaDB `where` clause)
 - [ ] Incremental ingest (skip already-indexed docs, add new ones only)
@@ -54,6 +54,6 @@
 **Status**: ✅ Complete
 **Objective**: Implement `doc_id` routing so retrieval searches only among chunks from the uploaded documents for the current course. Support incremental ingest — skip already-indexed docs, add only new ones.
 
-### Phase 6: Re-Ingest & Regression
+### Phase 6: Summarizer Revert + Re-Ingest & Regression
 **Status**: ⬜ Not Started
-**Objective**: `store.reset()`, re-ingest all test documents with fixed pipeline. Run end-to-end quality test comparing against Docling_test baseline results to validate precision improvement from ~7% to 90%+.
+**Objective**: Revert Map-Reduce summarizer to single-shot Hybrid B+C (ADR-049). Then `store.reset()`, re-ingest all test documents with fixed pipeline. Run end-to-end quality test comparing against Docling_test baseline results to validate precision improvement from ~7% to 90%+.

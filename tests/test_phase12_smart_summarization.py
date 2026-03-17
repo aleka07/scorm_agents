@@ -243,30 +243,17 @@ class TestEducationalProfileSummarizer:
 
     @pytest.mark.asyncio
     async def test_summarize_document_one_llm_call(self, tmp_path):
-        """Map-Reduce produces EducationalProfile with correct fields."""
-        # LLM returns valid JSON for both Map and Reduce calls
-        map_response = json.dumps({
-            "key_topics": ["mechanics", "optics"],
-            "definitions": [],
-            "key_facts": ["Newton's first law"],
-            "summary": "A textbook on physics.",
-        })
-        reduce_response = json.dumps({
+        """Hybrid B+C produces EducationalProfile with 1 LLM call."""
+        # LLM returns valid JSON for the single Hybrid B+C call
+        profile_response = json.dumps({
             "target_audience": "university students",
             "global_description": "A textbook on physics.",
             "core_topics": ["mechanics", "optics"],
             "extractable_skills": ["solve equations"],
         })
-        call_idx = 0
-        async def respond(*args, **kwargs):
-            nonlocal call_idx
-            call_idx += 1
-            if call_idx <= 2:  # 2 heading groups → 2 map calls
-                return MagicMock(content=map_response)
-            return MagicMock(content=reduce_response)
 
         llm = AsyncMock()
-        llm.ainvoke.side_effect = respond
+        llm.ainvoke.return_value = MagicMock(content=profile_response)
 
         toc = [TocEntry(level=1, title="Mechanics"), TocEntry(level=1, title="Optics")]
         chapters = [
@@ -282,13 +269,13 @@ class TestEducationalProfileSummarizer:
             llm, "physics-101", "physics-101.pdf", toc, chapters, chunks, tmp_path
         )
 
-        # Map-Reduce: 2 map calls + 1 reduce call = 3 total
-        assert llm.ainvoke.call_count >= 1
+        # Hybrid B+C: exactly 1 LLM call
+        assert llm.ainvoke.call_count == 1
 
         # Correct output type and fields
         assert isinstance(profile, EducationalProfile)
         assert profile.doc_id == "physics-101"
-        assert profile.method == "map_reduce"
+        assert profile.method == "hybrid_bc"
         assert profile.educational_summary["target_audience"] == "university students"
         assert "mechanics" in profile.educational_summary["core_topics"]
 
@@ -321,28 +308,15 @@ class TestEducationalProfileSummarizer:
     @pytest.mark.asyncio
     async def test_summarize_document_json_format(self, tmp_path):
         """Saved JSON has native_toc, educational_summary, chapters map."""
-        map_response = json.dumps({
-            "key_topics": ["design"],
-            "definitions": [],
-            "key_facts": ["CAD is useful"],
-            "summary": "About CAD design.",
-        })
-        reduce_response = json.dumps({
+        profile_response = json.dumps({
             "target_audience": "engineers",
             "global_description": "Guide",
             "core_topics": ["design"],
             "extractable_skills": ["CAD"],
         })
-        call_idx = 0
-        async def respond(*args, **kwargs):
-            nonlocal call_idx
-            call_idx += 1
-            if call_idx == 1:
-                return MagicMock(content=map_response)
-            return MagicMock(content=reduce_response)
 
         llm = AsyncMock()
-        llm.ainvoke.side_effect = respond
+        llm.ainvoke.return_value = MagicMock(content=profile_response)
 
         toc = [TocEntry(level=1, title="Design", page=5)]
         chapters = [Chapter(title="Design", content="# Design\n\nCAD basics.")]
@@ -359,7 +333,7 @@ class TestEducationalProfileSummarizer:
         data = json.loads(json_path.read_text())
 
         assert data["doc_id"] == "eng-guide"
-        assert data["method"] == "map_reduce"
+        assert data["method"] == "hybrid_bc"
         assert isinstance(data["native_toc"], list)
         assert data["native_toc"][0]["level"] == 1
         assert data["native_toc"][0]["title"] == "Design"

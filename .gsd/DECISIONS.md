@@ -385,3 +385,14 @@ Also: `get_document_toc` falls back to `chapters` map when `native_toc` is empty
 **Context**: Architect LLM may omit the new `relevant_headings` field (same risk as `source_doc_ids`, ADR-042).
 **Decision**: If `relevant_headings` is empty or missing, Writer falls back to current behavior — generates queries from title and objectives only. No error, no warning.
 **Rationale**: Graceful degradation. Follows ADR-042 pattern. Single-doc courses work identically. Multi-section targeting is a bonus when Architect cooperates.
+
+---
+
+## Phase 6 Discussion Decisions
+
+### ADR-049: Revert Map-Reduce → Single-Shot Hybrid B+C Summarization
+**Date**: 2026-03-17
+**Status**: Accepted (supersedes Phase 3 Map-Reduce; reverts to ADR-028 Hybrid B+C)
+**Context**: Phase 3 replaced the single-shot Hybrid B+C summarizer with Map-Reduce by heading groups. Real-data test on `digital_twin_book.pdf` (1981 chunks, 121 heading groups) showed: 122 LLM calls, ~30 min total, 5/121 JSON parse errors. This is unacceptable for production (Telegram bot users wait). Analysis: Architect Agent only uses `target_audience`, `core_topics`, `extractable_skills` from the profile — never uses per-heading `heading_summaries`.
+**Decision**: Revert `summarize_document()` to Hybrid B+C (ADR-028): 1 LLM call with TOC + chapter intros → educational profile. Keep Map-Reduce code as dead code (not called by default). Update `test_phase3` tests to match new behavior.
+**Rationale**: 1 LLM call (~30s) vs 122 (~30 min). Same quality for Architect's needs. Per-heading summaries are a nice-to-have that can be re-enabled via config flag in the future.

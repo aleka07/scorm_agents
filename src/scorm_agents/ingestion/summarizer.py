@@ -1,11 +1,11 @@
-"""Educational profile extraction — Map-Reduce hierarchical summarization (ADR-028 v2).
+"""Educational profile extraction — Hybrid B+C single-shot summarization (ADR-049).
 
-Map-Reduce approach:
-1. Group chunks by headings[0]
-2. Map: parallel per-heading LLM summaries → HeadingSummary list
-3. Reduce: synthesize heading summaries → global educational profile JSON
+Single-shot approach:
+1. Format TOC + extract chapter intros
+2. Build user prompt with document structure
+3. Single LLM call → educational profile JSON
 
-Replaces the old Hybrid B+C single-shot summarization.
+Map-Reduce functions kept as dead code for potential re-enablement.
 """
 
 from __future__ import annotations
@@ -249,14 +249,15 @@ async def summarize_document(
     concurrency: int = 10,
     callbacks: list | None = None,
 ) -> EducationalProfile:
-    """Produce an EducationalProfile via Map-Reduce hierarchical summarization.
+    """Produce an EducationalProfile via single-shot Hybrid B+C summarization.
 
-    1. Group chunks by headings[0]
-    2. Map: parallel per-heading LLM summaries (bounded by concurrency)
-    3. Reduce: synthesize into global educational profile JSON
-    4. Save chapters as individual .md files
-    5. Save heading summaries JSON index
-    6. Return EducationalProfile with all fields
+    1. Format TOC from toc_entries
+    2. Extract chapter intros (~500 chars each)
+    3. Build user prompt with document structure
+    4. Single LLM call with EDUCATIONAL_PROFILE_SYSTEM_PROMPT
+    5. Parse JSON response → educational profile
+    6. Save chapters as individual .md files
+    7. Return EducationalProfile with method="hybrid_bc"
 
     Args:
         llm: Configured ChatOpenAI instance.
@@ -264,58 +265,45 @@ async def summarize_document(
         doc_name: Original filename.
         toc_entries: Native TOC from DoclingDocument heading nodes.
         chapters: Chapter list from chapter splitter.
-        chunks: Document chunks with heading metadata.
+        chunks: Document chunks with heading metadata (unused — kept for API compat).
         summaries_dir: Base directory for summaries.
-        concurrency: Max parallel LLM calls for Map phase.
+        concurrency: Unused — kept for API compatibility.
         callbacks: Optional LangChain callbacks.
     """
-    # 1. Group chunks by heading
-    groups = _group_chunks_by_heading(chunks)
+    config = {"callbacks": callbacks} if callbacks else {}
+
+    # 1. Format TOC
+    toc_text = _format_toc(toc_entries)
+
+    # 2. Extract chapter intros
+    chapter_intros = _extract_chapter_intros(chapters)
+
+    # 3. Build user prompt
+    user_prompt = _build_user_prompt(doc_name, toc_text, chapter_intros)
+
     logger.info(
-        "Map-Reduce summarization for %s: %d heading groups from %d chunks",
-        doc_name, len(groups), len(chunks),
+        "Hybrid B+C summarization for %s: %d TOC entries, %d chapters",
+        doc_name, len(toc_entries), len(chapters),
     )
 
-    # 2. Map phase — parallel per-heading summaries
-    heading_summaries: list[HeadingSummary] = []
-    if groups:
-        heading_summaries = await _map_heading_summaries(
-            llm, groups, concurrency=concurrency, callbacks=callbacks,
-        )
+    # 4. Single LLM call
+    messages = [
+        SystemMessage(content=EDUCATIONAL_PROFILE_SYSTEM_PROMPT),
+        HumanMessage(content=user_prompt),
+    ]
+    response = await llm.ainvoke(messages, config=config)
 
-    # 3. Reduce phase — synthesize global profile
-    if heading_summaries:
-        educational_summary = await _reduce_to_profile(
-            llm, doc_name, heading_summaries, callbacks=callbacks,
-        )
-    else:
-        # Fallback: no heading summaries (empty chunks or all failed)
-        educational_summary = {
-            "target_audience": "unknown",
-            "global_description": f"Document: {doc_name}",
-            "core_topics": [],
-            "extractable_skills": [],
-        }
+    # 5. Parse response
+    educational_summary = _parse_json_response(response.content)
 
-    # 4. Save chapters to disk
+    # 6. Save chapters to disk
     chapters_map = _save_chapters_to_disk(doc_id, chapters, summaries_dir)
 
-    # 5. Build native_toc as JSON-serializable list
+    # Build native_toc as JSON-serializable list
     native_toc = [
         {"level": e.level, "title": e.title, "page": e.page}
         for e in toc_entries
     ]
-
-    # Serialize heading summaries for storage
-    heading_summaries_dicts = [asdict(hs) for hs in heading_summaries]
-
-    # 6. Save heading summaries JSON index
-    hs_path = summaries_dir / f"{doc_id}_heading_summaries.json"
-    hs_path.write_text(
-        json.dumps(heading_summaries_dicts, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-    logger.info("Heading summaries saved: %s (%d headings)", hs_path, len(heading_summaries))
 
     profile = EducationalProfile(
         doc_id=doc_id,
@@ -323,8 +311,8 @@ async def summarize_document(
         native_toc=native_toc,
         educational_summary=educational_summary,
         chapters=chapters_map,
-        method="map_reduce",
-        heading_summaries=heading_summaries_dicts,
+        method="hybrid_bc",
+        heading_summaries=[],
     )
 
     # 7. Save profile JSON to disk
