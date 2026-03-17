@@ -129,8 +129,10 @@ def create_architect_tools(
     def get_chapter_text(doc_id: str, chapter_title: str) -> str:
         """Get the full text of a specific chapter from a document.
 
-        Use this when you need deeper understanding of a chapter's content
-        beyond what's visible in the TOC or summary.
+        ⚠️ WARNING: HIGH TOKEN COST. You are limited to a few chapter reads
+        per document. PREFER search_documents() which returns focused, relevant
+        snippets. Only use this for critical deep-reads when search results
+        are insufficient.
 
         Args:
             doc_id: Document identifier from list_documents().
@@ -188,10 +190,10 @@ def create_architect_tools(
 
     @tool
     async def search_documents(query: str, doc_id: str | None = None) -> str:
-        """Semantic search across ingested documents.
+        """🔍 PRIMARY TOOL for information gathering — use this FIRST.
 
-        Use this to find specific information, verify facts, or explore
-        topics that the summaries don't cover in detail.
+        Fast, focused semantic search across ingested documents. Returns the
+        most relevant content chunks. Always prefer this over get_chapter_text().
 
         Args:
             query: Natural language search query.

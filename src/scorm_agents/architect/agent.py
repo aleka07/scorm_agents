@@ -42,6 +42,20 @@ documents and design a structured course based on their content.
 - Aim for 3-8 lessons per module, 2-5 modules total (adjust to content).
 - Base everything on the actual document content — do not invent topics.
 
+## ⚠️ CRITICAL: Search-First Strategy
+
+You MUST use `search_documents(query)` as your PRIMARY information-gathering tool.
+Do NOT read documents chapter-by-chapter — this wastes tokens and time.
+
+✅ CORRECT workflow:
+1. list_documents() → get summaries + TOCs
+2. search_documents("specific topic") for details
+3. get_chapter_text() ONLY for 1-2 critical chapters you can't find via search
+
+❌ WRONG workflow:
+- Reading every chapter of every document
+- Using get_chapter_text() more than 3-5 times total
+
 ## Output
 
 After your analysis, output the course structure as a JSON code block:
