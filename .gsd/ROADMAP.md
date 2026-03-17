@@ -60,9 +60,21 @@
 
 ---
 
-### Phase 7: Agent Reading Strategy (Anti-Exhaustive-Read)
+### Phase 7: Agentic Retrieval & Anti-Exhaustive-Read
 **Status**: ⬜ Not Started
-**Objective**: Fix the agent's "exhaustive reading" anti-pattern where it calls `get_chapter_text` for every chapter instead of using `search_documents`. Harden system prompt with search-first mandate, add WARNING to `get_chapter_text` tool description, set `max_iterations` limit in LangGraph, and add token-budget guardrails.
+**Objective**: Two-part improvement to retrieval quality:
+
+**7A — Fix Architect exhaustive reading:**
+- Harden system prompt: search-first mandate, few-shot examples of correct vs wrong behavior
+- Add WARNING to `get_chapter_text` tool description (high token cost, prefer `search_documents`)
+- Set `max_iterations` limit in LangGraph `create_react_agent()`
+- Add call-count guard in `get_chapter_text` implementation (max 2 per session)
+
+**7B — Writer as Agent (agentic retrieval):**
+- Convert Writer from deterministic pipeline (`_generate_queries → embed → ChromaDB → rerank → generate`) into a LangGraph ReAct agent that can iteratively search, evaluate chunk quality, and request more context before writing
+- Give Writer its own tools: `search_for_content(query)`, `get_section_detail(doc_id, heading)`, `write_lesson_draft(sources)`
+- Agent loop: search → evaluate relevance → optionally dig deeper → write
+
 **Depends on**: Phase 6
 
 **Tasks**:
