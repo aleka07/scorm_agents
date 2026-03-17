@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     retrieval_top_n: int = 15        # ADR-036 — cosine-ranked top-N when reranker off
 
     # Chunking (HybridChunker)
-    chunk_max_tokens: int = 2048
+    chunk_max_tokens: int = 512
     chunk_merge_peers: bool = True
 
     # ChromaDB

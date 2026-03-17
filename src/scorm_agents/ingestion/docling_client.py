@@ -170,13 +170,21 @@ class DoclingServeClient:
         chunks: list[DocumentChunk] = []
         for item in raw_chunks:
             filename = item.get("filename", file_path.name)
+            headings = item.get("headings") or []
+            raw_text = item.get("text", "")
+            # Prepend heading hierarchy to match local chunker's contextualize() output
+            if headings:
+                prefix = " > ".join(headings)
+                text = f"{prefix}\n\n{raw_text}"
+            else:
+                text = raw_text
             chunks.append(
                 DocumentChunk(
-                    text=item.get("text", ""),
+                    text=text,
                     doc_id=Path(filename).stem,
                     doc_name=filename,
                     chunk_index=item.get("chunk_index", 0),
-                    headings=item.get("headings") or [],
+                    headings=headings,
                 )
             )
 

@@ -20,7 +20,7 @@ def chunk_document(
     docling_document,
     doc_id: str,
     doc_name: str,
-    max_tokens: int = 1024,
+    max_tokens: int = 512,
     merge_peers: bool = True,
 ) -> list[DocumentChunk]:
     """Chunk a DoclingDocument using HybridChunker with token-aware merging.
