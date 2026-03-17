@@ -32,87 +32,134 @@ class Chapter:
     content: str  # full markdown text of this chapter
 
 
-def extract_native_toc(docling_doc: dict) -> list[TocEntry]:
+def extract_native_toc(
+    docling_doc: dict,
+    chunks: list | None = None,
+) -> list[TocEntry]:
     """Extract native TOC from DoclingDocument JSON heading nodes.
 
-    Parses the DoclingDocument structure to find heading/section_header items
-    and returns them as a flat list of TocEntry objects in document order.
+    Primary: reconstruct via docling_core typed API and iterate items.
+    Fallback 1: manual JSON field matching.
+    Fallback 2: build TOC from chunk headings metadata (HybridChunker).
     """
+    if not docling_doc and not chunks:
+        return []
+
     entries: list[TocEntry] = []
 
-    if not docling_doc:
-        return entries
+    if docling_doc:
+        # Primary path: use docling_core typed API (reliable, schema-aware)
+        try:
+            from docling_core.types.doc.document import (
+                DoclingDocument as DoclingDocumentModel,
+                SectionHeaderItem,
+                TitleItem,
+            )
 
-    # DoclingDocument stores content in "main_text" (older) or "body" (newer)
-    # Try both structures
-    body = docling_doc.get("body") or {}
-    children = body.get("children", [])
+            doc = DoclingDocumentModel.model_validate(docling_doc)
+            for item, _level in doc.iterate_items():
+                if isinstance(item, SectionHeaderItem):
+                    page = item.prov[0].page_no if item.prov else None
+                    entries.append(TocEntry(
+                        level=item.level,
+                        title=item.text.strip(),
+                        page=page,
+                    ))
+                elif isinstance(item, TitleItem):
+                    page = item.prov[0].page_no if item.prov else None
+                    entries.append(TocEntry(
+                        level=1,
+                        title=item.text.strip(),
+                        page=page,
+                    ))
+            if entries:
+                logger.info("Extracted %d TOC entries via DoclingDocument API", len(entries))
+                return entries
+        except Exception as exc:
+            logger.debug("DoclingDocument.model_validate failed (%s), trying fallback", exc)
 
-    # Also check "main_text" for older DoclingDocument format
-    main_text = docling_doc.get("main_text", [])
+        # Fallback 1: manual JSON field matching
+        entries = _extract_toc_from_raw_json(docling_doc)
+        if entries:
+            return entries
 
-    if children:
-        _extract_headings_from_children(children, entries, docling_doc)
-    elif main_text:
-        _extract_headings_from_main_text(main_text, entries)
+    # Fallback 2: build TOC from chunk headings
+    if chunks:
+        entries = _extract_toc_from_chunks(chunks)
+        if entries:
+            logger.info("Built %d TOC entries from chunk headings", len(entries))
+    return entries
+
+
+def _extract_toc_from_chunks(chunks: list) -> list[TocEntry]:
+    """Build TOC from chunk headings metadata (HybridChunker output).
+
+    Extracts unique top-level headings in document order from chunk metadata.
+    Only uses the first (top-level) heading from each chunk's hierarchy
+    to produce a concise TOC rather than listing every sub-heading.
+    """
+    seen: set[str] = set()
+    entries: list[TocEntry] = []
+
+    for chunk in chunks:
+        # Support both DocumentChunk objects and dicts
+        if hasattr(chunk, "headings"):
+            headings = chunk.headings
+        elif isinstance(chunk, dict):
+            headings = chunk.get("headings", [])
+        else:
+            continue
+
+        if not headings:
+            continue
+
+        # Take only the first (top-level) heading for TOC
+        heading = headings[0].strip()
+        if heading and heading not in seen:
+            seen.add(heading)
+            entries.append(TocEntry(level=1, title=heading))
 
     return entries
 
 
-def _extract_headings_from_children(
-    children: list[dict], entries: list[TocEntry], docling_doc: dict
-) -> None:
-    """Extract headings from the body.children structure."""
-    # DoclingDocument body children are references like {"$ref": "#/texts/42"}
+def _extract_toc_from_raw_json(docling_doc: dict) -> list[TocEntry]:
+    """Fallback TOC extraction from raw JSON dicts."""
+    entries: list[TocEntry] = []
+
+    # Try texts list directly (items have label/type fields)
     texts = docling_doc.get("texts", [])
-    # Build a lookup if texts is a list
-    text_lookup: dict[str, dict] = {}
     if isinstance(texts, list):
-        for i, t in enumerate(texts):
-            text_lookup[f"#/texts/{i}"] = t
-    elif isinstance(texts, dict):
-        text_lookup = {f"#/texts/{k}": v for k, v in texts.items()}
+        for item in texts:
+            if not isinstance(item, dict):
+                continue
+            label = item.get("label", "")
+            if isinstance(label, str):
+                label_val = label
+            else:
+                label_val = getattr(label, "value", str(label))
+            if label_val in ("section_header", "title"):
+                text = item.get("text", "")
+                level = item.get("level", 1)
+                if isinstance(level, str):
+                    try:
+                        level = int(level)
+                    except ValueError:
+                        level = 1
+                if text.strip():
+                    entries.append(TocEntry(level=level, title=text.strip()))
 
-    for child in children:
-        ref = child.get("$ref", "")
-        item = text_lookup.get(ref, child)
+    if entries:
+        return entries
 
-        obj_type = item.get("type", "") or item.get("obj_type", "")
-        label = item.get("label", "")
-
-        if obj_type in ("heading", "section_header") or label in (
-            "section_header",
-            "page_header",
-            "title",
-        ):
-            text = item.get("text", "")
-            if not text:
-                # Try to get text from "orig" or "content"
-                text = item.get("orig", "") or item.get("content", "")
-            level = item.get("level", 1)
-            if isinstance(level, str):
-                try:
-                    level = int(level)
-                except ValueError:
-                    level = 1
-            page = item.get("page", None) or item.get("prov", [{}])[0].get("page", None) if item.get("prov") else None
-
-            if text.strip():
-                entries.append(TocEntry(level=level, title=text.strip(), page=page))
-
-
-def _extract_headings_from_main_text(
-    main_text: list[dict], entries: list[TocEntry]
-) -> None:
-    """Extract headings from the main_text list structure."""
+    # Legacy: main_text list
+    main_text = docling_doc.get("main_text", [])
     for item in main_text:
+        if not isinstance(item, dict):
+            continue
         obj_type = item.get("type", "") or item.get("obj_type", "")
         label = item.get("label", "")
-
         if obj_type in ("heading", "section_header") or label in (
-            "section_header",
-            "page_header",
-            "title",
+            "section_header", "title",
         ):
             text = item.get("text", "")
             level = item.get("level", 1)
@@ -121,10 +168,10 @@ def _extract_headings_from_main_text(
                     level = int(level)
                 except ValueError:
                     level = 1
-            page = item.get("page", None)
-
             if text.strip():
-                entries.append(TocEntry(level=level, title=text.strip(), page=page))
+                entries.append(TocEntry(level=level, title=text.strip()))
+
+    return entries
 
 
 def split_markdown_by_chapters(markdown: str) -> list[Chapter]:

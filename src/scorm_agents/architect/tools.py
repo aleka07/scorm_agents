@@ -114,8 +114,15 @@ def create_architect_tools(
                         indent = "  " * (level - 1)
                         lines.append(f"{indent}- {title}")
                     return "\n".join(lines)
-                # Fallback: old format
-                return data.get("toc", "No TOC available.")
+                # Fallback: old format toc string
+                if data.get("toc"):
+                    return data["toc"]
+                # Last resort: list chapter titles from chapters map
+                chapters = data.get("chapters", {})
+                if chapters:
+                    lines = [f"- {title}" for title in chapters.keys()]
+                    return "\n".join(lines)
+                return "No TOC available."
         return f"Document '{doc_id}' not found."
 
     @tool
@@ -145,12 +152,20 @@ def create_architect_tools(
             if not chapters:
                 return f"No chapters available for document '{doc_id}'."
 
-            # Look up the chapter by title (case-insensitive)
+            # Look up the chapter by title (case-insensitive, then substring match)
             rel_path = None
             for title, path in chapters.items():
                 if title.lower() == chapter_title.lower():
                     rel_path = path
                     break
+
+            # Fuzzy fallback: substring match
+            if not rel_path:
+                chapter_lower = chapter_title.lower()
+                for title, path in chapters.items():
+                    if chapter_lower in title.lower() or title.lower() in chapter_lower:
+                        rel_path = path
+                        break
 
             if not rel_path:
                 available = ", ".join(f'"{t}"' for t in chapters.keys())

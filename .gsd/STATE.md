@@ -1,18 +1,19 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T08:31
-> **Current Phase**: Phase 14 complete ✅
-> **Status**: V3.0 Verification & Launch — all checks passed
+> **Last Updated**: 2026-03-17T08:33
+> **Current Phase**: Between milestones
+> **Status**: v3.0 milestone complete ✅ — ready for next milestone
 
 ## Current Position
-- **Milestone**: v3.0 — Smart Pipeline & Interactive Syllabus
-- **Phase**: 14 — V3.0 Verification & Launch (complete ✅)
-- **Status**: All phases verified and complete
+- **Milestone**: v3.0 complete — no active milestone
+- **Phase**: None — milestone archived
+- **Status**: Ready for `/new-milestone` to define v4.0
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
 - **v1.1** — Observability & UX ✅ (2026-03-11) — archived in `.gsd/milestones/v1.1-observability-ux/`
 - **v2.0** — Telegram Bot Client ✅ (2026-03-12) — archived in `.gsd/milestones/v2.0-telegram-bot/`
+- **v3.0** — Smart Pipeline & Interactive Syllabus ✅ (2026-03-17) — archived in `.gsd/milestones/v3.0-smart-pipeline/`
 
 ## Telegram Bot Config
 ```
@@ -46,15 +47,14 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 14 (V3.0 Verification & Launch) completed:
-- Full regression: 212 passed, 2 pre-existing failures
-- Systemd service: active/running (PID 2061264), auto-restart, journal logging
-- Summary JSON: correct v3.0 structure (297 TOC entries, educational_summary, 16 chapters)
-- Docling Serve: healthy, config correct (reranker off, retrieval_top_n=15)
+v3.0 milestone completed and archived:
+- 12 phases (7–14, 16, plus hotfixes) — all verified ✅
+- 90 commits, 225 files changed, 18,565 lines added
+- 212 tests passing, 2 pre-existing failures
+- Systemd service running, Docling Serve healthy
 
 ## Next Steps
-1. `/complete-milestone` — mark v3.0 milestone as complete and archive
-2. Plan next milestone (v4.0)
+1. `/new-milestone` — define v4.0 scope and phases
 
 ## Blockers
 - None

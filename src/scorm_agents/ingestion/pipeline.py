@@ -152,11 +152,11 @@ async def ingest_documents(
                 # Extract TOC and chapters from DoclingDocument (ADR-025, ADR-026)
                 if result.docling_document:
                     markdown = export_markdown_from_docling_doc(result.docling_document)
-                    toc_entries = extract_native_toc(result.docling_document)
+                    toc_entries = extract_native_toc(result.docling_document, chunks=result.chunks)
                     chapters = split_markdown_by_chapters(markdown)
                 else:
                     # Fallback: no DoclingDocument, use chunk text
-                    toc_entries = []
+                    toc_entries = extract_native_toc(None, chunks=result.chunks)
                     full_text = "\n\n".join(c.text for c in result.chunks)
                     chapters = split_markdown_by_chapters(full_text)
 
@@ -188,7 +188,11 @@ async def ingest_documents(
                 markdown = "\n\n".join(c.text for c in chunks)
 
             # Extract TOC from local DoclingDocument object
-            toc_entries = _extract_toc_from_local_doc(result.document)
+            try:
+                toc_entries = extract_native_toc(result.document.model_dump(), chunks=chunks)
+            except Exception as exc:
+                logger.warning("Failed to extract TOC from local doc: %s", exc)
+                toc_entries = extract_native_toc(None, chunks=chunks)
             chapters = split_markdown_by_chapters(markdown)
             doc_extractions[doc_id] = (doc_name, toc_entries, chapters)
 
@@ -243,33 +247,7 @@ async def ingest_documents(
     )
 
 
-def _extract_toc_from_local_doc(document) -> list[TocEntry]:
-    """Extract TOC entries from a local DoclingDocument object."""
-    from scorm_agents.ingestion.chapter_extractor import TocEntry
 
-    entries: list[TocEntry] = []
-    try:
-        # DoclingDocument has main_text or body with items
-        for item in getattr(document, "main_text", []):
-            obj_type = getattr(item, "obj_type", "") or getattr(item, "type", "")
-            label = getattr(item, "label", "")
-            if obj_type in ("heading", "section_header") or label in (
-                "section_header",
-                "title",
-            ):
-                text = getattr(item, "text", "")
-                level = getattr(item, "level", 1) or 1
-                if isinstance(level, str):
-                    try:
-                        level = int(level)
-                    except ValueError:
-                        level = 1
-                if text.strip():
-                    entries.append(TocEntry(level=level, title=text.strip()))
-    except Exception as exc:
-        logger.debug("Failed to extract TOC from local doc: %s", exc)
-
-    return entries
 
 
 def _load_existing_summaries(

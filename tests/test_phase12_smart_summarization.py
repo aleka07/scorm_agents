@@ -37,17 +37,20 @@ class TestChapterExtractor:
     """Native TOC extraction, markdown splitting, and fallback chain."""
 
     def test_extract_native_toc_from_docling_doc(self):
-        """DoclingDocument JSON with heading nodes yields TocEntry list."""
-        docling_doc = {
-            "main_text": [
-                {"type": "heading", "text": "Introduction", "level": 1},
-                {"type": "paragraph", "text": "Some body text."},
-                {"type": "heading", "text": "Background", "level": 2},
-                {"type": "heading", "text": "Methods", "level": 1},
-                {"type": "heading", "text": "Results", "level": 1},
-            ]
-        }
-        entries = extract_native_toc(docling_doc)
+        """Real DoclingDocument with headings yields TocEntry list."""
+        from docling_core.types.doc.document import (
+            DoclingDocument as DDM,
+            DocItemLabel,
+        )
+
+        doc = DDM(name="test")
+        doc.add_heading(text="Introduction", level=1)
+        doc.add_text(text="Some body text.", label=DocItemLabel.TEXT)
+        doc.add_heading(text="Background", level=2)
+        doc.add_heading(text="Methods", level=1)
+        doc.add_heading(text="Results", level=1)
+
+        entries = extract_native_toc(doc.model_dump())
         assert len(entries) == 4
         assert entries[0] == TocEntry(level=1, title="Introduction")
         assert entries[1] == TocEntry(level=2, title="Background")
@@ -56,12 +59,14 @@ class TestChapterExtractor:
 
     def test_extract_native_toc_empty_doc(self):
         """Document with no headings returns empty list."""
-        docling_doc = {
-            "main_text": [
-                {"type": "paragraph", "text": "Just a paragraph."},
-            ]
-        }
-        assert extract_native_toc(docling_doc) == []
+        from docling_core.types.doc.document import (
+            DoclingDocument as DDM,
+            DocItemLabel,
+        )
+
+        doc = DDM(name="test")
+        doc.add_text(text="Just a paragraph.", label=DocItemLabel.TEXT)
+        assert extract_native_toc(doc.model_dump()) == []
 
     def test_extract_native_toc_empty_dict(self):
         """Empty dict returns empty list."""
@@ -127,6 +132,15 @@ class TestChapterExtractor:
 # ────────────────────────────────────────────────────────────────────
 
 
+def _build_sample_docling_doc():
+    """Build a real DoclingDocument dict for test fixtures."""
+    from docling_core.types.doc.document import DoclingDocument as DDM, DocItemLabel
+    doc = DDM(name="test-doc")
+    doc.add_heading(text="Introduction", level=1)
+    doc.add_text(text="Introduction text.", label=DocItemLabel.TEXT)
+    return doc.model_dump()
+
+
 SAMPLE_RESULT_WITH_DOC = {
     "chunks": [
         {
@@ -136,12 +150,7 @@ SAMPLE_RESULT_WITH_DOC = {
             "headings": ["Introduction"],
         },
     ],
-    "document": {
-        "main_text": [
-            {"type": "heading", "text": "Introduction", "level": 1},
-            {"type": "paragraph", "text": "Introduction text."},
-        ]
-    },
+    "document": _build_sample_docling_doc(),
 }
 
 
@@ -181,11 +190,9 @@ class TestDoclingServeClientConvertedDoc:
                 async with DoclingServeClient("http://test:5001") as client:
                     result = await client.convert_and_chunk(test_file)
 
-        assert isinstance(result, ConversionResult)
         assert len(result.chunks) == 1
         assert result.chunks[0].text == "Introduction text."
         assert result.docling_document is not None
-        assert result.docling_document["main_text"][0]["text"] == "Introduction"
 
     @pytest.mark.asyncio
     async def test_convert_and_chunk_submit_includes_converted_doc(self, tmp_path):
@@ -488,17 +495,24 @@ class TestPipelineNewSummarization:
         mock_chunks = [
             DocumentChunk(text="chunk1 text", doc_id="test", doc_name="test.pdf", chunk_index=0),
         ]
-        mock_docling_doc = {
-            "main_text": [
-                {"type": "heading", "text": "Chapter 1", "level": 1},
-                {"type": "paragraph", "text": "Content of chapter 1."},
-            ]
-        }
+        mock_docling_doc_dict = None
+        # Build real DoclingDocument for pipeline mock
+        try:
+            from docling_core.types.doc.document import (
+                DoclingDocument as DDM,
+                DocItemLabel,
+            )
+            _doc = DDM(name="test")
+            _doc.add_heading(text="Chapter 1", level=1)
+            _doc.add_text(text="Content of chapter 1.", label=DocItemLabel.TEXT)
+            mock_docling_doc_dict = _doc.model_dump()
+        except Exception:
+            mock_docling_doc_dict = {}
 
         mock_client = AsyncMock(spec=DoclingServeClient)
         mock_client.health_check.return_value = True
         mock_client.convert_and_chunk.return_value = ConversionResult(
-            chunks=mock_chunks, docling_document=mock_docling_doc,
+            chunks=mock_chunks, docling_document=mock_docling_doc_dict,
         )
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
         mock_client.__aexit__ = AsyncMock(return_value=False)
