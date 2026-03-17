@@ -61,7 +61,7 @@
 ---
 
 ### Phase 7: Agentic Retrieval & Anti-Exhaustive-Read
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Two-part improvement to retrieval quality:
 
 **7A — Fix Architect exhaustive reading (ADR-050, ADR-051):**
@@ -81,9 +81,9 @@
 **Execution order**: 7A first → quality checkpoint → 7B (ADR-053)
 
 **Tasks**:
-- [ ] 7.1 — Architect anti-exhaustive-read (config + prompt + chapter guard + recursion_limit)
-- [ ] 7.2 — ReAct Writer Agent (writer/tools.py + write_lesson conversion)
-- [ ] 7.3 — Tests (10 new tests + full regression suite)
+- [x] 7.1 — Architect anti-exhaustive-read (config + prompt + chapter guard + recursion_limit)
+- [x] 7.2 — ReAct Writer Agent (writer/tools.py + write_lesson conversion)
+- [x] 7.3 — Tests (10 new tests + full regression suite)
 
 **Verification**:
 - `uv run pytest tests/test_phase7_agentic_retrieval.py -v`

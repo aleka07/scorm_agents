@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T18:45
-> **Current Phase**: Phase 7 — Planning complete, ready for /execute
-> **Status**: 3 plans created (7.1 Architect guards, 7.2 ReAct Writer, 7.3 Tests)
+> **Last Updated**: 2026-03-17T19:05
+> **Current Phase**: Phase 7 — ✅ Complete
+> **Status**: All 3 plans executed (7.1 Architect guards, 7.2 ReAct Writer, 7.3 Tests)
 
 ## Current Position
 - **Milestone**: v4.0 — RAG Quality Overhaul
-- **Phase**: 7 — Agentic Retrieval & Anti-Exhaustive-Read (planned)
-- **Status**: Planning complete
+- **Phase**: 7 — Agentic Retrieval & Anti-Exhaustive-Read (✅ complete)
+- **Status**: Execution complete, 265/268 tests pass (3 pre-existing)
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -47,9 +47,7 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 7 planned with 3 plans: 7.1 Architect anti-exhaustive-read (wave 1), 7.2 ReAct Writer Agent (wave 2), 7.3 Tests (wave 2).
-Phase 6 still needs /execute before Phase 7.
+Phase 7 executed: Architect anti-exhaustive-read guards (prompt hardening, chapter limits, recursion_limit), Writer ReAct agent conversion (tools.py + write_lesson), 10 tests written, 5 regression fixes.
 
 ## Next Steps
-1. `/execute 6` — execute Phase 6 (prerequisite for Phase 7)
-2. `/execute 7` — execute Phase 7
+1. `/execute 6` — execute Phase 6 (re-ingest + regression)
