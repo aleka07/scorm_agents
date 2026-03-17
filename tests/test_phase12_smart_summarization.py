@@ -457,6 +457,7 @@ class TestArchitectToolsNewFormat:
 
         settings = MagicMock()
         settings.chroma_persist_dir = str(summaries_dir.parent / "chroma")
+        settings.architect_max_chapters_per_doc = 5  # Needed for chapter-read guard
 
         with patch("scorm_agents.architect.tools.VectorStore"):
             with patch("scorm_agents.architect.tools.create_embeddings"):
@@ -474,6 +475,7 @@ class TestArchitectToolsNewFormat:
         summaries_dir = self._setup_summaries(tmp_path)
         settings = MagicMock()
         settings.chroma_persist_dir = str(summaries_dir.parent / "chroma")
+        settings.architect_max_chapters_per_doc = 5  # Needed for chapter-read guard
 
         with patch("scorm_agents.architect.tools.VectorStore"):
             with patch("scorm_agents.architect.tools.create_embeddings"):

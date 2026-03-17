@@ -178,46 +178,32 @@ class TestHeadingContext:
 
     @pytest.mark.asyncio
     async def test_write_lesson_includes_heading_context_in_prompt(self):
-        """write_lesson passes heading-prefixed chunks to the LLM prompt."""
+        """write_lesson passes heading hints in the human message to the ReAct agent."""
         settings = Settings(reranker_enabled=False, retrieval_top_n=5)
 
-        headings_json = json.dumps(["Heading A", "Heading B"])
-        mock_query_result = {
-            "documents": [["chunk_content_here"]],
-            "distances": [[0.1]],
-            "metadatas": [[{"headings": headings_json}]],
-        }
+        # Mock agent that returns lesson content
+        mock_agent = AsyncMock()
+        final_msg = MagicMock()
+        final_msg.content = "# Generated Lesson\nContent here."
+        final_msg.type = "ai"
+        final_msg.tool_calls = []
+        mock_agent.ainvoke.return_value = {"messages": [final_msg]}
 
-        mock_store = MagicMock()
-        mock_store.query.return_value = mock_query_result
-
-        mock_embed = AsyncMock()
-        mock_embed.aembed_documents.return_value = [[0.1, 0.2]]
-
-        # Mock query generation LLM call
-        mock_query_llm_response = MagicMock()
-        mock_query_llm_response.content = json.dumps(["search query"])
-
-        # Mock content generation LLM call
-        mock_content_response = MagicMock()
-        mock_content_response.content = "# Generated Lesson\nContent here."
-
-        mock_llm = AsyncMock()
-        mock_llm.ainvoke.side_effect = [mock_query_llm_response, mock_content_response]
-
-        with patch("scorm_agents.writer.agent.VectorStore", return_value=mock_store), \
-             patch("scorm_agents.writer.agent.create_embeddings", return_value=mock_embed), \
-             patch("scorm_agents.writer.agent.create_llm", return_value=mock_llm):
+        with patch("scorm_agents.writer.agent.create_writer_tools", return_value=[]), \
+             patch("scorm_agents.writer.agent.create_llm"), \
+             patch("scorm_agents.writer.agent.create_react_agent", return_value=mock_agent):
             from scorm_agents.writer.agent import write_lesson
             result = await write_lesson(
                 settings, lesson_title="Test", objectives=["Obj"],
                 module_title="Mod", course_title="Course", doc_ids=None,
+                relevant_headings=["Heading A", "Heading B"],
             )
 
-        # The second LLM call (content generation) should have heading context
-        content_call = mock_llm.ainvoke.call_args_list[1]
-        user_prompt = content_call[0][0][1]["content"]
-        assert "[Контекст: Heading A > Heading B]" in user_prompt
+        # The agent's ainvoke should have been called with heading hints in the human message
+        call_args = mock_agent.ainvoke.call_args[0][0]
+        human_msg = call_args["messages"][0].content
+        assert "Heading A" in human_msg
+        assert "Heading B" in human_msg
 
 
 # ────────────────────────────────────────────────────────────────────

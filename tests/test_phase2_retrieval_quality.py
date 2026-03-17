@@ -136,37 +136,10 @@ class TestNResultsConfig:
 class TestWriterCitationPrompt:
     """Writer system prompt includes citation instruction."""
 
-    @pytest.mark.asyncio
-    async def test_system_prompt_contains_citation_instruction(self):
-        """system_prompt contains '[Source N]' or 'cite' keyword."""
-        settings = Settings(reranker_enabled=False)
-
-        mock_embeddings = AsyncMock()
-        mock_embeddings.aembed_documents.return_value = [[0.1, 0.2]]
-
-        mock_store = MagicMock()
-        mock_store.query.return_value = {
-            "documents": [["Test chunk content for the lesson"]],
-            "distances": [[0.1]],
-            "metadatas": [[{"headings": "[]"}]],
-        }
-
-        mock_llm = AsyncMock()
-        mock_response = MagicMock()
-        mock_response.content = "# Test Lesson\n\nSome content."
-        mock_llm.ainvoke.return_value = mock_response
-
-        with patch("scorm_agents.writer.agent.create_embeddings", return_value=mock_embeddings), \
-             patch("scorm_agents.writer.agent.VectorStore", return_value=mock_store), \
-             patch("scorm_agents.writer.agent.create_llm", return_value=mock_llm), \
-             patch("scorm_agents.writer.agent._generate_queries", return_value=["test query"]):
-            from scorm_agents.writer.agent import write_lesson
-            await write_lesson(settings, "Test Lesson", ["Obj 1"], "Module 1", "Course 1")
-
-        # Capture the system prompt from llm.ainvoke call
-        call_args = mock_llm.ainvoke.call_args[0][0]
-        system_prompt = call_args[0]["content"]
-        assert "Source N" in system_prompt or "cite" in system_prompt.lower()
+    def test_system_prompt_contains_citation_instruction(self):
+        """WRITER_SYSTEM_PROMPT contains 'Source N' or 'cite' keyword."""
+        from scorm_agents.writer.agent import WRITER_SYSTEM_PROMPT
+        assert "Source N" in WRITER_SYSTEM_PROMPT or "cite" in WRITER_SYSTEM_PROMPT.lower()
 
 
 # ────────────────────────────────────────────────────────────────────
@@ -174,36 +147,25 @@ class TestWriterCitationPrompt:
 # ────────────────────────────────────────────────────────────────────
 
 class TestFullSourceChunks:
-    """source_chunks stored without 500-char truncation."""
+    """In the ReAct agent, source_chunks are managed internally (ADR-052)."""
 
     @pytest.mark.asyncio
-    async def test_source_chunks_not_truncated(self):
-        """LessonContent.source_chunks contain full text (>500 chars)."""
+    async def test_write_lesson_returns_empty_source_chunks(self):
+        """ReAct write_lesson returns empty source_chunks (agent manages retrieval)."""
         settings = Settings(reranker_enabled=False)
 
-        long_chunk = "A" * 800  # 800 chars, would be truncated to 500 if bug exists
+        mock_agent = AsyncMock()
+        final_msg = MagicMock()
+        final_msg.content = "# Lesson\n\nContent."
+        final_msg.type = "ai"
+        final_msg.tool_calls = []
+        mock_agent.ainvoke.return_value = {"messages": [final_msg]}
 
-        mock_embeddings = AsyncMock()
-        mock_embeddings.aembed_documents.return_value = [[0.1, 0.2]]
-
-        mock_store = MagicMock()
-        mock_store.query.return_value = {
-            "documents": [[long_chunk]],
-            "distances": [[0.1]],
-            "metadatas": [[{"headings": "[]"}]],
-        }
-
-        mock_llm = AsyncMock()
-        mock_response = MagicMock()
-        mock_response.content = "# Lesson\n\nContent."
-        mock_llm.ainvoke.return_value = mock_response
-
-        with patch("scorm_agents.writer.agent.create_embeddings", return_value=mock_embeddings), \
-             patch("scorm_agents.writer.agent.VectorStore", return_value=mock_store), \
-             patch("scorm_agents.writer.agent.create_llm", return_value=mock_llm), \
-             patch("scorm_agents.writer.agent._generate_queries", return_value=["test query"]):
+        with patch("scorm_agents.writer.agent.create_writer_tools", return_value=[]), \
+             patch("scorm_agents.writer.agent.create_llm"), \
+             patch("scorm_agents.writer.agent.create_react_agent", return_value=mock_agent):
             from scorm_agents.writer.agent import write_lesson
             result = await write_lesson(settings, "Test", ["Obj"], "Mod", "Course")
 
-        assert len(result.source_chunks) == 1
-        assert len(result.source_chunks[0]) == 800  # Full length, not truncated to 500
+        # ReAct agent: source_chunks is always empty (agent manages retrieval internally)
+        assert result.source_chunks == []
