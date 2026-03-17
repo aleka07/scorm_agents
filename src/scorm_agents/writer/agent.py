@@ -1,10 +1,15 @@
-"""Writer Agent — multi-query RAG + reranker content generation pipeline."""
+"""Writer Agent — ReAct agent for iterative retrieval + content generation (ADR-052)."""
 
 from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 from typing import Callable
+
+from langchain_core.messages import HumanMessage
+from langgraph.errors import GraphRecursionError
+from langgraph.prebuilt import create_react_agent
 
 from scorm_agents.errors import retry_async
 
@@ -14,12 +19,35 @@ from scorm_agents.clients.reranker import RerankerClient
 from scorm_agents.config import Settings
 from scorm_agents.ingestion.store import VectorStore
 from scorm_agents.writer.schema import CourseContent, LessonContent, ModuleContent
+from scorm_agents.writer.tools import create_writer_tools
 
 logger = logging.getLogger(__name__)
 
 # Maximum chunk length (characters) before truncation for reranker input.
 # ~8000 tokens ≈ 32000 chars for English; conservative estimate.
 MAX_CHUNK_CHARS = 24_000
+
+WRITER_SYSTEM_PROMPT = """\
+You are a Course Content Writer. Your task is to write a comprehensive, \
+well-structured lesson based on source documents.
+
+## Workflow
+1. Use `search_chunks(query)` to find relevant content (PRIMARY tool)
+2. If needed, use `list_available_chapters(doc_id)` to see what chapters exist
+3. Use `get_chapter_text(doc_id, chapter)` ONLY for critical deep-reads
+4. After gathering enough material, write the lesson content
+
+## ⚠️ Search-First Strategy
+ALWAYS use search_chunks() first. Do NOT read chapters exhaustively.
+
+## Output Rules
+- Write in Markdown format starting with a level-1 heading
+- Write in the SAME LANGUAGE as the source material
+- Base content ONLY on information found via your tools — do NOT invent
+- Cite sources inline as [Source N]
+- Cover all learning objectives
+- Your FINAL message must be the complete lesson content (no JSON, no tool calls)
+"""
 
 
 @retry_async(max_retries=3, backoff=1.0)
@@ -196,72 +224,78 @@ async def write_lesson(
     relevant_headings: list[str] | None = None,
     callbacks: list | None = None,
 ) -> LessonContent:
-    """Generate grounded content for a single lesson using multi-query RAG.
+    """Generate grounded content for a single lesson using a ReAct agent.
 
-    Pipeline: query generation → embed → search → dedupe → rerank → generate.
+    The agent autonomously searches for relevant content via tools, then writes
+    the lesson in its final message. Replaces the old fixed pipeline (ADR-052).
     """
-    # Step 1: Generate diverse search queries
-    queries = await _generate_queries(settings, lesson_title, objectives, module_title, course_title, relevant_headings=relevant_headings, callbacks=callbacks)
-    logger.info("Generated %d queries for lesson '%s'", len(queries), lesson_title)
+    llm = create_llm(settings, callbacks=callbacks)
+    summaries_dir = Path(settings.chroma_persist_dir).parent / "summaries"
+    tools = create_writer_tools(settings, doc_ids=doc_ids, summaries_dir=summaries_dir)
 
-    # Step 2-5: Retrieve and rerank
-    source_chunks = await _retrieve_and_rerank(settings, queries, lesson_title, doc_ids, callbacks=callbacks)
-    logger.info("Retrieved %d reranked chunks for lesson '%s'", len(source_chunks), lesson_title)
+    agent = create_react_agent(
+        model=llm,
+        tools=tools,
+        prompt=WRITER_SYSTEM_PROMPT,
+    )
 
-    if not source_chunks:
-        # No sources found — return minimal content
+    # Build human message with lesson context
+    objectives_text = "\n".join(f"- {obj}" for obj in objectives) if objectives else ""
+    parts = [
+        f"Write a comprehensive lesson on: **{lesson_title}**",
+        f"This lesson is part of module '{module_title}' in course '{course_title}'.",
+    ]
+    if objectives_text:
+        parts.append(f"\nLearning objectives:\n{objectives_text}")
+    if relevant_headings:
+        headings_text = ", ".join(relevant_headings)
+        parts.append(
+            f"\nHint: The most relevant document sections are: {headings_text}. "
+            f"Start by searching for content from these sections."
+        )
+
+    human_content = "\n".join(parts)
+
+    config = {"callbacks": callbacks, "recursion_limit": settings.writer_recursion_limit} if callbacks else {"recursion_limit": settings.writer_recursion_limit}
+    try:
+        result = await agent.ainvoke(
+            {"messages": [HumanMessage(content=human_content)]},
+            config=config,
+        )
+    except GraphRecursionError:
+        logger.warning(
+            "Writer agent exceeded recursion limit (%d) for lesson '%s'",
+            settings.writer_recursion_limit, lesson_title,
+        )
         return LessonContent(
             title=lesson_title,
             objectives=objectives,
-            content=f"# {lesson_title}\n\n*No source material found for this lesson.*\n",
+            content=(
+                f"# {lesson_title}\n\n"
+                f"*Content generation exceeded iteration limit. "
+                f"The agent may need more search iterations.*\n"
+            ),
             source_chunks=[],
         )
 
-    # Step 6: Build grounded content generation prompt
-    sources_text = "\n\n".join(
-        f"[Source {i+1}]:\n{chunk}" for i, chunk in enumerate(source_chunks)
-    )
+    # Extract final AI message as lesson content
+    messages = result.get("messages", [])
+    final_content = ""
+    for msg in reversed(messages):
+        if hasattr(msg, "content") and msg.content and getattr(msg, "type", "") == "ai":
+            # Skip messages that are just tool calls
+            if not (hasattr(msg, "tool_calls") and msg.tool_calls and not msg.content.strip()):
+                final_content = msg.content
+                break
 
-    objectives_text = "\n".join(f"- {obj}" for obj in objectives) if objectives else ""
+    if not final_content:
+        final_content = f"# {lesson_title}\n\n*No content generated.*\n"
 
-    system_prompt = """You are a course content writer. Write a comprehensive lesson based ONLY on the provided source material. Do NOT invent information. Write in the SAME LANGUAGE as the source material. Write in Markdown format.
-
-Guidelines:
-- Structure the content with clear headings and subheadings
-- Include relevant details, examples, and explanations from the source material
-- Cover all learning objectives if provided
-- Use bullet points and numbered lists where appropriate
-- Maintain a professional, educational tone
-- When using information from a source, cite it inline as [Source N] where N matches the source number provided in the Source Material"""
-
-    user_prompt = f"""Write a comprehensive lesson on the following topic.
-
-**Lesson Title**: {lesson_title}
-{f'**Learning Objectives**:{chr(10)}{objectives_text}' if objectives_text else ''}
-
-**Source Material**:
-{sources_text}
-
-Write the lesson content in Markdown format. Start with a level-1 heading."""
-
-    # Step 7: Generate content (with retry for transient failures)
-    @retry_async(max_retries=3, backoff=1.0)
-    async def _invoke_llm() -> object:
-        llm = create_llm(settings, callbacks=callbacks)
-        config = {"callbacks": callbacks} if callbacks else {}
-        return await llm.ainvoke([
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ], config=config)
-
-    response = await _invoke_llm()
-
-    # Step 8: Return LessonContent with citations
     return LessonContent(
         title=lesson_title,
         objectives=objectives,
-        content=response.content,
-        source_chunks=source_chunks,
+        content=final_content,
+        source_chunks=[],  # Agent manages retrieval internally
     )
 
 
