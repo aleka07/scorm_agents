@@ -66,6 +66,12 @@ class Settings(BaseSettings):
     # Course defaults
     default_mastery_score: int = 70
 
+    # Agent guardrails (ADR-050)
+    architect_recursion_limit: int = 30        # ~15 tool cycles per invocation
+    architect_max_chapters_per_doc: int = 5    # per-doc chapter read limit
+    writer_recursion_limit: int = 20           # ~10 tool cycles per lesson
+    writer_max_chapters_per_doc: int = 3       # per-doc chapter read limit (Writer)
+
 
 def get_settings() -> Settings:
     """Create and return a Settings instance."""

@@ -396,3 +396,35 @@ Also: `get_document_toc` falls back to `chapters` map when `native_toc` is empty
 **Context**: Phase 3 replaced the single-shot Hybrid B+C summarizer with Map-Reduce by heading groups. Real-data test on `digital_twin_book.pdf` (1981 chunks, 121 heading groups) showed: 122 LLM calls, ~30 min total, 5/121 JSON parse errors. This is unacceptable for production (Telegram bot users wait). Analysis: Architect Agent only uses `target_audience`, `core_topics`, `extractable_skills` from the profile — never uses per-heading `heading_summaries`.
 **Decision**: Revert `summarize_document()` to Hybrid B+C (ADR-028): 1 LLM call with TOC + chapter intros → educational profile. Keep Map-Reduce code as dead code (not called by default). Update `test_phase3` tests to match new behavior.
 **Rationale**: 1 LLM call (~30s) vs 122 (~30 min). Same quality for Architect's needs. Per-heading summaries are a nice-to-have that can be re-enabled via config flag in the future.
+
+---
+
+## Phase 7 Discussion Decisions
+
+### ADR-050: Per-Document Chapter Read Limit (3-5 per doc)
+**Date**: 2026-03-17
+**Status**: Accepted
+**Context**: Architect Agent calls `get_chapter_text` exhaustively — reading every chapter sequentially instead of using `search_documents`. A global session cap (e.g., max 2 total) is too restrictive for multi-doc courses.
+**Decision**: Implement a per-document call-count guard on `get_chapter_text`: max 3-5 calls per `doc_id` per agent session. Exact value configurable. After limit hit, tool returns a warning message instead of content.
+**Rationale**: Per-doc limit allows Architect to read a few chapters from each document while preventing exhaustive reading of any single document.
+
+### ADR-051: Architect max_iterations = 15-20
+**Date**: 2026-03-17
+**Status**: Accepted
+**Context**: `create_react_agent()` currently has no `max_iterations` — defaults to LangGraph's 25. Architect can loop indefinitely calling tools.
+**Decision**: Set `max_iterations` to 15-20 in `create_react_agent()`. Combined with search-first system prompt hardening and `get_chapter_text` WARNING in tool description.
+**Rationale**: 15-20 iterations is enough for: list_documents (1) + summaries (1-5) + TOCs (1-5) + search (2-3) + chapter reads (2-3) + final output (1) = ~15. Prevents runaway loops.
+
+### ADR-052: Full ReAct Writer Agent with Tools
+**Date**: 2026-03-17
+**Status**: Accepted (replaces deterministic hybrid from roadmap)
+**Context**: Roadmap proposed deterministic hybrid retrieval for Writer (vector search + auto-fetch top-3 chapters). User preferred full ReAct agent for flexibility.
+**Decision**: Phase 7B converts Writer from a fixed pipeline to a ReAct agent with tools: `search_chunks(query)` (vector search), `get_chapter_text(doc_id, chapter_title)` (full section text). Same anti-exhaustive-read guards as Architect: max_iterations, search-first prompt, per-doc chapter limit. Deduplication: remove chunks whose text is a subset of fetched chapter text before feeding to LLM.
+**Rationale**: ReAct Writer can adaptively decide what to read per lesson — more flexible than deterministic top-3. Guards prevent the same exhaustive-read problem. Model handles 128K context so token budget is not a concern.
+
+### ADR-053: Phased Execution — 7A Before 7B
+**Date**: 2026-03-17
+**Status**: Accepted
+**Context**: 7A (Architect fix) and 7B (ReAct Writer) are independent but 7A is lower risk.
+**Decision**: Execute 7A first, verify improvement, then execute 7B. Quality checkpoint between the two.
+**Rationale**: Isolates changes for easier debugging. 7A may already improve overall quality enough to adjust 7B scope.
