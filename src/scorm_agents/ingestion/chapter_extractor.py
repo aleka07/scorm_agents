@@ -329,15 +329,35 @@ def _join_text_items(docling_doc: dict) -> str:
     children = body.get("children", [])
     text_items = docling_doc.get("texts", [])
 
+    def _format_text_item(item: dict) -> str:
+        """Format a text item, adding heading markers for section headers."""
+        text = item.get("text", "")
+        if not text:
+            return ""
+        label = item.get("label", "")
+        if isinstance(label, str):
+            label_val = label
+        else:
+            label_val = getattr(label, "value", str(label))
+        if label_val in ("section_header", "title"):
+            level = item.get("level", 1)
+            if isinstance(level, str):
+                try:
+                    level = int(level)
+                except ValueError:
+                    level = 1
+            return f"{'#' * level} {text}"
+        return text
+
     if isinstance(text_items, list):
         for item in text_items:
-            text = item.get("text", "")
-            if text:
-                texts.append(text)
+            formatted = _format_text_item(item)
+            if formatted:
+                texts.append(formatted)
     elif isinstance(text_items, dict):
         for item in text_items.values():
-            text = item.get("text", "")
-            if text:
-                texts.append(text)
+            formatted = _format_text_item(item)
+            if formatted:
+                texts.append(formatted)
 
     return "\n\n".join(texts)
