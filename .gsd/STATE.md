@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T14:32
-> **Current Phase**: Phase 1 — Planning complete
-> **Status**: Plans created — ready for `/execute 1`
+> **Last Updated**: 2026-03-17T14:45
+> **Current Phase**: Phase 1 — Complete ✅
+> **Status**: Phase 1 verified — ready for `/plan 2`
 
 ## Current Position
 - **Milestone**: v4.0 — RAG Quality Overhaul
-- **Phase**: 1 — Critical RAG Fixes
-- **Status**: Planning complete, 2 plans created (wave 1)
+- **Phase**: 1 — Critical RAG Fixes (completed)
+- **Status**: Verified — all 7 tests pass
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -47,6 +47,11 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 1 planned. 2 plans created:
-- Plan 1.1: Heading prepend in remote path + chunk_max_tokens 2048→512
-- Plan 1.2: Multilingual query generation + test suite (7 tests)
+Phase 1 executed and verified. 2 plans, 4 tasks completed:
+- Plan 1.1: Heading prepend in `_fetch_result()` + `chunk_max_tokens` 2048→512
+- Plan 1.2: Multilingual query generation prompt + 7-test suite
+- All 7 tests pass. Commits: f7e1cb1, bd27445.
+
+## Next Steps
+1. `/plan 2` — plan Phase 2: Retrieval Quality Tuning
+2. `/execute 2` — execute when plans are ready

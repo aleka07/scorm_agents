@@ -27,7 +27,7 @@
 ## Phases
 
 ### Phase 1: Critical RAG Fixes
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Fix the 3 issues causing ~90% of retrieval degradation — heading prepend in remote path, chunk size reduction to 512, and multilingual query generation.
 
 **Source**: [rag_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/rag_pipeline_audit.md) — Issues #1, #2, #3
