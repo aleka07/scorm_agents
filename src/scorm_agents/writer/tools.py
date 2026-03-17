@@ -117,10 +117,10 @@ def create_writer_tools(
 
     @tool
     def get_chapter_text(doc_id: str, chapter_title: str) -> str:
-        """⚠️ HIGH TOKEN COST — read a full chapter. Use search_chunks() first.
+        """Read a full chapter from a document.
 
-        Returns the full markdown text of a specific chapter. You are limited
-        to a few chapter reads per document.
+        Returns the full markdown text of a specific chapter. Use this when
+        search_chunks() doesn't provide enough detail on a topic.
 
         Args:
             doc_id: Document identifier.

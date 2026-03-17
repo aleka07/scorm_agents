@@ -38,8 +38,8 @@ class TestArchitectConfig(unittest.TestCase):
         s = Settings()
         assert s.architect_recursion_limit == 30
         assert s.architect_max_chapters_per_doc == 5
-        assert s.writer_recursion_limit == 20
-        assert s.writer_max_chapters_per_doc == 3
+        assert s.writer_recursion_limit == 30
+        assert s.writer_max_chapters_per_doc == 5
 
 
 # ────────────────────────────────────────────────────────────────────
