@@ -39,7 +39,7 @@
 **Source**: [rag_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/rag_pipeline_audit.md) — Issues #4, #5, #7, #8 + [full_pipeline_audit.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/full_pipeline_audit.md) — Issues #11, #13
 
 ### Phase 3: Hierarchical Summarization
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Replace naive TOC+intro summarizer with Map-Reduce: group chunks by heading → per-heading LLM summary (parallel) → reduce to global educational profile. Save heading summaries JSON for future use.
 
 **Source**: [hierarchical_summarization_proposal.md](file:///home/gx10-5/projects/scorm_agents/Docling_test/output/hierarchical_summarization_proposal.md)

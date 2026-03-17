@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T15:15
-> **Current Phase**: Phase 3 — Planning Complete ✅
-> **Status**: 3 plans created, 7 tasks across 2 waves — ready for /execute 3
+> **Last Updated**: 2026-03-17T15:58
+> **Current Phase**: Phase 3 — Complete ✅
+> **Status**: All 3 plans executed, 13 new tests pass, real-data test script ready
 
 ## Current Position
 - **Milestone**: v4.0 — RAG Quality Overhaul
-- **Phase**: 3 — Hierarchical Summarization (planned)
-- **Status**: Planning complete, ready for execution
+- **Phase**: 3 — Hierarchical Summarization (complete)
+- **Status**: Verified via unit tests; real-data validation pending user run
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -47,11 +47,15 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 3 planned. 3 plans, 7 tasks across 2 waves:
-- Plan 3.1: Map-Reduce summarizer core (HeadingSummary, group, map, reduce) — Wave 1
-- Plan 3.2: Pipeline integration + `summarize_concurrency` config — Wave 1
-- Plan 3.3: 13 new tests + existing test updates + full regression — Wave 2
+Phase 3 executed. 3 plans, 7 tasks across 2 waves — all complete:
+- Plan 3.1: Map-Reduce summarizer core (HeadingSummary, group, map, reduce) — ✅
+- Plan 3.2: Pipeline integration + `summarize_concurrency` config — ✅
+- Plan 3.3: 13 new tests + existing test updates + full regression — ✅
+
+Commits: `82600ff` (core + pipeline), `799e575` (tests)
+Real-data test: `Docling_test/test_mapreduce_real.py` (1981 chunks, 121 heading groups)
 
 ## Next Steps
-1. `/execute 3` — execute Phase 3: Hierarchical Summarization
-2. `/verify 3` — verify Phase 3
+1. `/verify 3` — verify Phase 3 (after real-data test results)
+2. `/plan 4` — plan Phase 4: Architect–Writer Integration
+3. `/execute 4` — execute Phase 4
