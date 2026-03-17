@@ -1,6 +1,6 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T17:05
+> **Last Updated**: 2026-03-17T17:48
 > **Current Phase**: Phase 6 — Planning complete, ready for /execute
 > **Status**: 2 plans created (6.1 revert + tests, 6.2 re-ingest + regression)
 
@@ -47,9 +47,9 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 6 planned. 2 plans created:
-- 6.1 (wave 1): Revert summarize_document() from Map-Reduce to Hybrid B+C, update tests
-- 6.2 (wave 2): Wipe store, re-ingest docs, end-to-end regression
+Phase 7 added to roadmap: Agent Reading Strategy (Anti-Exhaustive-Read).
+Previously: Phase 6 planned with 2 plans (6.1 revert + tests, 6.2 re-ingest + regression).
 
 ## Next Steps
 1. `/execute 6` — execute Phase 6
+2. `/plan 7` — create execution plans for Phase 7

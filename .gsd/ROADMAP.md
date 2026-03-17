@@ -57,3 +57,16 @@
 ### Phase 6: Summarizer Revert + Re-Ingest & Regression
 **Status**: ⬜ Not Started
 **Objective**: Revert Map-Reduce summarizer to single-shot Hybrid B+C (ADR-049). Then `store.reset()`, re-ingest all test documents with fixed pipeline. Run end-to-end quality test comparing against Docling_test baseline results to validate precision improvement from ~7% to 90%+.
+
+---
+
+### Phase 7: Agent Reading Strategy (Anti-Exhaustive-Read)
+**Status**: ⬜ Not Started
+**Objective**: Fix the agent's "exhaustive reading" anti-pattern where it calls `get_chapter_text` for every chapter instead of using `search_documents`. Harden system prompt with search-first mandate, add WARNING to `get_chapter_text` tool description, set `max_iterations` limit in LangGraph, and add token-budget guardrails.
+**Depends on**: Phase 6
+
+**Tasks**:
+- [ ] TBD (run /plan 7 to create)
+
+**Verification**:
+- TBD
