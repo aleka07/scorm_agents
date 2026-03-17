@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T15:00
-> **Current Phase**: Phase 2 — Complete ✅
-> **Status**: 17/17 tests pass — ready for Phase 3
+> **Last Updated**: 2026-03-17T15:15
+> **Current Phase**: Phase 3 — Planning Complete ✅
+> **Status**: 3 plans created, 7 tasks across 2 waves — ready for /execute 3
 
 ## Current Position
 - **Milestone**: v4.0 — RAG Quality Overhaul
-- **Phase**: 2 — Retrieval Quality Tuning (completed)
-- **Status**: All 3 plans executed, verified
+- **Phase**: 3 — Hierarchical Summarization (planned)
+- **Status**: Planning complete, ready for execution
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -47,11 +47,11 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 2 executed successfully. 3 plans, 6 tasks completed:
-- Plan 2.1: Config tuning (temp 0.3, top-N 10, threshold 0.45, n_results 15)
-- Plan 2.2: Writer citation `[Source N]` prompt + removed 500-char source_chunks truncation
-- Plan 2.3: 10-test suite created + full regression passed (17/17)
+Phase 3 planned. 3 plans, 7 tasks across 2 waves:
+- Plan 3.1: Map-Reduce summarizer core (HeadingSummary, group, map, reduce) — Wave 1
+- Plan 3.2: Pipeline integration + `summarize_concurrency` config — Wave 1
+- Plan 3.3: 13 new tests + existing test updates + full regression — Wave 2
 
 ## Next Steps
-1. `/plan 3` — plan Phase 3: Hierarchical Summarization
-2. `/execute 3` — execute Phase 3
+1. `/execute 3` — execute Phase 3: Hierarchical Summarization
+2. `/verify 3` — verify Phase 3
