@@ -132,12 +132,10 @@ def create_architect_tools(
 
     @tool
     def get_chapter_text(doc_id: str, chapter_title: str) -> str:
-        """Get the full text of a specific chapter from a document.
+        """Read the full text of a specific chapter from a document.
 
-        ⚠️ WARNING: HIGH TOKEN COST. You are limited to a few chapter reads
-        per document. PREFER search_documents() which returns focused, relevant
-        snippets. Only use this for critical deep-reads when search results
-        are insufficient.
+        Use this when search_documents() doesn't return enough detail
+        on a topic and you need the complete chapter context.
 
         Args:
             doc_id: Document identifier from list_documents().

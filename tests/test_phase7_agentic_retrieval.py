@@ -67,14 +67,13 @@ class TestArchitectToolDocstrings(unittest.TestCase):
 
     @patch("scorm_agents.architect.tools.create_embeddings")
     @patch("scorm_agents.architect.tools.VectorStore")
-    def test_architect_get_chapter_text_warning_docstring(self, mock_store, mock_emb):
-        """get_chapter_text description contains WARNING and HIGH TOKEN COST."""
+    def test_architect_get_chapter_text_docstring(self, mock_store, mock_emb):
+        """get_chapter_text description mentions reading full chapter text."""
         from scorm_agents.architect.tools import create_architect_tools
 
         tools = create_architect_tools(Settings())
         chap_tool = [t for t in tools if t.name == "get_chapter_text"][0]
-        assert "WARNING" in chap_tool.description
-        assert "HIGH TOKEN COST" in chap_tool.description
+        assert "full text" in chap_tool.description.lower() or "full chapter" in chap_tool.description.lower()
 
     @patch("scorm_agents.architect.tools.create_embeddings")
     @patch("scorm_agents.architect.tools.VectorStore")
