@@ -1,11 +1,16 @@
-"""Educational profile extraction — Hybrid B+C summarization (ADR-028).
+"""Educational profile extraction — Map-Reduce hierarchical summarization (ADR-028 v2).
 
-One LLM call: native TOC + chapter intros → structured educational profile JSON.
-Replaces the old text-based single-shot/map-reduce summarization.
+Map-Reduce approach:
+1. Group chunks by headings[0]
+2. Map: parallel per-heading LLM summaries → HeadingSummary list
+3. Reduce: synthesize heading summaries → global educational profile JSON
+
+Replaces the old Hybrid B+C single-shot summarization.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -16,12 +21,56 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
 from scorm_agents.ingestion.chapter_extractor import Chapter, TocEntry
+from scorm_agents.ingestion.chunker import DocumentChunk
 
 logger = logging.getLogger(__name__)
 
-# Max chars to extract from each chapter intro
+# Max chars to extract from each chapter intro (kept for fallback helpers)
 CHAPTER_INTRO_MAX_CHARS = 500
 
+# Headings to skip during grouping (bibliography, references, ToC)
+SKIP_HEADINGS: set[str] = {
+    "список источников",
+    "библиография",
+    "используемые источники",
+    "references",
+    "bibliography",
+    "содержание",
+    "table of contents",
+}
+
+# ---------------------------------------------------------------------------
+# Prompts
+# ---------------------------------------------------------------------------
+
+MAP_SYSTEM_PROMPT = """\
+Ты — аналитик образовательного контента. Тебе дан текст из одного раздела документа.
+
+Проанализируй текст и выведи JSON-объект с полями:
+- "key_topics": список (5-15 пунктов) ключевых тем раздела
+- "definitions": список объектов {"term": "...", "definition": "..."} — определения из текста
+- "key_facts": список (3-10 пунктов) ключевых фактов, формул, утверждений
+- "summary": краткое резюме раздела (2-4 предложения)
+
+Пиши на том же языке, что и исходный текст.
+Выводи ТОЛЬКО JSON-объект — без пояснений, без code fence.\
+"""
+
+REDUCE_SYSTEM_PROMPT = """\
+Ты — аналитик образовательного контента. Тебе даны сводки по каждому разделу документа.
+
+Синтезируй общий образовательный профиль документа. Выведи JSON-объект:
+- "target_audience": для кого написан документ
+- "global_description": описание документа (2-3 предложения)
+- "core_topics": список (5-15) центральных тем всего документа
+- "extractable_skills": список (5-15) конкретных навыков/знаний, которые можно извлечь
+- "key_terms_glossary": список объектов {"term": "...", "definition": "..."} — сводный глоссарий
+
+Пиши на том же языке, что и исходные сводки.
+Выводи ТОЛЬКО JSON-объект — без пояснений, без code fence.\
+"""
+
+# Old prompt kept for potential fallback
 EDUCATIONAL_PROFILE_SYSTEM_PROMPT = """\
 You are an educational content analyst. Your task is to analyze a document's \
 table of contents and chapter introductions to produce a structured educational profile.
@@ -38,6 +87,22 @@ Write ALL text in the SAME LANGUAGE as the source document.
 Output ONLY the JSON object — no explanation, no code fences, just raw JSON."""
 
 
+# ---------------------------------------------------------------------------
+# Data classes
+# ---------------------------------------------------------------------------
+
+@dataclass
+class HeadingSummary:
+    """Summary of a single heading group (Map phase output)."""
+
+    heading: str
+    chunk_count: int
+    key_topics: list[str] = field(default_factory=list)
+    definitions: list[dict[str, str]] = field(default_factory=list)
+    key_facts: list[str] = field(default_factory=list)
+    summary: str = ""
+
+
 @dataclass
 class EducationalProfile:
     """Structured educational profile for a single document (ADR-028)."""
@@ -47,8 +112,131 @@ class EducationalProfile:
     native_toc: list[dict] = field(default_factory=list)
     educational_summary: dict = field(default_factory=dict)
     chapters: dict[str, str] = field(default_factory=dict)  # title -> relative path
-    method: str = "hybrid_bc"
+    method: str = "map_reduce"
+    heading_summaries: list[dict] = field(default_factory=list)
 
+
+# ---------------------------------------------------------------------------
+# Chunk grouping
+# ---------------------------------------------------------------------------
+
+def _group_chunks_by_heading(
+    chunks: list[DocumentChunk],
+) -> dict[str, list[DocumentChunk]]:
+    """Group chunks by their first heading (headings[0]).
+
+    Chunks without headings go under "__no_heading__".
+    Headings matching SKIP_HEADINGS (case-insensitive) are dropped.
+    """
+    groups: dict[str, list[DocumentChunk]] = {}
+    for chunk in chunks:
+        heading = chunk.headings[0] if chunk.headings else "__no_heading__"
+        # Skip bibliography / ToC headings
+        if heading.strip().lower() in SKIP_HEADINGS:
+            continue
+        groups.setdefault(heading, []).append(chunk)
+    return groups
+
+
+# ---------------------------------------------------------------------------
+# Map phase
+# ---------------------------------------------------------------------------
+
+async def _summarize_heading_group(
+    llm: ChatOpenAI,
+    heading: str,
+    chunks: list[DocumentChunk],
+    callbacks: list | None = None,
+) -> HeadingSummary:
+    """Summarize a single heading group via LLM call."""
+    config = {"callbacks": callbacks} if callbacks else {}
+
+    concatenated = "\n\n".join(c.text for c in chunks)
+
+    # Sub-split guard: if text is extremely long (>320K chars ≈ 80K tokens),
+    # truncate to fit in context window — the LLM will still see the majority.
+    MAX_CHARS = 320_000
+    if len(concatenated) > MAX_CHARS:
+        concatenated = concatenated[:MAX_CHARS] + "\n\n[...текст обрезан...]"
+
+    user_msg = f"## Раздел: {heading}\n\n{concatenated}"
+    messages = [
+        SystemMessage(content=MAP_SYSTEM_PROMPT),
+        HumanMessage(content=user_msg),
+    ]
+
+    response = await llm.ainvoke(messages, config=config)
+    parsed = _parse_json_response(response.content)
+
+    return HeadingSummary(
+        heading=heading,
+        chunk_count=len(chunks),
+        key_topics=parsed.get("key_topics", []),
+        definitions=parsed.get("definitions", []),
+        key_facts=parsed.get("key_facts", []),
+        summary=parsed.get("summary", ""),
+    )
+
+
+async def _map_heading_summaries(
+    llm: ChatOpenAI,
+    groups: dict[str, list[DocumentChunk]],
+    concurrency: int = 10,
+    callbacks: list | None = None,
+) -> list[HeadingSummary]:
+    """Run Map phase: parallel per-heading LLM summaries with bounded concurrency."""
+    semaphore = asyncio.Semaphore(concurrency)
+
+    async def _bounded(heading: str, chunks: list[DocumentChunk]) -> HeadingSummary | None:
+        async with semaphore:
+            try:
+                return await _summarize_heading_group(llm, heading, chunks, callbacks)
+            except Exception as exc:
+                logger.warning("Map failed for heading '%s': %s", heading, exc)
+                return None
+
+    tasks = [_bounded(h, c) for h, c in groups.items()]
+    results = await asyncio.gather(*tasks)
+    # Filter out None (failed) and return
+    return [r for r in results if r is not None]
+
+
+# ---------------------------------------------------------------------------
+# Reduce phase
+# ---------------------------------------------------------------------------
+
+async def _reduce_to_profile(
+    llm: ChatOpenAI,
+    doc_name: str,
+    heading_summaries: list[HeadingSummary],
+    callbacks: list | None = None,
+) -> dict:
+    """Reduce heading summaries into a global educational profile."""
+    config = {"callbacks": callbacks} if callbacks else {}
+
+    # Format heading summaries for the reduce prompt
+    parts = [f"# Документ: {doc_name}\n"]
+    for hs in heading_summaries:
+        topics_str = ", ".join(hs.key_topics) if hs.key_topics else "—"
+        parts.append(
+            f"## Раздел: {hs.heading}\n"
+            f"Темы: {topics_str}\n"
+            f"{hs.summary}\n"
+        )
+
+    user_msg = "\n".join(parts)
+    messages = [
+        SystemMessage(content=REDUCE_SYSTEM_PROMPT),
+        HumanMessage(content=user_msg),
+    ]
+
+    response = await llm.ainvoke(messages, config=config)
+    return _parse_json_response(response.content)
+
+
+# ---------------------------------------------------------------------------
+# Main entry point (rewritten)
+# ---------------------------------------------------------------------------
 
 async def summarize_document(
     llm: ChatOpenAI,
@@ -56,16 +244,19 @@ async def summarize_document(
     doc_name: str,
     toc_entries: list[TocEntry],
     chapters: list[Chapter],
+    chunks: list[DocumentChunk],
     summaries_dir: Path,
+    concurrency: int = 10,
     callbacks: list | None = None,
 ) -> EducationalProfile:
-    """Produce an EducationalProfile via Hybrid B+C approach.
+    """Produce an EducationalProfile via Map-Reduce hierarchical summarization.
 
-    1. Format native TOC as indented markdown list
-    2. Extract first ~500 chars from each chapter as intro
-    3. One LLM call → structured educational profile JSON
+    1. Group chunks by headings[0]
+    2. Map: parallel per-heading LLM summaries (bounded by concurrency)
+    3. Reduce: synthesize into global educational profile JSON
     4. Save chapters as individual .md files
-    5. Return EducationalProfile with all fields
+    5. Save heading summaries JSON index
+    6. Return EducationalProfile with all fields
 
     Args:
         llm: Configured ChatOpenAI instance.
@@ -73,26 +264,38 @@ async def summarize_document(
         doc_name: Original filename.
         toc_entries: Native TOC from DoclingDocument heading nodes.
         chapters: Chapter list from chapter splitter.
+        chunks: Document chunks with heading metadata.
         summaries_dir: Base directory for summaries.
+        concurrency: Max parallel LLM calls for Map phase.
         callbacks: Optional LangChain callbacks.
     """
-    config = {"callbacks": callbacks} if callbacks else {}
+    # 1. Group chunks by heading
+    groups = _group_chunks_by_heading(chunks)
+    logger.info(
+        "Map-Reduce summarization for %s: %d heading groups from %d chunks",
+        doc_name, len(groups), len(chunks),
+    )
 
-    # 1. Format TOC as indented markdown list
-    toc_text = _format_toc(toc_entries)
+    # 2. Map phase — parallel per-heading summaries
+    heading_summaries: list[HeadingSummary] = []
+    if groups:
+        heading_summaries = await _map_heading_summaries(
+            llm, groups, concurrency=concurrency, callbacks=callbacks,
+        )
 
-    # 2. Extract chapter intros
-    chapter_intros = _extract_chapter_intros(chapters)
-
-    # 3. Build prompt and call LLM (one call)
-    user_prompt = _build_user_prompt(doc_name, toc_text, chapter_intros)
-    messages = [
-        SystemMessage(content=EDUCATIONAL_PROFILE_SYSTEM_PROMPT),
-        HumanMessage(content=user_prompt),
-    ]
-
-    response = await llm.ainvoke(messages, config=config)
-    educational_summary = _parse_json_response(response.content)
+    # 3. Reduce phase — synthesize global profile
+    if heading_summaries:
+        educational_summary = await _reduce_to_profile(
+            llm, doc_name, heading_summaries, callbacks=callbacks,
+        )
+    else:
+        # Fallback: no heading summaries (empty chunks or all failed)
+        educational_summary = {
+            "target_audience": "unknown",
+            "global_description": f"Document: {doc_name}",
+            "core_topics": [],
+            "extractable_skills": [],
+        }
 
     # 4. Save chapters to disk
     chapters_map = _save_chapters_to_disk(doc_id, chapters, summaries_dir)
@@ -103,16 +306,28 @@ async def summarize_document(
         for e in toc_entries
     ]
 
+    # Serialize heading summaries for storage
+    heading_summaries_dicts = [asdict(hs) for hs in heading_summaries]
+
+    # 6. Save heading summaries JSON index
+    hs_path = summaries_dir / f"{doc_id}_heading_summaries.json"
+    hs_path.write_text(
+        json.dumps(heading_summaries_dicts, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    logger.info("Heading summaries saved: %s (%d headings)", hs_path, len(heading_summaries))
+
     profile = EducationalProfile(
         doc_id=doc_id,
         doc_name=doc_name,
         native_toc=native_toc,
         educational_summary=educational_summary,
         chapters=chapters_map,
-        method="hybrid_bc",
+        method="map_reduce",
+        heading_summaries=heading_summaries_dicts,
     )
 
-    # 6. Save profile JSON to disk
+    # 7. Save profile JSON to disk
     profile_path = summaries_dir / f"{doc_id}.json"
     profile_path.write_text(
         json.dumps(asdict(profile), ensure_ascii=False, indent=2),
@@ -122,6 +337,10 @@ async def summarize_document(
 
     return profile
 
+
+# ---------------------------------------------------------------------------
+# Helper functions (kept for compatibility)
+# ---------------------------------------------------------------------------
 
 def _format_toc(entries: list[TocEntry]) -> str:
     """Format TocEntry list as indented markdown list."""
@@ -140,15 +359,11 @@ def _extract_chapter_intros(chapters: list[Chapter]) -> list[tuple[str, str]]:
     """Extract first ~500 chars from each chapter as intro."""
     intros = []
     for chapter in chapters:
-        # Strip heading from content to get the body
         content = chapter.content
-        # Remove the first heading line if it matches the title
         lines = content.split("\n", 1)
         body = lines[1].strip() if len(lines) > 1 else content.strip()
 
-        # Take first ~500 chars, trying to end at a sentence boundary
         intro = body[:CHAPTER_INTRO_MAX_CHARS]
-        # Try to end at a sentence boundary
         last_period = intro.rfind(".")
         if last_period > CHAPTER_INTRO_MAX_CHARS // 2:
             intro = intro[: last_period + 1]

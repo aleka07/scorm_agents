@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     chunk_max_tokens: int = 512
     chunk_merge_peers: bool = True
 
+    # Summarization (Map-Reduce)
+    summarize_concurrency: int = 10  # parallel heading-group LLM calls
+
     # ChromaDB
     chroma_persist_dir: str = "./data/chroma"
 

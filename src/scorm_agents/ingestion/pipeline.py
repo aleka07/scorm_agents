@@ -114,8 +114,8 @@ async def ingest_documents(
 
     # 3. Convert new documents + extract chapter data
     all_chunks: list[DocumentChunk] = []
-    # doc_id -> (doc_name, toc_entries, chapters)
-    doc_extractions: dict[str, tuple[str, list[TocEntry], list[Chapter]]] = {}
+    # doc_id -> (doc_name, toc_entries, chapters, per_doc_chunks)
+    doc_extractions: dict[str, tuple[str, list[TocEntry], list[Chapter], list[DocumentChunk]]] = {}
 
     # Decide: remote (GPU) or local (CPU) conversion
     use_remote = False
@@ -160,7 +160,7 @@ async def ingest_documents(
                     full_text = "\n\n".join(c.text for c in result.chunks)
                     chapters = split_markdown_by_chapters(full_text)
 
-                doc_extractions[doc_id] = (doc_name, toc_entries, chapters)
+                doc_extractions[doc_id] = (doc_name, toc_entries, chapters, result.chunks)
 
             # Clear GPU cache to prevent OOM (ADR-043)
             await client.clear_converters()
@@ -194,7 +194,7 @@ async def ingest_documents(
                 logger.warning("Failed to extract TOC from local doc: %s", exc)
                 toc_entries = extract_native_toc(None, chunks=chunks)
             chapters = split_markdown_by_chapters(markdown)
-            doc_extractions[doc_id] = (doc_name, toc_entries, chapters)
+            doc_extractions[doc_id] = (doc_name, toc_entries, chapters, chunks)
 
     tracker.update(f"New: {len(all_chunks)} chunks from {len(new_files)} documents")
 
@@ -227,9 +227,11 @@ async def ingest_documents(
     summary_tasks = [
         summarize_document(
             llm, doc_id, doc_name, toc_entries, chapters,
-            summaries_dir, callbacks=callbacks,
+            doc_chunks, summaries_dir,
+            concurrency=settings.summarize_concurrency,
+            callbacks=callbacks,
         )
-        for doc_id, (doc_name, toc_entries, chapters) in doc_extractions.items()
+        for doc_id, (doc_name, toc_entries, chapters, doc_chunks) in doc_extractions.items()
     ]
     await asyncio.gather(*summary_tasks)
 
@@ -267,6 +269,7 @@ def _load_existing_summaries(
                     educational_summary=data.get("educational_summary", {}),
                     chapters=data.get("chapters", {}),
                     method=data.get("method", "loaded"),
+                    heading_summaries=data.get("heading_summaries", []),
                 )
             )
     return summaries
