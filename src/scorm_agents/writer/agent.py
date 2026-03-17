@@ -38,6 +38,13 @@ well-structured lesson based on source documents.
 results lack depth or you need complete context on a topic
 4. After gathering enough material, write the lesson content
 
+## CRITICAL: Time Management
+- You have a LIMITED number of steps. Do NOT spend all steps on tool calls.
+- Do at most 2-3 rounds of search/read, then WRITE the lesson.
+- NEVER respond with "need more steps" or similar — always write the lesson \
+with whatever material you have gathered so far.
+- If you only did one search, that is fine — write the lesson from those results.
+
 ## Strategy
 - Start with search_chunks() for quick discovery
 - Read full chapters freely when you need deeper understanding
