@@ -32,6 +32,8 @@ async def _generate_queries(settings: Settings, lesson_title: str, objectives: l
     prompt = f"""Generate 3 to 5 search queries to find information about the following lesson topic.
 The queries should be diverse and cover different aspects of the topic.
 
+CRITICAL: Generate ALL queries in the SAME LANGUAGE as the lesson title. If the lesson title is in Russian, write queries in Russian. If in English, write in English. Never mix languages.
+
 Lesson title: {lesson_title}
 Learning objectives:
 {objectives_text}
