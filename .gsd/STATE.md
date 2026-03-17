@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T15:58
-> **Current Phase**: Phase 3 — Complete ✅
-> **Status**: All 3 plans executed, 13 new tests pass, real-data test script ready
+> **Last Updated**: 2026-03-17T16:20
+> **Current Phase**: Phase 4 — Planned ✅
+> **Status**: 3 plans created across 2 waves, ready for execution
 
 ## Current Position
 - **Milestone**: v4.0 — RAG Quality Overhaul
-- **Phase**: 3 — Hierarchical Summarization (complete)
-- **Status**: Verified via unit tests; real-data validation pending user run
+- **Phase**: 4 — Architect–Writer Integration (planned)
+- **Status**: Ready for execution
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -47,15 +47,12 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 3 executed. 3 plans, 7 tasks across 2 waves — all complete:
-- Plan 3.1: Map-Reduce summarizer core (HeadingSummary, group, map, reduce) — ✅
-- Plan 3.2: Pipeline integration + `summarize_concurrency` config — ✅
-- Plan 3.3: 13 new tests + existing test updates + full regression — ✅
-
-Commits: `82600ff` (core + pipeline), `799e575` (tests)
-Real-data test: `Docling_test/test_mapreduce_real.py` (1981 chunks, 121 heading groups)
+Phase 4 planned. 3 plans across 2 waves:
+- Plan 4.1 (wave 1): Add `relevant_headings` to Lesson schema + update Architect prompt JSON example
+- Plan 4.2 (wave 1): Writer query augmentation — inject headings into `_generate_queries()` prompt (ADR-047)
+- Plan 4.3 (wave 2): 8 new tests + full regression suite
 
 ## Next Steps
-1. `/verify 3` — verify Phase 3 (after real-data test results)
-2. `/plan 4` — plan Phase 4: Architect–Writer Integration
-3. `/execute 4` — execute Phase 4
+1. `/execute 4` — execute Phase 4: Architect–Writer Integration
+2. `/verify 4` — verify Phase 4
+3. `/plan 5` — plan Phase 5: Per-Document Filtering
