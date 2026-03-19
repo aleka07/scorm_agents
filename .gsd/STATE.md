@@ -1,19 +1,21 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-19T16:56
-> **Current Phase**: 2 — Evaluation Harness (completed)
-> **Status**: Verified
+> **Last Updated**: 2026-03-19T17:05
+> **Current Phase**: 3 — Baseline Measurement (planned)
+> **Status**: Ready for execution
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: 2 — Evaluation Harness (completed)
-- **Status**: All tasks verified
+- **Phase**: 3 — Baseline Measurement (planned)
+- **Status**: Plans created, ready for execution
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
 - **1.2**: Golden Dataset Population & Validation (wave 2) ✅
 - **2.1**: Metrics Module & Evaluation Harness (wave 1) ✅
 - **2.2**: Pytest Integration & Evaluation Test (wave 2) ✅
+- **3.1**: Baseline Runner Script & Report Generation (wave 1)
+- **3.2**: Execute Baseline & Validate Report (wave 2)
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -54,10 +56,9 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 2 (Evaluation Harness) executed successfully. 2 plans, 4 tasks completed.
-- Plan 2.1: metrics.py (P@k, R@k, MRR, NDCG@k) + harness.py (EvaluationHarness)
-- Plan 2.2: test_retrieval_evaluation.py (16 unit + 2 integration tests) + __main__.py CLI
+Phase 3 (Baseline Measurement) planned. 2 plans created across 2 waves.
+- Plan 3.1: Baseline runner script + report generation + unit tests (wave 1)
+- Plan 3.2: Execute baseline measurement + validate reports (wave 2)
 
 ## Next Steps
-1. `/plan 3` — create plans for Phase 3 (Baseline Measurement)
-2. `/execute 3` — run baseline measurement
+1. `/execute 3` — run all plans for Phase 3
