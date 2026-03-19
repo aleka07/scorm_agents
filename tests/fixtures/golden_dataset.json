@@ -1,0 +1,10 @@
+{
+    "version": "1.0",
+    "created_at": "2026-03-19",
+    "description": "Golden dataset for retrieval evaluation — annotated (query, relevant_chunk_ids) pairs",
+    "documents": [
+        "digital_twin_book",
+        "lets-go"
+    ],
+    "queries": []
+}
