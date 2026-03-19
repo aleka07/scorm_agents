@@ -1,19 +1,20 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-17T19:05
-> **Current Phase**: Phase 7 — ✅ Complete
-> **Status**: All 3 plans executed (7.1 Architect guards, 7.2 ReAct Writer, 7.3 Tests)
+> **Last Updated**: 2026-03-19T15:57
+> **Current Phase**: Not started
+> **Status**: Milestone v5.0 planned, ready for Phase 1
 
 ## Current Position
-- **Milestone**: v4.0 — RAG Quality Overhaul
-- **Phase**: 7 — Agentic Retrieval & Anti-Exhaustive-Read (✅ complete)
-- **Status**: Execution complete, 265/268 tests pass (3 pre-existing)
+- **Milestone**: v5.0 — Retrieval Quality Evaluation
+- **Phase**: Not started
+- **Status**: Milestone planned
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
 - **v1.1** — Observability & UX ✅ (2026-03-11) — archived in `.gsd/milestones/v1.1-observability-ux/`
 - **v2.0** — Telegram Bot Client ✅ (2026-03-12) — archived in `.gsd/milestones/v2.0-telegram-bot/`
 - **v3.0** — Smart Pipeline & Interactive Syllabus ✅ (2026-03-17) — archived in `.gsd/milestones/v3.0-smart-pipeline/`
+- **v4.0** — RAG Quality Overhaul ✅ (2026-03-19) — archived in `.gsd/milestones/v4.0-rag-quality-overhaul/`
 
 ## Telegram Bot Config
 ```
@@ -47,7 +48,7 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 7 executed: Architect anti-exhaustive-read guards (prompt hardening, chapter limits, recursion_limit), Writer ReAct agent conversion (tools.py + write_lesson), 10 tests written, 5 regression fixes.
+Closed milestone v4.0. Created milestone v5.0 — Retrieval Quality Evaluation with 4 phases: golden dataset creation, evaluation harness, baseline measurement, metric reporting.
 
 ## Next Steps
-1. `/execute 6` — execute Phase 6 (re-ingest + regression)
+1. `/plan 1` — Create Phase 1 execution plans (Golden Dataset Creation)
