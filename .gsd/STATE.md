@@ -1,21 +1,21 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-19T17:05
-> **Current Phase**: 3 — Baseline Measurement (planned)
-> **Status**: Ready for execution
+> **Last Updated**: 2026-03-19T17:10
+> **Current Phase**: 3 — Baseline Measurement (complete)
+> **Status**: Verified
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: 3 — Baseline Measurement (planned)
-- **Status**: Plans created, ready for execution
+- **Phase**: 3 — Baseline Measurement (completed)
+- **Status**: Verified
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
 - **1.2**: Golden Dataset Population & Validation (wave 2) ✅
 - **2.1**: Metrics Module & Evaluation Harness (wave 1) ✅
 - **2.2**: Pytest Integration & Evaluation Test (wave 2) ✅
-- **3.1**: Baseline Runner Script & Report Generation (wave 1)
-- **3.2**: Execute Baseline & Validate Report (wave 2)
+- **3.1**: Baseline Runner Script & Report Generation (wave 1) ✅
+- **3.2**: Execute Baseline & Validate Report (wave 2) ✅
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -56,9 +56,10 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 3 (Baseline Measurement) planned. 2 plans created across 2 waves.
-- Plan 3.1: Baseline runner script + report generation + unit tests (wave 1)
-- Plan 3.2: Execute baseline measurement + validate reports (wave 2)
+Phase 3 (Baseline Measurement) completed. 2 plans executed across 2 waves.
+- Plan 3.1: Baseline runner script + report generation + 14 unit tests
+- Plan 3.2: Baseline measurement executed (349 queries, 3640 chunks)
+- Baseline: Precision@5=0.008, Recall@15=0.069, MRR=0.030
 
 ## Next Steps
-1. `/execute 3` — run all plans for Phase 3
+1. `/plan 4` — plan Phase 4 (Metric Reporting & CI)

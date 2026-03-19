@@ -26,7 +26,7 @@
 **Objective**: Реализовать evaluation pipeline: функции расчёта Precision@k, Recall@k для произвольного k. Запускаемый через `uv run pytest tests/test_retrieval_evaluation.py`. Принимает golden dataset + результаты retrieval, выдаёт метрики.
 
 ### Phase 3: Baseline Measurement
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Прогнать текущий RAG pipeline (Qwen3-Embedding-8B, cosine similarity, top-15) через evaluation harness на golden dataset. Зафиксировать baseline Precision@5, Recall@10 в Markdown-отчёте.
 
 ### Phase 4: Metric Reporting & CI
