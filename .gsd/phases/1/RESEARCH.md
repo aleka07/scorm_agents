@@ -1,111 +1,162 @@
 ---
 phase: 1
 level: 2
-researched_at: 2026-03-17
+researched_at: 2026-03-19
 ---
 
-# Phase 1 Research — Critical RAG Fixes
+# Phase 1 Research — Golden Dataset Creation
 
 ## Questions Investigated
 
-1. How does Docling's `contextualize()` work and what exactly is missing in the remote path?
-2. What's the impact of changing `chunk_max_tokens` from 2048 → 512, and does it flow correctly through both code paths?
-3. How should multilingual query generation work given Qwen3-Embedding-8B's capabilities?
-
----
+1. Как устроен retrieval pipeline и что именно мы измеряем?
+2. Какой формат chunk ID и метаданных используется?
+3. Какой объём данных нужен для статистически значимого golden dataset?
+4. Какой метод создания golden dataset оптимален: ручная разметка, LLM-ассистированная, или RAGAS-автоген?
+5. Какой формат хранения golden dataset best practice?
 
 ## Findings
 
-### 1. Heading Prepend — Remote vs Local Path Divergence
+### 1. Retrieval Pipeline Architecture
 
-**Local path** (`chunker.py:59`): Uses `chunker.contextualize(chunk)` which prepends the full heading hierarchy (e.g. `"Chapter 1 > Section 1.1\n\nchunk text"`) to each chunk before storage. This is the text that gets embedded and stored in ChromaDB.
+Retrieval проходит через:
+1. **Embedding**: `Qwen3-Embedding-8B` (OpenAI-compatible API, порт 8001)
+2. **VectorStore**: ChromaDB (cosine similarity, persistent, `data/chroma/`)
+3. **Filtering**: `retrieval_similarity_threshold=0.45` (max cosine distance)
+4. **Top-N**: `retrieval_n_results=15` per query, `retrieval_top_n=10` final
 
-**Remote path** (`docling_client.py:175`): Uses raw `item.get("text", "")` — **no heading context**. The `headings` field IS available in the Docling Serve response (`item.get("headings")`), and is already correctly stored in the `DocumentChunk.headings` attribute (L179), but it's **never prepended to the text**.
+Два поверхности retrieval:
+- **Architect** `search_documents()` → top-20, без distance filter
+- **Writer** `search_chunks()` → top-15, с distance filter `≤0.45`, dedup against chapter reads
 
-**Impact**: ~60% of precision loss. The embedding model sees generic text like "совокупность... определяет понятие..." instead of "Определение ЦД и эволюция термина\n\nсовокупность..." — causing semantic mismatch.
+**Для evaluation**: измеряем core vector retrieval (ChromaDB query), а не agent-level filtering. Это даёт чистую метрику качества embeddings + chunking + similarity search.
 
-**Fix approach**: In `_fetch_result()`, prepend headings to the text the same way `contextualize()` does:
+**Sources:**
+- `src/scorm_agents/ingestion/store.py` — VectorStore.query()
+- `src/scorm_agents/architect/tools.py` — search_documents()
+- `src/scorm_agents/writer/tools.py` — search_chunks()
+- `src/scorm_agents/config.py` — retrieval settings
 
-```python
-headings = item.get("headings") or []
-text = item.get("text", "")
-if headings:
-    prefix = " > ".join(headings)
-    text = f"{prefix}\n\n{text}"
+### 2. Chunk ID Format & Metadata
+
+Chunk IDs: `{doc_id}_{chunk_index}` (e.g., `digital_twin_book_42`)
+
+Metadata per chunk:
+- `doc_id`: filename stem (`digital_twin_book`, `lets-go`)
+- `doc_name`: original filename (`digital_twin_book.pdf`)
+- `headings`: JSON array of hierarchical headings
+- `chunk_index`: integer position in document
+
+Chunking: Docling HybridChunker, `max_tokens=512`, `merge_peers=True`, tokenizer `Qwen/Qwen3-Embedding-8B`
+
+Document volumes:
+- `digital_twin_book`: ~1981 chunks (Docling output), ~740 chunks (test_chunking)
+- `lets-go`: ~1687 chunks (Docling output)
+
+**Recommendation:** Chunk IDs `{doc_id}_{chunk_index}` — stable и deterministic. Можно использовать как `relevant_chunk_ids` в golden dataset.
+
+### 3. Golden Dataset Size Requirements
+
+Из литературы и best practices:
+- **Минимум**: 30–50 пар для базовой статистической значимости
+- **Рекомендуемый**: 50–100 пар для надёжных метрик
+- **Оптимально**: 10–15 queries per document, разнообразие по сложности
+
+Для наших 2 документов: **25–30 queries per document** = 50–60 пар total — хороший баланс.
+
+**Sources:**
+- https://medium.com/data-science-at-microsoft/the-path-to-a-golden-dataset-or-how-to-evaluate-your-rag-045e23d1f13f
+- https://klu.ai/glossary/golden-dataset
+
+### 4. Creation Method: Semi-Automated (LLM + Human Review)
+
+| Метод | Pros | Cons |
+|-------|------|------|
+| **Ручная разметка** | Highest quality | Очень трудоёмко, ~2–4 min/pair |
+| **LLM-автоген (RAGAS)** | Fast, scalable | Может генерировать trivial queries |
+| **Semi-auto (рекомендуемый)** | Баланс качества и скорости | Требует review pass |
+
+**Рекомендуемый подход — Semi-Automated:**
+1. **Вручную** выбрать 50–60 chunks из обоих документов (stratified по headings)
+2. **LLM** генерирует 1–2 natural-language queries для каждого chunk
+3. **Вручную** verify queries + добавить дополнительные relevant chunk IDs (один query может быть релевантен нескольким chunks)
+4. **Скрипт** формализует в JSON
+
+**Почему не RAGAS TestsetGenerator**: требует установки ragas, добавляет зависимость. Наш LLM (Qwen3.5-122B) вполне способен генерировать queries. Простой Python скрипт проще и прозрачнее.
+
+### 5. Golden Dataset Format
+
+```json
+{
+  "version": "1.0",
+  "created_at": "2026-03-19",
+  "description": "Golden dataset for retrieval evaluation",
+  "queries": [
+    {
+      "query_id": "q001",
+      "query": "Что такое цифровой двойник?",
+      "relevant_chunk_ids": ["digital_twin_book_12", "digital_twin_book_15"],
+      "doc_scope": "digital_twin_book",
+      "difficulty": "easy",
+      "category": "definition"
+    }
+  ]
+}
 ```
 
-> [!NOTE]
-> Docling's `contextualize()` method uses `" > "` separator for heading hierarchy (confirmed from Docling docs and examples). The format is: `"Heading1 > Heading2\n\nchunk_text"`.
+Поля:
+- `query_id`: уникальный ID запроса
+- `query`: natural-language search query (как бы его задал пользователь)
+- `relevant_chunk_ids`: **list** of chunk IDs, содержащих ответ
+- `doc_scope`: ограничение по документу (optional)
+- `difficulty`: `easy` / `medium` / `hard`
+- `category`: тип запроса: `definition`, `procedure`, `comparison`, `factual`
 
-**Risk**: None — we already store headings in the chunk object. This only changes the `.text` field to include them, matching the local path behavior.
-
----
-
-### 2. chunk_max_tokens 2048 → 512
-
-**Current**: `config.py:43` defaults to `chunk_max_tokens: int = 2048`. This flows correctly through both paths:
-- **Local**: `pipeline.py:178` → `chunker.py:23` → `HybridChunker(max_tokens=max_tokens)`
-- **Remote**: `pipeline.py:146` → `docling_client.py:103` → `chunking_max_tokens: str(max_tokens)` as POST data
-
-**Impact**: ~20% of precision loss. 2048-token chunks (~4000+ chars) mix multiple topics, causing embedding averaging across unrelated content. The Docling test proved 512-token chunks give 100% precision on the same queries.
-
-**Fix approach**: Change default in `config.py:43` to `512`. No `.env` override needed (no `SCORM_CHUNK_MAX_TOKENS` set). Also update the local chunker's default parameter (`chunker.py:23` `max_tokens: int = 1024`) to match, though the pipeline always passes the config value.
-
-**Downstream effect**: Re-ingest required (Phase 6), as existing embeddings were computed with the old chunk size. More chunks per document (~4× more), but each is more precise. Embedding cost scales linearly but encoding 512-token chunks is fast.
-
----
-
-### 3. Multilingual Query Generation
-
-**Current**: `writer/agent.py:32-41` — prompt says `"Generate 3 to 5 search queries..."` in English. For Russian PDFs, this generates English queries like `"digital twin definition evolution"` which then match poorly against Russian chunk embeddings.
-
-**Qwen3-Embedding-8B**: #1 on MTEB Multilingual leaderboard (70.58 score, Jun 2025). Supports 100+ languages. While it CAN do cross-language retrieval, **same-language queries always have higher cosine similarity** than cross-language for the dense retrieval use case.
-
-**Impact**: ~10% of precision loss.
-
-**Fix approach**: Instruct the LLM to generate queries **in the same language** as the source material. Two options:
-
-| Option | Approach | Pros | Cons |
-|--------|----------|------|------|
-| **A** | Add `"Generate queries in the SAME LANGUAGE as the lesson title and context"` to prompt (detect from input) | Simple, no code changes outside prompt | Relies on LLM following instruction |
-| **B** | Explicitly detect language from `lesson_title` using `langdetect` or similar | Guaranteed language match | Extra dependency |
-
-**Recommendation**: **Option A** — the LLM (Qwen3.5-122B) is capable of language-aware generation. The lesson title and objectives are already in the document language (the Architect preserves source language). Just update the prompt to explicitly instruct same-language output plus add `"CRITICAL: Generate queries in the SAME LANGUAGE as the lesson title."` as a constraint.
-
----
+**Файл**: `tests/fixtures/golden_dataset.json`
 
 ## Decisions Made
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Heading prepend format | `" > ".join(headings) + "\n\n" + text` | Matches Docling `contextualize()` output format |
-| Chunk size | 512 tokens (not 768) | Proven 100% precision in Docling_test; 768 offers no advantage |
-| Multilingual strategy | Prompt instruction (Option A) | No extra dependency; Qwen3.5-122B handles language detection well |
-| Local chunker default | Update to 512 too | Parity between config default and function default |
+| Evaluation target | Core vector retrieval (ChromaDB query) | Чистая метрика без agent behavior noise |
+| Dataset size | 50–60 pairs | Достаточно для P@k/R@k с двух документов |
+| Creation method | Semi-automated (LLM + human review) | Баланс качества и скорости |
+| Storage format | JSON file in `tests/fixtures/` | Версионируется в git, доступен в pytest |
+| Chunk ID format | `{doc_id}_{chunk_index}` | Уже используется в pipeline, stable |
+| Query language | Русский и английский | Документы на обоих языках |
 
 ## Patterns to Follow
 
-- Match local/remote path text processing exactly — any future divergence will cause precision gaps
-- Always run re-ingest after changing chunk text processing (embeddings become stale)
-- Test with `test_phase13_rag_context_isolation.py` patterns — mock `VectorStore.query` and verify prompt/chunk content
+- **Stratified sampling**: выбирать chunks из разных глав/секций, не концентрировать
+- **Multi-relevance**: каждый query может иметь несколько relevant chunks (1–5)
+- **Query difficulty gradation**: mix of easy (factual) и hard (multi-hop, comparison) queries
+- **Deterministic IDs**: chunk IDs зависят от порядка chunking → **фиксировать dataset после конкретного инстанса chunking**
 
 ## Anti-Patterns to Avoid
 
-- **Chunking without heading context**: Never store raw text in embeddings; always prepend document structure
-- **Cross-language queries**: Never assume embedding models handle cross-language as well as same-language
-- **Large chunk sizes for precision retrieval**: 2048 tokens is fine for summarization, terrible for precision retrieval
+- **Only trivial queries**: "Какое название документа?" — не тестирует semantic retrieval
+- **Single-chunk relevance**: каждый query с ровно 1 relevant chunk — нереалистично
+- **Copy-paste from chunks**: query не должен быть прямой цитатой из chunk text
+- **Ignoring heading context**: chunks contextualized with headings — queries должны учитывать это
 
 ## Dependencies Identified
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| (none) | — | No new dependencies needed |
+| chromadb | existing | VectorStore queries in evaluation |
+| pytest | existing | Test runner |
+| – | – | Никаких новых зависимостей |
 
 ## Risks
 
-- **Re-ingest required**: All 3 fixes change what gets embedded or how queries are formed. Existing ChromaDB data becomes invalid after heading prepend + chunk size changes. Phase 6 handles this.
-- **Chunk count explosion**: 512 vs 2048 tokens → ~4× more chunks. ChromaDB and embedding throughput should handle this, but monitor memory and time during Phase 6 re-ingest.
-- **LLM prompt compliance**: If the LLM occasionally generates English queries despite the Russian instruction, precision will dip for those queries. Mitigated by having 3-5 queries (multi-query RAG) — even if 1 is wrong, others compensate.
+- **Chunk ID instability**: если перезапустить ingestion, chunk indices могут измениться → **mitigation**: зафиксировать ChromaDB snapshot или добавить regression test для chunk count
+- **Subjectivity**: какие chunks "relevant" — subjective → **mitigation**: 2+ relevant chunks per query, lenient threshold
+- **Document language**: `digital_twin_book` на русском, `lets-go` на английском — embedding model handles both, но queries должны быть на языке документа
+
+## Open Questions for Planning
+
+1. Генерировать golden dataset **автоматически скриптом** (быстрее, но требует LLM call) или **вручную** (точнее, но медленнее)?
+2. Хранить golden dataset **в tests/fixtures/** или **в отдельной data/ директории**?
+3. Нужно ли **проверять что ChromaDB уже заindexирована** перед evaluation, или evaluation script сам запускает ingestion?
 
 ## Ready for Planning
 
