@@ -32,3 +32,30 @@
 ### Phase 4: Metric Reporting & CI
 **Status**: ⬜ Not Started
 **Objective**: Генерация Markdown/JSON отчётов с breakdown по query. Интеграция в CI через pytest. Опциональная отправка метрик в Langfuse.
+
+---
+
+### Phase 5: Critical RAG Pipeline Fixes & Writer Simplification
+**Status**: ⬜ Not Started
+**Objective**: Исправить критические проблемы RAG в основном pipeline и упростить Writer agent. Получить честные Precision@k / Recall@k для публикации.
+**Depends on**: Phase 3
+
+**Tasks**:
+- [ ] **5.1 — Evaluation Harness: убрать doc_scope фильтрацию**
+  - `harness.py`: сделать `doc_scope` опциональным параметром `evaluate()`, по умолчанию `None` (поиск по всему корпусу)
+  - `run_baseline.py`: добавить флаг `--no-scope` для corpus-wide evaluation
+  - Перезапустить baseline — получить реалистичные метрики
+- [ ] **5.2 — Writer: заменить ReAct agent на retrieve-then-generate**
+  - Убрать `create_react_agent` из `writer/agent.py`
+  - Новый flow: (1) сгенерировать 3-5 запросов через LLM, (2) выполнить retrieval 1-2 раунда, (3) передать контекст в LLM для генерации урока
+  - Максимум 2-3 RAG вызова на урок, не полный автономный агент
+  - Сохранить `search_chunks` как функцию (не tool), убрать `get_chapter_text` и `list_available_chapters`
+- [ ] **5.3 — Baseline с честными метриками**
+  - Прогнать `run_baseline.py --no-scope` на полном корпусе
+  - Зафиксировать Precision@5, Recall@10 как baseline для публикации
+  - Сравнить с doc_scope метриками для analysis section
+
+**Verification**:
+- [ ] Precision@k, Recall@k вычислены без doc_scope → реалистичные цифры (ожидаемо ниже 1.0)
+- [ ] Writer генерирует уроки за ≤3 RAG вызова (нет бесконечных циклов)
+- [ ] Все существующие тесты проходят (`uv run pytest tests/ -k "not evaluation"`)

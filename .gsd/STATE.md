@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-19T17:18
-> **Current Phase**: 4 — Metric Reporting & CI (planning complete)
-> **Status**: Ready for execution
+> **Last Updated**: 2026-03-19T23:49
+> **Current Phase**: 5 — Critical RAG Pipeline Fixes & Writer Simplification (not started)
+> **Status**: Phase added to roadmap, ready for planning
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: 4 — Metric Reporting & CI (planned)
-- **Status**: Ready for execution
+- **Phase**: 5 — Critical RAG Pipeline Fixes & Writer Simplification
+- **Status**: Not started — run `/plan 5` to create execution plans
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
@@ -25,6 +25,12 @@
 - **v2.0** — Telegram Bot Client ✅ (2026-03-12) — archived in `.gsd/milestones/v2.0-telegram-bot/`
 - **v3.0** — Smart Pipeline & Interactive Syllabus ✅ (2026-03-17) — archived in `.gsd/milestones/v3.0-smart-pipeline/`
 - **v4.0** — RAG Quality Overhaul ✅ (2026-03-19) — archived in `.gsd/milestones/v4.0-rag-quality-overhaul/`
+
+## Embedding Integration Audit (2026-03-19)
+- vLLM pooling fixed to LAST (was mean) ✅
+- Golden dataset IDs synced with ChromaDB ✅
+- Instruct prefix for queries implemented correctly ✅
+- **doc_scope filtering в harness** делает метрики искусственно высокими (NDCG=1.0) — нужно убрать в Phase 5
 
 ## Telegram Bot Config
 ```
@@ -58,9 +64,10 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 4 (Metric Reporting & CI) planned. 2 plans created across 2 waves.
-- Plan 4.1: Enhanced report generation — extract reporting module, per-query breakdown in Markdown
-- Plan 4.2: CI pytest integration — threshold gates, structural validation, regression detection
+Phase 5 added: Critical RAG Pipeline Fixes & Writer Simplification.
+- 5.1: Remove doc_scope from harness for realistic corpus-wide metrics
+- 5.2: Replace Writer ReAct agent with simple retrieve-then-generate (≤3 RAG calls)
+- 5.3: Re-run baseline for honest Precision@k / Recall@k
 
 ## Next Steps
-1. `/execute 4` — run all plans
+1. `/plan 5` — create execution plans for Phase 5
