@@ -1,13 +1,13 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-19T17:10
-> **Current Phase**: 3 — Baseline Measurement (complete)
-> **Status**: Verified
+> **Last Updated**: 2026-03-19T17:18
+> **Current Phase**: 4 — Metric Reporting & CI (planning complete)
+> **Status**: Ready for execution
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: 3 — Baseline Measurement (completed)
-- **Status**: Verified
+- **Phase**: 4 — Metric Reporting & CI (planned)
+- **Status**: Ready for execution
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
@@ -16,6 +16,8 @@
 - **2.2**: Pytest Integration & Evaluation Test (wave 2) ✅
 - **3.1**: Baseline Runner Script & Report Generation (wave 1) ✅
 - **3.2**: Execute Baseline & Validate Report (wave 2) ✅
+- **4.1**: Enhanced Report Generation with Per-Query Breakdown (wave 1)
+- **4.2**: CI Pytest Integration & Threshold Gates (wave 2)
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -56,10 +58,9 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 3 (Baseline Measurement) completed. 2 plans executed across 2 waves.
-- Plan 3.1: Baseline runner script + report generation + 14 unit tests
-- Plan 3.2: Baseline measurement executed (349 queries, 3640 chunks)
-- Baseline: Precision@5=0.008, Recall@15=0.069, MRR=0.030
+Phase 4 (Metric Reporting & CI) planned. 2 plans created across 2 waves.
+- Plan 4.1: Enhanced report generation — extract reporting module, per-query breakdown in Markdown
+- Plan 4.2: CI pytest integration — threshold gates, structural validation, regression detection
 
 ## Next Steps
-1. `/plan 4` — plan Phase 4 (Metric Reporting & CI)
+1. `/execute 4` — run all plans
