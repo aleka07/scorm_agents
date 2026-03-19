@@ -1,143 +1,224 @@
 ---
 phase: 2
 level: 2
-researched_at: 2026-03-17
+researched_at: 2026-03-19
 ---
 
-# Phase 2 Research — Retrieval Quality Tuning
+# Phase 2 Research — Evaluation Harness
 
 ## Questions Investigated
 
-1. What similarity threshold should we use, and how does ChromaDB's distance metric map to similarity?
-2. What should `n_results` per query be reduced to, and how does it interact with the similarity threshold?
-3. What citation format should the writer prompt enforce, and how does it integrate with `[Source N]` references?
-4. Should `source_chunks` truncation be removed entirely or made configurable?
-5. Which config values need cleanup (temperature, top-N consistency)?
-
----
+1. Какой API вызывать для retrieval? Как сделать embedding query → ChromaDB query программно?
+2. Как вычислять Precision@k и Recall@k? Какие формулы и edge cases?
+3. Куда положить evaluation code? Отдельный модуль vs тестовый файл?
+4. Нужны ли дополнительные зависимости (ranx, trec_eval, etc.) или хватит чистого Python?
+5. Как организовать pytest-интеграцию: тест-маркеры, fixtures, skip если ChromaDB не доступна?
 
 ## Findings
 
-### 1. Similarity Threshold — ChromaDB Distance Semantics
+### 1. Retrieval API — Integration Points
 
-**ChromaDB distance model**: Collection uses `{"hnsw:space": "cosine"}` (confirmed in `store.py:21`). ChromaDB returns **cosine distance** = `1 - cosine_similarity`.
+Для evaluation нужны 2 вызова:
 
-| Similarity | Distance | Interpretation |
-|-----------|----------|----------------|
-| 0.77      | 0.23     | Excellent match (audit top-1) |
-| 0.70      | 0.30     | Good match (audit top-4) |
-| 0.68      | 0.32     | Marginal (audit position #10) |
-| 0.60      | 0.40     | Noise boundary (audit observation) |
-| 0.55      | 0.45     | Strict cutoff |
-
-**Audit data** (from `rag_pipeline_audit.md:58`): "top-4 scored 0.70-0.77 (great), but #10 was already 0.68. Below ~0.60 is noise — bibliographies, author bios, etc."
-
-**Recommendation**: Use **distance threshold < 0.45** (similarity > 0.55). This is conservative enough to keep marginal-but-useful chunks while cutting noise. The threshold should be a new config field `retrieval_similarity_threshold: float = 0.45` (expressed as max cosine distance, matching ChromaDB's native metric).
-
-**Implementation**: Filter **after** dedup/sort in `_retrieve_and_rerank()`, before the `top_n` slice:
+**Step 1: Embed query** — `embed_query(embeddings_client, query)` из `src/scorm_agents/ingestion/embedder.py`
 ```python
-ranked = [(text, dist, hdgs) for text, (dist, hdgs) in ranked if dist < settings.retrieval_similarity_threshold]
-ranked = ranked[:settings.retrieval_top_n]
+from langchain_openai import OpenAIEmbeddings
+from scorm_agents.ingestion.embedder import embed_query
+
+embeddings_client = OpenAIEmbeddings(
+    base_url=settings.embedding_base_url,
+    model=settings.embedding_model,
+    api_key=settings.embedding_api_key,
+)
+query_vec = await embed_query(embeddings_client, query_text)
 ```
 
-This way the threshold works as a quality gate *before* the quantity limit.
+**Step 2: Query ChromaDB** — `VectorStore.query()` из `src/scorm_agents/ingestion/store.py`
+```python
+from scorm_agents.ingestion.store import VectorStore
 
----
-
-### 2. Reducing n_results per Query from 50 → 15
-
-**Current**: `n_results=50` is hardcoded in both the reranker path (`writer/agent.py:97`) and cosine path (`writer/agent.py:149`). With 3–5 queries, this pulls 150–250 candidates into the dedup pool.
-
-**Problem**: Most of these are irrelevant noise (especially positions 15–50). The dedup dict grows with garbage, wasting memory and processing time.
-
-**Fix**: Reduce `n_results` from `50` to `15` per query. With 3–5 queries × 15 results = 45–75 candidates for dedup — still substantial overlap for diversity, but no tail noise.
-
-**Important**: This should be a new config field `retrieval_n_results: int = 15` rather than hardcoded, and should apply to **both** the reranker and cosine paths.
-
-**Interaction with threshold**: The threshold provides quality filtering, `n_results` limits the initial retrieval volume. Both work independently: n_results caps the per-query ChromaDB returns, threshold filters after merge.
-
----
-
-### 3. Writer Citation Format `[Источник N]`
-
-**Current prompt** (`writer/agent.py:218-225`): Says "Write based ONLY on the provided source material" but provides no citation format instruction. The writer has no obligation to cite specific sources, making it impossible to trace which chunks informed which paragraphs.
-
-**Audit recommendation** (`rag_pipeline_audit.md:94`): Use `[Источник N]` format matching the test prompt `Цитируй [Источник N]`.
-
-**Fix**: Add citation instruction to `system_prompt`:
-```
-- When using information from a source, cite it as [Источник N] where N matches the source number
+store = VectorStore(settings)
+results = store.query(
+    query_embeddings=[query_vec],
+    n_results=k,  # e.g. 5, 10, 15
+    include=["metadatas"],  # don't need documents/distances for evaluation
+)
+retrieved_ids = results["ids"][0]  # list of chunk IDs
 ```
 
-The sources are already labeled `[Source {i+1}]` in the user prompt (`writer/agent.py:213`). We should also rename these to `[Источник {i+1}]` for consistency since the writer produces Russian content. Wait — actually the system should be language-agnostic. Better approach: keep `[Source N]` labels in the prompt (neutral), and instruct the writer to cite using the same label format.
+**Key insight**: VectorStore.query() возвращает `{"ids": [[...]], "metadatas": [[...]], "distances": [[...]]}` — обёртка ChromaDB, IDs уже в порядке от ближайшего к дальнему.
 
-**Decision**: Use language-neutral `[Source N]` citation format (matching the existing source labels in `writer/agent.py:213`). The writer prompt already provides sources as `[Source 1]`, `[Source 2]`, etc. — instruct the writer to cite them inline.
+**Factory**: `create_embeddings()` из `src/scorm_agents/clients/embeddings.py` создаёт сконфигурированный `OpenAIEmbeddings`.
 
----
+**Sources:**
+- `src/scorm_agents/ingestion/embedder.py` — embed_query()
+- `src/scorm_agents/ingestion/store.py` — VectorStore.query()
+- `src/scorm_agents/clients/embeddings.py` — create_embeddings()
+- `src/scorm_agents/config.py` — Settings
 
-### 4. Full source_chunks Storage (No 500-char Truncation)
+### 2. Metric Formulas
 
-**Current** (`writer/agent.py:254`): `source_chunks=[c[:500] for c in source_chunks]`
+**Precision@k** = |{relevant ∩ retrieved@k}| / k
 
-**Problem**: Truncated chunks make post-hoc analysis difficult ("1/15 relevance" audit required re-running retrieval to see full chunks).
+- Что доля из top-k результатов является релевантной
+- Range: [0.0, 1.0]
+- Edge case: если k=0, Precision=0 (по конвенции)
 
-**Fix**: Remove the `[:500]` truncation. Store full chunks. The `source_chunks` are stored in data classes and eventually serialized — memory is not a concern for 10–15 chunks per lesson.
+**Recall@k** = |{relevant ∩ retrieved@k}| / |{relevant}|
 
-**Risk**: Slightly larger CourseContent objects in memory, but negligible (~10–15 chunks × ~1KB each = ~15KB per lesson, ~150KB for a 10-lesson course).
+- Какая доля всех релевантных документов вошла в top-k
+- Range: [0.0, 1.0]
+- Edge case: если |relevant|=0, Recall=0 (невалидный query, должен быть пойман validation)
 
----
+**Оба** зависят от пересечения множеств, что делает реализацию тривиальной:
+```python
+def precision_at_k(retrieved: list[str], relevant: set[str], k: int) -> float:
+    if k == 0:
+        return 0.0
+    top_k = retrieved[:k]
+    hits = sum(1 for r in top_k if r in relevant)
+    return hits / k
 
-### 5. Config Cleanup — Temperature and Top-N Consistency
+def recall_at_k(retrieved: list[str], relevant: set[str], k: int) -> float:
+    if not relevant:
+        return 0.0
+    top_k = retrieved[:k]
+    hits = sum(1 for r in top_k if r in relevant)
+    return hits / len(relevant)
+```
 
-**Temperature** (`config.py:24`): `llm_temperature: float = 0.7` → change to `0.3`. For grounded generation from source material, creativity is counterproductive. The Docling test used 0.3 with good results.
+**Дополнительные метрики (Nice-to-Have из ROADMAP)**:
 
-**Top-N consistency** (`config.py:38-40`):
-- `reranker_top_n: int = 20` — when reranker is on, returns 20 chunks → too many, should match `retrieval_top_n`
-- `retrieval_top_n: int = 15` — cosine path returns 15
+**MRR** (Mean Reciprocal Rank) = 1/|Q| × Σ 1/rank_i (rank первого релевантного)
+**NDCG@k** — normalized discounted cumulative gain (binary relevance → упрощённый вариант)
 
-**Decision**: Set `reranker_top_n = 10` (reranker is a precision tool, fewer results = higher quality). Keep `retrieval_top_n = 10` (down from 15 — combined with similarity threshold, this is sufficient). Both paths now produce ≤10 chunks for the writer.
+**Recommendation**: реализовать все 4 метрики в одном модуле. MRR и NDCG@k почти бесплатны по коду.
 
-> [!NOTE]
-> Reducing from 15 → 10 is safe because the similarity threshold already filters noise. Without threshold, you need more chunks to ensure coverage. With threshold, quality is guaranteed, so fewer chunks = tighter context for the LLM.
+### 3. Code Architecture
 
----
+**Вариант A**: Всё в тестовом файле `tests/test_retrieval_evaluation.py`
+- Pros: pytest сразу видит
+- Cons: логика метрик замешана с test fixtures, нельзя переиспользовать в скриптах
+
+**Вариант B (рекомендуемый)**: Модуль `src/scorm_agents/evaluation/` + тонкий тест
+```
+src/scorm_agents/evaluation/
+├── __init__.py
+├── metrics.py        # precision_at_k, recall_at_k, mrr, ndcg_at_k
+└── harness.py        # EvaluationHarness class: load dataset, run retrieval, compute metrics
+
+tests/
+└── test_retrieval_evaluation.py   # pytest wrapper: loads harness, asserts minimum thresholds
+```
+
+**Pros:**
+- Метрики можно вызвать из CLI: `uv run python -m scorm_agents.evaluation`
+- Легко расширять (Phase 4: reporting)
+- Тесты тонкие и чистые
+
+**Recommendation:** Вариант B. Модуль `evaluation/` с `metrics.py` (pure functions) и `harness.py` (orchestration).
+
+### 4. Dependencies
+
+Никаких новых зависимостей не нужно. IR-метрики — чистая арифметика над множествами.
+
+Альтернативы рассмотрены и отвергнуты:
+
+| Library | Verdict | Rationale |
+|---------|---------|-----------|
+| **ranx** | ❌ | Overkill, тянет numpy/scipy, наши метрики — 5 строк кода |
+| **trec_eval** | ❌ | Внешняя утилита, не Python |
+| **ragas** | ❌ | LLM-as-judge метрики, не наш use case (IR metrics) |
+
+### 5. Pytest Integration
+
+**Fixture**: shared `golden_dataset` fixture loading JSON
+```python
+@pytest.fixture(scope="module")
+def golden_dataset():
+    path = Path("tests/fixtures/golden_dataset.json")
+    with open(path) as f:
+        return json.load(f)
+```
+
+**Marker**: `@pytest.mark.evaluation` — чтобы можно было запускать отдельно
+```bash
+uv run pytest -m evaluation tests/test_retrieval_evaluation.py -v
+```
+
+**Skip**: если ChromaDB пуста или embedding service недоступен:
+```python
+@pytest.fixture(scope="module")
+def store():
+    settings = get_settings()
+    s = VectorStore(settings)
+    if s.count() == 0:
+        pytest.skip("ChromaDB empty — run ingestion first")
+    return s
+```
+
+**Conftest registration**: добавить marker в `conftest.py` или `pyproject.toml`:
+```ini
+[tool.pytest.ini_options]
+markers = ["evaluation: retrieval quality evaluation tests (require live infra)"]
+```
+
+### 6. Existing Evaluation Pattern (RAG_Test)
+
+В `RAG_Test/results/evaluation_20260317_103722.json` уже есть ранний прототип evaluation:
+- Считает `precision` и `mrr` per query
+- Проверяет `garbage_in_results` (качество chunking)
+- Формат: `{"config": {...}, "stages": {"retrieval": {"queries": [...]}}}`
+
+**Отличия нашего Phase 2 подхода:**
+1. **Golden dataset вместо LLM-judge**: наш golden dataset содержит pre-labeled `relevant_chunk_ids` — не нужно спрашивать LLM оценивать relevance
+2. **Формальные IR метрики**: P@k, R@k для нескольких k, не только общий precision
+3. **pytest integration**: запускается через `uv run pytest`, а не отдельным скриптом
+4. **Больший масштаб**: 60+ queries vs 10 queries в RAG_Test
+
+**Recommendation**: не переиспользовать RAG_Test код, а написать чистый модуль. RAG_Test служил для ad-hoc анализа с другим форматом chunk_max_tokens (2048 vs 512).
 
 ## Decisions Made
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Similarity threshold | distance < 0.45 (sim > 0.55) | Conservative; cuts noise per audit data, keeps marginals |
-| Threshold config name | `retrieval_similarity_threshold` | Matches existing `retrieval_` prefix convention |
-| n_results per query | 15 (new config field) | Eliminates tail noise, still good overlap for multi-query |
-| Citation format | `[Source N]` inline citations | Matches existing source labels; language-neutral |
-| source_chunks truncation | Remove entirely | Enables post-hoc analysis; negligible memory cost |
-| Temperature | 0.7 → 0.3 | Grounded generation needs determinism, not creativity |
-| retrieval_top_n | 15 → 10 | With threshold, fewer chunks = tighter context |
-| reranker_top_n | 20 → 10 | Consistency + precision tool should be tight |
+| Code location | `src/scorm_agents/evaluation/` module | Переиспользование в CLI, reporting, CI |
+| Metrics | P@k, R@k, MRR, NDCG@k | P@k, R@k — must-have; MRR, NDCG — cheap to add |
+| k values | 5, 10, 15 | Matches ROADMAP spec; 15 = current retrieval_n_results |
+| Dependencies | None new | Pure Python arithmetic |
+| Test marker | `@pytest.mark.evaluation` | Separate from unit tests, requires live infra |
+| Test runner | `uv run pytest -m evaluation` | Standard, matches project convention |
+| Golden dataset | `tests/fixtures/golden_dataset.json` | Already created in Phase 1 |
+| Harness class | `EvaluationHarness` | Load dataset, run all queries, aggregate results |
 
 ## Patterns to Follow
 
-- **Config-driven thresholds**: All tuning knobs should be in `config.py` with `SCORM_` env override
-- **Filter-then-slice**: Apply quality threshold *before* quantity limit
-- **Log filtered chunks**: Log how many chunks were filtered by threshold for debugging
+- **Pure metric functions**: `metrics.py` — no side effects, only set operations
+- **Async retrieval**: embed_query is async → harness must be async, test uses `pytest-asyncio`
+- **Structured output**: harness returns dataclass/dict with per-query + aggregate results
+- **Existing config**: use `get_settings()` for all service URLs, thresholds
 
 ## Anti-Patterns to Avoid
 
-- **Hardcoded magic numbers**: Don't hardcode `n_results=50` or `n_results=15` in retrieval code; use config
-- **Silent truncation**: Don't truncate stored data without logging; full data aids debugging
-- **Multiple inconsistent top-N values**: One value per path, clearly documented
+- **Hardcoded k values**: pass k as parameter, not hardcode in metric functions
+- **Mixing metric logic with I/O**: metrics.py should not import ChromaDB or embeddings
+- **Skipping aggregate stats**: always compute mean + per-query breakdown
+- **Ignoring async**: embedding calls are async — don't wrap in sync and block
 
 ## Dependencies Identified
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| (none)  | —       | No new dependencies needed |
+| chromadb | existing | VectorStore queries |
+| langchain-openai | existing | OpenAIEmbeddings for embed_query |
+| pytest-asyncio | existing | Async test support |
+| – | – | No new dependencies |
 
 ## Risks
 
-- **Threshold too aggressive**: If 0.45 cuts good chunks for some document types, precision drops. Mitigated by making it configurable via `SCORM_RETRIEVAL_SIMILARITY_THRESHOLD`.
-- **Too few chunks**: Reducing `retrieval_top_n` from 15 → 10 + threshold could mean <5 chunks for some lessons. The writer handles this gracefully (already has a `No source material found` fallback path).
-- **Citation compliance**: LLM may not consistently cite `[Source N]`. Mitigated by explicit prompt instruction. Can be validated visually during regression testing.
+- **Embedding service unavailable**: тесты require live vLLM embedding server → **mitigation**: pytest.skip if connection fails
+- **ChromaDB data mismatch**: golden dataset chunk IDs assume specific ingestion run → **mitigation**: validate_golden_dataset.py already checks this, run it before evaluation
+- **Async event loop in pytest**: pytest-asyncio configuration can conflict → **mitigation**: already used in project, `@pytest.mark.asyncio` is standard
 
 ## Ready for Planning
 
