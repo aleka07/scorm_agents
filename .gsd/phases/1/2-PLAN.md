@@ -1,81 +1,83 @@
 ---
 phase: 1
 plan: 2
-wave: 1
+wave: 2
 ---
 
-# Plan 1.2: Multilingual Query Generation + Tests
+# Plan 1.2: Golden Dataset Population & Validation
 
 ## Objective
-Fix the writer's query generation prompt to produce same-language queries (instead of English-only), and add automated tests verifying all 3 Phase 1 fixes.
+Use the generation script from Plan 1.1 to produce the full draft dataset, then validate and finalize `tests/fixtures/golden_dataset.json` with 50-60 annotated query-chunk pairs. Create a validation script to ensure dataset integrity.
 
 ## Context
 - .gsd/SPEC.md
 - .gsd/phases/1/RESEARCH.md
-- src/scorm_agents/writer/agent.py
-- tests/test_phase13_rag_context_isolation.py (pattern reference)
+- tests/fixtures/golden_dataset.json — schema from Plan 1.1
+- scripts/generate_golden_queries.py — generation script from Plan 1.1
+- scripts/inspect_chunks.py — chunk inspector from Plan 1.1
+- src/scorm_agents/ingestion/store.py — VectorStore
 
 ## Tasks
 
 <task type="auto">
-  <name>Add multilingual instruction to query generation prompt</name>
-  <files>src/scorm_agents/writer/agent.py</files>
+  <name>Generate full draft golden dataset</name>
+  <files>
+    tests/fixtures/golden_dataset_draft.json
+  </files>
   <action>
-    In `_generate_queries()` (line 32), update the prompt to instruct same-language query generation.
-
-    Change the current prompt from:
-    ```
-    Generate 3 to 5 search queries to find information about the following lesson topic.
-    The queries should be diverse and cover different aspects of the topic.
-    ```
-
-    To:
-    ```
-    Generate 3 to 5 search queries to find information about the following lesson topic.
-    The queries should be diverse and cover different aspects of the topic.
-
-    CRITICAL: Generate ALL queries in the SAME LANGUAGE as the lesson title. If the lesson title is in Russian, write queries in Russian. If in English, write in English. Never mix languages.
-    ```
-
-    - Do NOT add external dependencies (no `langdetect`)
-    - Do NOT change the function signature
-    - Do NOT change the fallback query logic (lines 60-64)
-    - Only modify the prompt string
+    1. Run `scripts/generate_golden_queries.py --chunks-per-doc 30 --output tests/fixtures/golden_dataset_draft.json`
+    2. This produces ~60 draft query-chunk pairs (30 per document)
+    3. The output is a draft that needs human review before becoming the final dataset
+    
+    This is an LLM-intensive step — requires embedding service + LLM service running.
   </action>
-  <verify>uv run python -c "from scorm_agents.writer.agent import _generate_queries; print('import OK')"</verify>
-  <done>Query generation prompt includes explicit same-language instruction</done>
+  <verify>python -c "import json; d = json.load(open('tests/fixtures/golden_dataset_draft.json')); print(f'Draft: {len(d[\"queries\"])} queries'); assert len(d['queries']) >= 40"</verify>
+  <done>Draft golden dataset with 50-60 LLM-generated query-chunk pairs exists</done>
+</task>
+
+<task type="checkpoint:human-verify">
+  <name>Human review of draft golden dataset</name>
+  <files>
+    tests/fixtures/golden_dataset_draft.json
+    tests/fixtures/golden_dataset.json
+  </files>
+  <action>
+    After draft generation, present the draft to the user for review:
+    1. User reviews query quality — remove trivial/nonsensical queries
+    2. User adds additional `relevant_chunk_ids` where applicable (one query → multiple relevant chunks)
+    3. User adjusts difficulty/category tags as needed
+    4. Use `scripts/inspect_chunks.py` to look up chunk content when uncertain
+    5. Copy reviewed dataset to `tests/fixtures/golden_dataset.json`
+    
+    Target: 50-60 high-quality pairs after review.
+  </action>
+  <verify>python -c "import json; d = json.load(open('tests/fixtures/golden_dataset.json')); print(f'Final: {len(d[\"queries\"])} queries'); assert len(d['queries']) >= 30"</verify>
+  <done>golden_dataset.json contains 30+ reviewed, human-validated query-chunk pairs</done>
 </task>
 
 <task type="auto">
-  <name>Add Phase 1 test suite</name>
-  <files>tests/test_phase1_critical_rag_fixes.py</files>
+  <name>Create golden dataset validation script</name>
+  <files>
+    scripts/validate_golden_dataset.py
+  </files>
   <action>
-    Create `tests/test_phase1_critical_rag_fixes.py` with 3 test classes covering all Phase 1 fixes:
-
-    **1. TestRemoteHeadingPrepend** (3 tests):
-    - `test_fetch_result_prepends_headings`: Mock the HTTP response from Docling Serve with chunks containing `headings: ["Chapter 1", "Section 1.1"]` and `text: "raw chunk"`. Assert the resulting `DocumentChunk.text` starts with `"Chapter 1 > Section 1.1\n\nraw chunk"`.
-    - `test_fetch_result_no_headings`: Same but with empty headings list. Assert `DocumentChunk.text` is just the raw text.
-    - `test_fetch_result_preserves_headings_metadata`: Assert `DocumentChunk.headings` still contains `["Chapter 1", "Section 1.1"]` (metadata is preserved independently of text prepend).
-
-    **2. TestChunkSizeDefault** (2 tests):
-    - `test_config_default_chunk_max_tokens`: `get_settings().chunk_max_tokens == 512`
-    - `test_chunker_default_matches_config`: Inspect `chunk_document` function signature — default `max_tokens` parameter is 512.
-
-    **3. TestMultilingualQueries** (2 tests):
-    - `test_query_prompt_contains_language_instruction`: Import `_generate_queries`, mock `create_llm` to capture the prompt. Assert prompt contains "SAME LANGUAGE" instruction.
-    - `test_query_prompt_contains_critical_keyword`: Assert prompt contains "CRITICAL" keyword for emphasis.
-
-    Follow the pattern from `test_phase13_rag_context_isolation.py`:
-    - Use `unittest.TestCase`
-    - Use `unittest.mock.patch` and `unittest.mock.AsyncMock` for mocking
-    - Use `asyncio.run()` for async tests
-    - Import from `scorm_agents.*` directly
+    1. Create `scripts/validate_golden_dataset.py` that:
+       - Loads `tests/fixtures/golden_dataset.json`
+       - Validates that all `relevant_chunk_ids` actually exist in ChromaDB
+       - Checks for duplicate query IDs
+       - Validates required fields per query (query_id, query, relevant_chunk_ids)
+       - Reports statistics: total queries, queries per doc, difficulty distribution, avg relevant chunks per query
+    2. Exit code 0 on success, 1 on validation errors
+    3. Use existing `VectorStore` to verify chunk ID existence
   </action>
-  <verify>uv run pytest tests/test_phase1_critical_rag_fixes.py -v</verify>
-  <done>All 7 tests pass; test file covers heading prepend, chunk size, and multilingual queries</done>
+  <verify>uv run python scripts/validate_golden_dataset.py</verify>
+  <done>Validation script passes on the final golden_dataset.json, confirming all chunk IDs exist in ChromaDB</done>
 </task>
 
 ## Success Criteria
-- [ ] Query generation prompt includes explicit same-language instruction with "CRITICAL" emphasis
-- [ ] `tests/test_phase1_critical_rag_fixes.py` exists with 7 tests across 3 classes
-- [ ] All 7 tests pass: `uv run pytest tests/test_phase1_critical_rag_fixes.py -v`
+- [ ] `tests/fixtures/golden_dataset.json` contains ≥30 validated query-chunk pairs
+- [ ] All `relevant_chunk_ids` verified to exist in ChromaDB
+- [ ] Dataset covers both documents (digital_twin_book, lets-go)
+- [ ] Mix of difficulty levels: easy, medium, hard
+- [ ] Mix of categories: definition, procedure, comparison, factual
+- [ ] Validation script passes with exit code 0

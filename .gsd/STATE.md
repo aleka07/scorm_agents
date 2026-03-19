@@ -1,13 +1,23 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-19T15:57
-> **Current Phase**: Not started
-> **Status**: Milestone v5.0 planned, ready for Phase 1
+> **Last Updated**: 2026-03-19T16:20
+> **Current Phase**: 1 — Golden Dataset Creation
+> **Status**: Planned, ready for execution
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: Not started
-- **Status**: Milestone planned
+- **Phase**: 1 — Golden Dataset Creation
+- **Status**: Planning complete
+
+## Plans Created
+- **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1)
+  - JSON schema skeleton in `tests/fixtures/golden_dataset.json`
+  - Chunk inspection script `scripts/inspect_chunks.py`
+  - LLM-assisted query generation `scripts/generate_golden_queries.py`
+- **1.2**: Golden Dataset Population & Validation (wave 2)
+  - Full dataset generation run (~60 queries)
+  - Human review checkpoint
+  - Validation script `scripts/validate_golden_dataset.py`
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -48,7 +58,7 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Closed milestone v4.0. Created milestone v5.0 — Retrieval Quality Evaluation with 4 phases: golden dataset creation, evaluation harness, baseline measurement, metric reporting.
+Created Phase 1 execution plans (1.1 and 1.2) for Golden Dataset Creation.
 
 ## Next Steps
-1. `/plan 1` — Create Phase 1 execution plans (Golden Dataset Creation)
+1. `/execute 1` — run all plans

@@ -4,67 +4,90 @@ plan: 1
 wave: 1
 ---
 
-# Plan 1.1: Heading Prepend + Chunk Size Fix
+# Plan 1.1: Golden Dataset Generation Script & Infrastructure
 
 ## Objective
-Fix the two ingestion-side defects that cause ~80% of retrieval precision loss:
-1. Remote path (`docling_client.py`) skips heading prepend — chunks go into ChromaDB without structural context
-2. `chunk_max_tokens=2048` produces chunks too large for precise embedding retrieval (proven to work at 512)
+Create the tooling and data structures needed to generate a golden dataset of `(query, relevant_chunk_ids)` pairs. This plan delivers the generation script, the `tests/fixtures/` directory, and a helper utility to inspect ChromaDB chunks for manual annotation.
 
 ## Context
 - .gsd/SPEC.md
 - .gsd/phases/1/RESEARCH.md
-- src/scorm_agents/ingestion/docling_client.py
-- src/scorm_agents/ingestion/chunker.py
-- src/scorm_agents/config.py
+- src/scorm_agents/ingestion/store.py — VectorStore.query()
+- src/scorm_agents/ingestion/embedder.py — embed_query()
+- src/scorm_agents/config.py — Settings (chroma_persist_dir, retrieval params)
+- src/scorm_agents/clients/embeddings.py — create_embeddings()
 
 ## Tasks
 
 <task type="auto">
-  <name>Prepend headings in remote path (_fetch_result)</name>
-  <files>src/scorm_agents/ingestion/docling_client.py</files>
+  <name>Create tests/fixtures/ directory and golden dataset JSON schema</name>
+  <files>
+    tests/fixtures/golden_dataset.json
+    tests/fixtures/README.md
+  </files>
   <action>
-    In `DoclingServeClient._fetch_result()`, around line 175, the chunk text is `item.get("text", "")`.
-    Change it to prepend headings BEFORE storing in DocumentChunk, matching the local path's `contextualize()` behavior:
-
-    ```python
-    headings = item.get("headings") or []
-    raw_text = item.get("text", "")
-    # Prepend heading hierarchy to match local chunker's contextualize() output
-    if headings:
-        prefix = " > ".join(headings)
-        text = f"{prefix}\n\n{raw_text}"
-    else:
-        text = raw_text
-    ```
-
-    The `DocumentChunk` should receive this prepended `text`, and `headings=headings` stays as-is.
-
-    - Do NOT change the local path (`chunker.py`) — it already uses `contextualize()`
-    - Do NOT change the `headings` field — it should still store the raw headings list for metadata
-    - The format MUST be `" > ".join(headings)` + `"\n\n"` + text — matching Docling's `contextualize()` output
+    1. Create `tests/fixtures/` directory
+    2. Create `tests/fixtures/golden_dataset.json` with the schema from RESEARCH.md — start with an empty `queries: []` array and the version/metadata header
+    3. Create `tests/fixtures/README.md` documenting the golden dataset format, fields, and how to regenerate
+    
+    Do NOT populate the queries yet — that's Plan 1.2.
   </action>
-  <verify>uv run python -c "from scorm_agents.ingestion.docling_client import DoclingServeClient; print('import OK')"</verify>
-  <done>_fetch_result() prepends headings to chunk text using " > " separator, matching local path behavior</done>
+  <verify>python -c "import json; d = json.load(open('tests/fixtures/golden_dataset.json')); assert d['version'] == '1.0'; assert 'queries' in d; print('Schema OK')"</verify>
+  <done>golden_dataset.json exists with valid schema, 0 queries, parseable by Python</done>
 </task>
 
 <task type="auto">
-  <name>Reduce chunk_max_tokens from 2048 to 512</name>
-  <files>src/scorm_agents/config.py, src/scorm_agents/ingestion/chunker.py</files>
+  <name>Create chunk inspection helper script</name>
+  <files>
+    scripts/inspect_chunks.py
+  </files>
   <action>
-    1. In `config.py` line 43: change `chunk_max_tokens: int = 2048` → `chunk_max_tokens: int = 512`
-    2. In `chunker.py` line 23: change `max_tokens: int = 1024` → `max_tokens: int = 512`
-       (This is the function's default parameter — the pipeline always passes the config value, but the default should match for parity)
-
-    - Do NOT add any new config fields
-    - The SCORM_CHUNK_MAX_TOKENS env var override continues to work because we're only changing the default
+    1. Create `scripts/inspect_chunks.py` — a CLI tool that:
+       - Accepts `--doc-id` to filter by document
+       - Accepts `--sample N` to show N random chunks (default: 20)
+       - Accepts `--heading-filter TEXT` to filter chunks by heading substring
+       - Prints each chunk's ID, heading context, and first 200 chars of text
+       - Uses existing `VectorStore` and `Settings` from the codebase
+    2. This script is essential for the human reviewer in Plan 1.2 to browse chunks and identify relevant ones for annotation
+    
+    Do NOT add new dependencies — use only existing packages (chromadb, click/argparse).
+    Use `uv run python scripts/inspect_chunks.py` as the entry point.
   </action>
-  <verify>uv run python -c "from scorm_agents.config import get_settings; s = get_settings(); assert s.chunk_max_tokens == 512, f'Expected 512, got {s.chunk_max_tokens}'; print('chunk_max_tokens OK:', s.chunk_max_tokens)"</verify>
-  <done>config.py defaults to 512; chunker.py function default matches at 512</done>
+  <verify>uv run python scripts/inspect_chunks.py --doc-id digital_twin_book --sample 5</verify>
+  <done>Script prints 5 chunk IDs with heading context and text previews from digital_twin_book</done>
+</task>
+
+<task type="auto">
+  <name>Create LLM-assisted query generation script</name>
+  <files>
+    scripts/generate_golden_queries.py
+  </files>
+  <action>
+    1. Create `scripts/generate_golden_queries.py` that:
+       - Reads N sampled chunks from ChromaDB (stratified by document and heading)
+       - For each chunk, calls the LLM (Qwen3.5-122B via existing `create_llm()`) to generate 1-2 natural-language search queries that this chunk would answer
+       - Outputs a draft JSON file with generated query-chunk pairs
+       - Uses chunk IDs in `{doc_id}_{chunk_index}` format
+       - Tags queries with difficulty (easy/medium/hard) and category (definition/procedure/comparison/factual)
+    2. Accepts CLI args:
+       - `--chunks-per-doc N` (default: 30) — number of chunks to sample per document
+       - `--output PATH` (default: `tests/fixtures/golden_dataset_draft.json`)
+       - `--doc-id DOC_ID` (optional filter)
+    3. LLM prompt should:
+       - Generate queries in the LANGUAGE of the chunk text (Russian for digital_twin_book, English for lets-go)
+       - Avoid trivial queries (document title, obvious keywords)
+       - Generate queries a real user would ask
+    4. Use `asyncio` for LLM calls (batch concurrent calls, max 5 parallel)
+    
+    Do NOT use RAGAS — keep it simple with our existing LLM.
+    Do NOT write final golden_dataset.json — output is a draft for human review.
+  </action>
+  <verify>uv run python scripts/generate_golden_queries.py --chunks-per-doc 3 --output /tmp/test_golden_draft.json && python -c "import json; d = json.load(open('/tmp/test_golden_draft.json')); print(f'Generated {len(d[\"queries\"])} queries'); assert len(d['queries']) > 0"</verify>
+  <done>Script generates draft golden dataset JSON with LLM-generated queries for sampled chunks</done>
 </task>
 
 ## Success Criteria
-- [ ] `_fetch_result()` prepends headings in `" > "` format before storing in DocumentChunk
-- [ ] `config.py:chunk_max_tokens` defaults to `512`
-- [ ] `chunker.py:chunk_document()` default `max_tokens` parameter is `512`
-- [ ] Both import checks pass without error
+- [ ] `tests/fixtures/golden_dataset.json` exists with valid schema
+- [ ] `scripts/inspect_chunks.py` runs and shows chunk previews from ChromaDB
+- [ ] `scripts/generate_golden_queries.py` generates draft queries via LLM
+- [ ] No new dependencies added to pyproject.toml
