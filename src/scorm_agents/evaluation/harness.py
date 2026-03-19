@@ -2,6 +2,10 @@
 
 Loads a golden dataset, runs retrieval queries against ChromaDB,
 and computes aggregate IR metrics (Precision@k, Recall@k, MRR, NDCG@k).
+
+Key design decision: by default, retrieval searches the ENTIRE corpus
+(no doc_scope filtering). This produces realistic metrics suitable for
+publication. Set ``use_doc_scope=True`` for per-document evaluation.
 """
 
 from __future__ import annotations
@@ -21,6 +25,9 @@ from scorm_agents.evaluation.metrics import (
 )
 from scorm_agents.ingestion.embedder import embed_query
 from scorm_agents.ingestion.store import VectorStore
+
+# Default dataset location relative to this file
+DEFAULT_DATASET = Path(__file__).parent / "data" / "golden_dataset.json"
 
 
 @dataclass
@@ -68,39 +75,55 @@ class EvaluationHarness:
             data = json.load(f)
         return data["queries"]
 
-    async def retrieve(self, query: str, k: int) -> list[str]:
+    async def retrieve(
+        self,
+        query: str,
+        k: int,
+        doc_scope: str | None = None,
+    ) -> list[str]:
         """Embed a query and retrieve top-k chunk IDs from ChromaDB.
 
         Args:
             query: Search query string.
             k: Number of results to retrieve.
+            doc_scope: Optional document ID to restrict search to.
+                       Only applied when explicitly passed.
 
         Returns:
             Ordered list of chunk IDs (best match first).
         """
         embedding = await embed_query(self.embeddings_client, query)
+        where = {"doc_id": doc_scope} if doc_scope else None
         results = self.store.query(
             query_embeddings=[embedding],
             n_results=k,
             include=[],  # IDs only — no documents/metadatas needed
+            where=where,
         )
         # ChromaDB returns nested lists: results["ids"][0] is the list for query 0
         return results["ids"][0] if results["ids"] else []
 
     async def evaluate(
         self,
-        dataset_path: Path,
+        dataset_path: Path | None = None,
         k_values: list[int] | None = None,
+        *,
+        use_doc_scope: bool = False,
     ) -> EvaluationResult:
         """Run full evaluation: retrieve for each query, compute metrics.
 
         Args:
-            dataset_path: Path to golden_dataset.json.
+            dataset_path: Path to golden_dataset.json. Uses default if None.
             k_values: List of k values for @k metrics. Defaults to [5, 10, 15].
+            use_doc_scope: If True, restrict retrieval to the document specified
+                           in each query's ``doc_scope`` field. Default False
+                           (corpus-wide search for realistic metrics).
 
         Returns:
             EvaluationResult with per-query and aggregate metrics.
         """
+        if dataset_path is None:
+            dataset_path = DEFAULT_DATASET
         if k_values is None:
             k_values = [5, 10, 15]
 
@@ -114,8 +137,9 @@ class EvaluationHarness:
             relevant = set(entry["relevant_chunk_ids"])
             query_id = entry.get("query_id", "")
 
-            # Retrieve once with max k, then slice for smaller k values
-            retrieved = await self.retrieve(query_text, max_k)
+            # Only apply doc_scope when explicitly enabled
+            doc_scope = entry.get("doc_scope") if use_doc_scope else None
+            retrieved = await self.retrieve(query_text, max_k, doc_scope=doc_scope)
 
             query_metrics: dict[str, dict[str, float]] = {}
             for k in k_values:
@@ -152,6 +176,8 @@ class EvaluationHarness:
             "dataset_version": self._get_dataset_version(dataset_path),
             "k_values": k_values,
             "num_queries": len(per_query),
+            "use_doc_scope": use_doc_scope,
+            "corpus_size": self.store.count(),
         }
 
         return EvaluationResult(

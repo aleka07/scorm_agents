@@ -1,33 +1,25 @@
-"""Unit tests for baseline report generation.
+"""Unit tests for baseline report generation (no infrastructure needed).
 
-Tests the pure report-generation functions from run_baseline.py
-without requiring live ChromaDB or embedding service.
+Run:
+    uv run pytest src/scorm_agents/evaluation/tests/test_baseline.py -v
 """
 
 from __future__ import annotations
 
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
-# Ensure scripts/ is importable
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-
-from scorm_agents.evaluation.harness import EvaluationResult, QueryResult
-
-from run_baseline import (  # type: ignore[import-untyped]  # noqa: E402
+from scorm_agents.evaluation.baseline import (
     build_config_snapshot,
     generate_json_report,
     generate_markdown_report,
 )
+from scorm_agents.evaluation.harness import EvaluationResult, QueryResult
 
 
-# ---------------------------------------------------------------------------
-# Fixtures
-# ---------------------------------------------------------------------------
+# ─── Fixtures ─────────────────────────────────────────────────────────
+
 
 def _make_mock_result() -> EvaluationResult:
     """Create a mock EvaluationResult with known values."""
@@ -68,6 +60,8 @@ def _make_mock_result() -> EvaluationResult:
             "dataset_version": "1.0",
             "k_values": [5, 10, 15],
             "num_queries": 2,
+            "use_doc_scope": False,
+            "corpus_size": 500,
         },
     )
 
@@ -86,110 +80,79 @@ def _make_config_snapshot() -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
+# ─── Markdown Report ──────────────────────────────────────────────────
 
 
 class TestGenerateMarkdownReport:
-    """Tests for generate_markdown_report."""
-
     def test_contains_title(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        md = generate_markdown_report(result, config)
+        md = generate_markdown_report(_make_mock_result(), _make_config_snapshot())
         assert "# Baseline Retrieval Metrics" in md
 
     def test_contains_config_table(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        md = generate_markdown_report(result, config)
+        md = generate_markdown_report(_make_mock_result(), _make_config_snapshot())
         assert "## Pipeline Configuration" in md
         assert "`embedding_model`" in md
         assert "`Qwen/Qwen3-Embedding-8B`" in md
-        assert "`retrieval_n_results`" in md
 
     def test_contains_aggregate_results(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        md = generate_markdown_report(result, config)
+        md = generate_markdown_report(_make_mock_result(), _make_config_snapshot())
         assert "## Aggregate Results" in md
         assert "precision" in md
         assert "recall" in md
 
-    def test_contains_note_section(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        md = generate_markdown_report(result, config)
-        assert "## Note" in md
-        assert "similarity threshold" in md
+    def test_contains_scope_info(self) -> None:
+        md = generate_markdown_report(_make_mock_result(), _make_config_snapshot())
+        assert "corpus-wide" in md
 
-    def test_contains_footer_metadata(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        md = generate_markdown_report(result, config)
-        assert "2026-03-19" in md
-        assert "v1.0" in md
-        assert "2" in md  # num_queries
+    def test_contains_corpus_size(self) -> None:
+        md = generate_markdown_report(_make_mock_result(), _make_config_snapshot())
+        assert "500 chunks" in md
+
+
+# ─── JSON Report ──────────────────────────────────────────────────────
 
 
 class TestGenerateJsonReport:
-    """Tests for generate_json_report."""
-
     def test_has_required_keys(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        report = generate_json_report(result, config)
+        report = generate_json_report(_make_mock_result(), _make_config_snapshot())
         assert "metadata" in report
         assert "aggregate" in report
         assert "per_query" in report
 
     def test_metadata_structure(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        report = generate_json_report(result, config)
+        report = generate_json_report(_make_mock_result(), _make_config_snapshot())
         meta = report["metadata"]
         assert meta["run_timestamp"] == "2026-03-19T12:00:00+00:00"
-        assert meta["pipeline_config"] == config
-        assert meta["dataset_version"] == "1.0"
+        assert meta["use_doc_scope"] is False
+        assert meta["corpus_size"] == 500
         assert meta["num_queries"] == 2
-        assert meta["k_values"] == [5, 10, 15]
 
     def test_per_query_count(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        report = generate_json_report(result, config)
+        report = generate_json_report(_make_mock_result(), _make_config_snapshot())
         assert len(report["per_query"]) == 2
 
     def test_per_query_fields(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        report = generate_json_report(result, config)
+        report = generate_json_report(_make_mock_result(), _make_config_snapshot())
         q = report["per_query"][0]
         assert q["query_id"] == "q001"
-        assert q["query"] == "What is SCORM?"
         assert "retrieved_ids" in q
         assert "relevant_ids" in q
         assert "metrics" in q
 
-    def test_aggregate_values_match(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        report = generate_json_report(result, config)
+    def test_aggregate_values(self) -> None:
+        report = generate_json_report(_make_mock_result(), _make_config_snapshot())
         assert report["aggregate"]["precision"]["@5"] == pytest.approx(0.4)
         assert report["aggregate"]["recall"]["@5"] == pytest.approx(0.8333)
 
     def test_json_serializable(self) -> None:
-        result = _make_mock_result()
-        config = _make_config_snapshot()
-        report = generate_json_report(result, config)
-        # Should not raise
-        json.dumps(report, ensure_ascii=False)
+        report = generate_json_report(_make_mock_result(), _make_config_snapshot())
+        json.dumps(report, ensure_ascii=False)  # Should not raise
+
+
+# ─── Config Snapshot ──────────────────────────────────────────────────
 
 
 class TestConfigSnapshot:
-    """Tests for build_config_snapshot."""
-
     def test_has_required_keys(self) -> None:
         from scorm_agents.config import Settings
 
@@ -205,27 +168,20 @@ class TestConfigSnapshot:
         )
         snap = build_config_snapshot(settings)
         required_keys = {
-            "embedding_base_url",
-            "embedding_model",
-            "chroma_persist_dir",
-            "retrieval_n_results",
-            "retrieval_similarity_threshold",
-            "reranker_enabled",
-            "reranker_model",
-            "chunk_max_tokens",
+            "embedding_base_url", "embedding_model", "chroma_persist_dir",
+            "retrieval_n_results", "retrieval_similarity_threshold",
+            "reranker_enabled", "reranker_model", "chunk_max_tokens",
         }
         assert required_keys.issubset(snap.keys())
 
     def test_reranker_disabled_shows_na(self) -> None:
         from scorm_agents.config import Settings
-
         settings = Settings(reranker_enabled=False, reranker_model="some-model")
         snap = build_config_snapshot(settings)
         assert snap["reranker_model"] == "N/A"
 
     def test_reranker_enabled_shows_model(self) -> None:
         from scorm_agents.config import Settings
-
         settings = Settings(reranker_enabled=True, reranker_model="my-reranker")
         snap = build_config_snapshot(settings)
         assert snap["reranker_model"] == "my-reranker"

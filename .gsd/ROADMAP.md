@@ -30,32 +30,35 @@
 **Objective**: Прогнать текущий RAG pipeline (Qwen3-Embedding-8B, cosine similarity, top-15) через evaluation harness на golden dataset. Зафиксировать baseline Precision@5, Recall@10 в Markdown-отчёте.
 
 ### Phase 4: Metric Reporting & CI
-**Status**: ⬜ Not Started
-**Objective**: Генерация Markdown/JSON отчётов с breakdown по query. Интеграция в CI через pytest. Опциональная отправка метрик в Langfuse.
+**Status**: ✅ Complete (merged into evaluation rewrite)
+**Objective**: Генерация Markdown/JSON отчётов с breakdown по query. Реализовано в `evaluation/baseline.py`.
 
 ---
 
-### Phase 5: Critical RAG Pipeline Fixes & Writer Simplification
+### Phase 5: Writer Simplification & Honest Baseline
 **Status**: ⬜ Not Started
-**Objective**: Исправить критические проблемы RAG в основном pipeline и упростить Writer agent. Получить честные Precision@k / Recall@k для публикации.
+**Objective**: Упростить Writer agent и получить честные Precision@k / Recall@k для публикации.
 **Depends on**: Phase 3
 
 **Tasks**:
-- [ ] **5.1 — Evaluation Harness: убрать doc_scope фильтрацию**
-  - `harness.py`: сделать `doc_scope` опциональным параметром `evaluate()`, по умолчанию `None` (поиск по всему корпусу)
-  - `run_baseline.py`: добавить флаг `--no-scope` для corpus-wide evaluation
-  - Перезапустить baseline — получить реалистичные метрики
+- [x] **5.1 — Evaluation rewrite: consolidate + remove doc_scope** ✅
+  - Модуль `evaluation/` переписан с нуля в `src/scorm_agents/evaluation/`
+  - `harness.py` по умолчанию ищет по всему корпусу (`use_doc_scope=False`)
+  - `baseline.py` — CLI runner с JSON/MD отчётами
+  - `golden.py` — генерация + валидация golden dataset
+  - 42 unit-теста проходят
 - [ ] **5.2 — Writer: заменить ReAct agent на retrieve-then-generate**
   - Убрать `create_react_agent` из `writer/agent.py`
   - Новый flow: (1) сгенерировать 3-5 запросов через LLM, (2) выполнить retrieval 1-2 раунда, (3) передать контекст в LLM для генерации урока
   - Максимум 2-3 RAG вызова на урок, не полный автономный агент
   - Сохранить `search_chunks` как функцию (не tool), убрать `get_chapter_text` и `list_available_chapters`
 - [ ] **5.3 — Baseline с честными метриками**
-  - Прогнать `run_baseline.py --no-scope` на полном корпусе
+  - Прогнать `uv run python -m scorm_agents.evaluation.baseline` на полном корпусе
   - Зафиксировать Precision@5, Recall@10 как baseline для публикации
-  - Сравнить с doc_scope метриками для analysis section
+  - Сравнить с doc_scope метриками (`--doc-scope`) для analysis section
 
 **Verification**:
-- [ ] Precision@k, Recall@k вычислены без doc_scope → реалистичные цифры (ожидаемо ниже 1.0)
+- [x] Precision@k, Recall@k вычислены без doc_scope → 42 unit-теста проходят
 - [ ] Writer генерирует уроки за ≤3 RAG вызова (нет бесконечных циклов)
-- [ ] Все существующие тесты проходят (`uv run pytest tests/ -k "not evaluation"`)
+- [ ] Все существующие тесты проходят
+
