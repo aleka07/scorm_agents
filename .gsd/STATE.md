@@ -1,24 +1,19 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-19T16:45
-> **Current Phase**: 2 — Evaluation Harness
-> **Status**: Planned, ready for execution
+> **Last Updated**: 2026-03-19T16:56
+> **Current Phase**: 2 — Evaluation Harness (completed)
+> **Status**: Verified
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: 2 — Evaluation Harness
-- **Status**: Planning complete
+- **Phase**: 2 — Evaluation Harness (completed)
+- **Status**: All tasks verified
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
 - **1.2**: Golden Dataset Population & Validation (wave 2) ✅
-- **2.1**: Metrics Module & Evaluation Harness (wave 1)
-  - `src/scorm_agents/evaluation/metrics.py` — P@k, R@k, MRR, NDCG@k
-  - `src/scorm_agents/evaluation/harness.py` — EvaluationHarness class
-- **2.2**: Pytest Integration & Evaluation Test (wave 2)
-  - `tests/test_retrieval_evaluation.py` — unit + integration tests
-  - `src/scorm_agents/evaluation/__main__.py` — CLI entry point
-  - `pyproject.toml` — evaluation marker registration
+- **2.1**: Metrics Module & Evaluation Harness (wave 1) ✅
+- **2.2**: Pytest Integration & Evaluation Test (wave 2) ✅
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -59,7 +54,10 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Created Phase 2 execution plans (2.1 and 2.2) for Evaluation Harness.
+Phase 2 (Evaluation Harness) executed successfully. 2 plans, 4 tasks completed.
+- Plan 2.1: metrics.py (P@k, R@k, MRR, NDCG@k) + harness.py (EvaluationHarness)
+- Plan 2.2: test_retrieval_evaluation.py (16 unit + 2 integration tests) + __main__.py CLI
 
 ## Next Steps
-1. `/execute 2` — run all plans
+1. `/plan 3` — create plans for Phase 3 (Baseline Measurement)
+2. `/execute 3` — run baseline measurement

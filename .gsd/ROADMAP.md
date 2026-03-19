@@ -18,11 +18,11 @@
 ## Phases
 
 ### Phase 1: Golden Dataset Creation
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Создать размеченный набор пар `(query, relevant_chunk_ids)` на основе тестовых документов. Каждая пара содержит поисковый запрос и список chunk ID, которые являются релевантным ответом на этот запрос. Минимум 30–50 пар для статистической значимости.
 
 ### Phase 2: Evaluation Harness
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Реализовать evaluation pipeline: функции расчёта Precision@k, Recall@k для произвольного k. Запускаемый через `uv run pytest tests/test_retrieval_evaluation.py`. Принимает golden dataset + результаты retrieval, выдаёт метрики.
 
 ### Phase 3: Baseline Measurement
