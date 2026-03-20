@@ -137,9 +137,9 @@ class TestWriterCitationPrompt:
     """Writer system prompt includes citation instruction."""
 
     def test_system_prompt_contains_citation_instruction(self):
-        """WRITER_SYSTEM_PROMPT contains 'Source N' or 'cite' keyword."""
-        from scorm_agents.writer.agent import WRITER_SYSTEM_PROMPT
-        assert "Source N" in WRITER_SYSTEM_PROMPT or "cite" in WRITER_SYSTEM_PROMPT.lower()
+        """GENERATION_PROMPT contains 'Source N' or 'cite' keyword."""
+        from scorm_agents.writer.agent import GENERATION_PROMPT
+        assert "Source N" in GENERATION_PROMPT or "cite" in GENERATION_PROMPT.lower()
 
 
 # ────────────────────────────────────────────────────────────────────
@@ -147,25 +147,20 @@ class TestWriterCitationPrompt:
 # ────────────────────────────────────────────────────────────────────
 
 class TestFullSourceChunks:
-    """In the ReAct agent, source_chunks are managed internally (ADR-052)."""
+    """Deterministic pipeline returns empty source_chunks (ADR-057)."""
 
     @pytest.mark.asyncio
     async def test_write_lesson_returns_empty_source_chunks(self):
-        """ReAct write_lesson returns empty source_chunks (agent manages retrieval)."""
+        """Deterministic write_lesson returns empty source_chunks."""
         settings = Settings(reranker_enabled=False)
 
-        mock_agent = AsyncMock()
-        final_msg = MagicMock()
-        final_msg.content = "# Lesson\n\nContent."
-        final_msg.type = "ai"
-        final_msg.tool_calls = []
-        mock_agent.ainvoke.return_value = {"messages": [final_msg]}
+        mock_llm = AsyncMock()
+        mock_llm.ainvoke.return_value = MagicMock(content="# Lesson\nContent.")
 
-        with patch("scorm_agents.writer.agent.create_writer_tools", return_value=[]), \
-             patch("scorm_agents.writer.agent.create_llm"), \
-             patch("scorm_agents.writer.agent.create_react_agent", return_value=mock_agent):
+        with patch("scorm_agents.writer.agent._generate_queries", return_value=["q1"]), \
+             patch("scorm_agents.writer.agent._retrieve_and_rerank", return_value=["chunk text"]), \
+             patch("scorm_agents.writer.agent.create_llm", return_value=mock_llm):
             from scorm_agents.writer.agent import write_lesson
             result = await write_lesson(settings, "Test", ["Obj"], "Mod", "Course")
 
-        # ReAct agent: source_chunks is always empty (agent manages retrieval internally)
         assert result.source_chunks == []

@@ -178,20 +178,17 @@ class TestHeadingContext:
 
     @pytest.mark.asyncio
     async def test_write_lesson_includes_heading_context_in_prompt(self):
-        """write_lesson passes heading hints in the human message to the ReAct agent."""
+        """write_lesson passes heading hints to _generate_queries."""
         settings = Settings(reranker_enabled=False, retrieval_top_n=5)
 
-        # Mock agent that returns lesson content
-        mock_agent = AsyncMock()
-        final_msg = MagicMock()
-        final_msg.content = "# Generated Lesson\nContent here."
-        final_msg.type = "ai"
-        final_msg.tool_calls = []
-        mock_agent.ainvoke.return_value = {"messages": [final_msg]}
+        mock_gen_queries = AsyncMock(return_value=["q1"])
+        mock_retrieve = AsyncMock(return_value=["chunk text"])
+        mock_llm = AsyncMock()
+        mock_llm.ainvoke.return_value = MagicMock(content="# Generated Lesson\nContent here.")
 
-        with patch("scorm_agents.writer.agent.create_writer_tools", return_value=[]), \
-             patch("scorm_agents.writer.agent.create_llm"), \
-             patch("scorm_agents.writer.agent.create_react_agent", return_value=mock_agent):
+        with patch("scorm_agents.writer.agent._generate_queries", mock_gen_queries), \
+             patch("scorm_agents.writer.agent._retrieve_and_rerank", mock_retrieve), \
+             patch("scorm_agents.writer.agent.create_llm", return_value=mock_llm):
             from scorm_agents.writer.agent import write_lesson
             result = await write_lesson(
                 settings, lesson_title="Test", objectives=["Obj"],
@@ -199,11 +196,9 @@ class TestHeadingContext:
                 relevant_headings=["Heading A", "Heading B"],
             )
 
-        # The agent's ainvoke should have been called with heading hints in the human message
-        call_args = mock_agent.ainvoke.call_args[0][0]
-        human_msg = call_args["messages"][0].content
-        assert "Heading A" in human_msg
-        assert "Heading B" in human_msg
+        # Verify _generate_queries received the heading hints
+        call_kwargs = mock_gen_queries.call_args
+        assert call_kwargs.kwargs.get("relevant_headings") == ["Heading A", "Heading B"]
 
 
 # ────────────────────────────────────────────────────────────────────
