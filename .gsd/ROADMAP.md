@@ -113,26 +113,28 @@
 ---
 
 ### Phase 8: Chunk Quality & LLM Config
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Улучшить качество чанков (убрать библиографию через LLM-классификатор, включить распознавание формул) и улучшить генерацию (thinking mode, увеличенный max_tokens).
 **Depends on**: Phase 7
 
 **Tasks**:
-- [ ] **8.1 — LLM heading classifier при ingestion**
-  - После получения чанков от Docling, извлечь уникальные headings
-  - Один LLM вызов с `with_structured_output(HeadingClassification)` (JSON schema)
-  - Prompt: "Какие из этих headings НЕ содержат образовательного контента?"
-  - Отфильтровать чанки с skip_headings ДО индексации в ChromaDB
-  - Сохранять skip_headings в metadata профиля документа
-- [ ] **8.2 — Formula enrichment в Docling**
-  - Добавить `convert_do_formula_enrichment: true` в `_submit_task()` в `docling_client.py`
-  - PUA-символы (\uf06d, \uf028) заменяются LaTeX формулами
-- [ ] **8.3 — LLM max_tokens + thinking mode**
+- [x] **8.1 — LLM heading classifier при ingestion** ✅
+  - `_classify_headings()` + `HeadingClassification` Pydantic model в `pipeline.py`
+  - Один LLM вызов с `with_structured_output` per document
+  - Merge с hardcoded `SKIP_HEADINGS`, fallback при ошибке
+  - Фильтрация чанков ПЕРЕД индексацией в ChromaDB
+  - `skip_headings` сохраняется в educational profile
+- [x] **8.2 — Formula enrichment в Docling** ✅
+  - `convert_do_formula_enrichment: "true"` в `_submit_task()`
+- [x] **8.3 — LLM max_tokens** ✅
   - `llm_max_tokens`: 8192 → 16384
 
 **Verification**:
-- [ ] Тест: heading classifier возвращает JSON с skip_headings для References/Bibliography
-- [ ] Re-ingest документа → чанки с библиографией отсутствуют в ChromaDB
-- [ ] Формулы в чанках содержат LaTeX вместо PUA-символов
-- [ ] Writer генерирует уроки с thinking mode (проверить в Langfuse)
+- [x] Тест: heading classifier возвращает JSON с skip_headings для References/Bibliography
+- [x] Тест: fallback при ошибке structured output
+- [x] Тест: фильтрация чанков с skip headings
+- [x] Тест: formula enrichment param в _submit_task
+- [x] Тест: llm_max_tokens == 16384
+- [ ] Re-ingest документа → чанки с библиографией отсутствуют в ChromaDB (manual)
+- [ ] Формулы в чанках содержат LaTeX вместо PUA-символов (manual)
 

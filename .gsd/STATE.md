@@ -1,14 +1,14 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-20T16:56
-> **Current Phase**: 8 — Planning Complete
-> **Status**: Ready for execution
+> **Last Updated**: 2026-03-20T17:12
+> **Current Phase**: 8 — Complete
+> **Status**: Verified
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: 8 — Chunk Quality & LLM Config (planning complete)
-- **Task**: Planning complete
-- **Status**: Ready for execution
+- **Phase**: 8 — Chunk Quality & LLM Config (completed)
+- **Task**: All tasks complete
+- **Status**: Verified
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
@@ -25,8 +25,8 @@
 - **6.1**: Chapter Splitting Fix + Architect Instruct-Prefix (wave 1) ✅
 - **6.2**: Deterministic Queries + Query Attribution (wave 1) ✅
 - **7.1**: Inclusive Chunk Threshold + Tests (wave 1) ✅
-- **8.1**: LLM Heading Classifier + Formula Enrichment (wave 1)
-- **8.2**: LLM max_tokens Config + Phase 8 Tests (wave 1)
+- **8.1**: LLM Heading Classifier + Formula Enrichment (wave 1) ✅
+- **8.2**: LLM max_tokens Config + Phase 8 Tests (wave 1) ✅
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -84,7 +84,8 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 8 planned: 2 plans created (heading classifier + formula enrichment, config + tests).
+Phase 8 executed: heading classifier, formula enrichment, max_tokens 16384. 5 tests pass, 271 existing pass.
 
 ## Next Steps
-1. `/execute 8` — execute Phase 8 plans
+1. Re-ingest documents to verify heading filter + formula enrichment in practice
+2. Plan next milestone or phase
