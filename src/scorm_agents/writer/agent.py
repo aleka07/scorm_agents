@@ -10,7 +10,6 @@ import json
 import logging
 from typing import Callable
 
-from scorm_agents.errors import retry_async
 
 from scorm_agents.clients.embeddings import create_embeddings, embed_queries
 from scorm_agents.clients.llm import create_llm
@@ -38,53 +37,21 @@ Rules:
 """
 
 
-@retry_async(max_retries=3, backoff=1.0)
-async def _generate_queries(settings: Settings, lesson_title: str, objectives: list[str], module_title: str, course_title: str, relevant_headings: list[str] | None = None, callbacks: list | None = None) -> list[str]:
-    """Generate 3-5 diverse search queries for a lesson using LLM."""
-    llm = create_llm(settings, callbacks=callbacks)
-
-    objectives_text = "\n".join(f"- {obj}" for obj in objectives) if objectives else "- (no specific objectives)"
-
-    headings_hint = ""
+def _generate_queries(
+    lesson_title: str,
+    objectives: list[str],
+    module_title: str,
+    course_title: str,
+    relevant_headings: list[str] | None = None,
+) -> list[str]:
+    """Generate search queries deterministically from title, objectives, and headings (ADR-058)."""
+    queries = [lesson_title]
+    for obj in objectives:
+        queries.append(obj)
     if relevant_headings:
-        headings_text = "\n".join(f"- {h}" for h in relevant_headings)
-        headings_hint = f"\n\nFocus your queries on content from these document sections:\n{headings_text}\nInclude section/chapter names in your queries to improve retrieval precision."
-
-    prompt = f"""Generate 3 to 5 search queries to find information about the following lesson topic.
-The queries should be diverse and cover different aspects of the topic.
-
-CRITICAL: Generate ALL queries in the SAME LANGUAGE as the lesson title. If the lesson title is in Russian, write queries in Russian. If in English, write in English. Never mix languages.
-
-Lesson title: {lesson_title}
-Learning objectives:
-{objectives_text}
-Context: This is part of module '{module_title}' in course '{course_title}'.{headings_hint}
-
-Output ONLY a JSON array of query strings, nothing else. Example:
-["query 1", "query 2", "query 3"]"""
-
-    config = {"callbacks": callbacks} if callbacks else {}
-    response = await llm.ainvoke(prompt, config=config)
-
-    try:
-        content = response.content
-        # Handle potential markdown code blocks in response
-        if "```" in content:
-            content = content.split("```")[1]
-            if content.startswith("json"):
-                content = content[4:]
-            content = content.strip()
-        queries = json.loads(content)
-        if isinstance(queries, list) and all(isinstance(q, str) for q in queries):
-            return queries[:5]
-    except (json.JSONDecodeError, IndexError, KeyError):
-        logger.warning("Failed to parse query list from LLM, using fallback queries")
-
-    # Fallback: generate queries from title and objectives
-    fallback = [lesson_title]
-    for obj in objectives[:3]:
-        fallback.append(f"{lesson_title}: {obj}")
-    return fallback
+        for h in relevant_headings:
+            queries.append(f"{lesson_title} {h}")
+    return queries
 
 
 async def _retrieve_and_rerank(
@@ -93,8 +60,11 @@ async def _retrieve_and_rerank(
     lesson_title: str,
     doc_ids: list[str] | None,
     callbacks: list | None = None,
-) -> list[str]:
-    """Multi-query retrieval + deduplication + reranking (or cosine-ranked bypass)."""
+) -> list[tuple[str, str]]:
+    """Multi-query retrieval + deduplication + reranking (or cosine-ranked bypass).
+
+    Returns list of (formatted_text, query_text) tuples for query attribution.
+    """
     embeddings_client = create_embeddings(settings, callbacks=callbacks)
     store = VectorStore(settings)
 
@@ -111,8 +81,8 @@ async def _retrieve_and_rerank(
 
     if settings.reranker_enabled:
         # --- Reranker path (original behavior + heading context ADR-041) ---
-        all_chunks: dict[str, list[str]] = {}  # text -> headings
-        for qe in query_embeddings:
+        all_chunks: dict[str, tuple[list[str], str]] = {}  # text -> (headings, query)
+        for qe, query_text in zip(query_embeddings, queries):
             results = store.query(
                 query_embeddings=[qe],
                 n_results=settings.retrieval_n_results,
@@ -129,10 +99,9 @@ async def _retrieve_and_rerank(
                         headings = json.loads(headings_raw)
                     except (json.JSONDecodeError, TypeError):
                         headings = []
-                    all_chunks[doc_text] = headings
+                    all_chunks[doc_text] = (headings, query_text)
 
         unique_texts = list(all_chunks.keys())
-        all_headings = list(all_chunks.values())
 
         if not unique_texts:
             logger.warning("No chunks retrieved for queries: %s", queries)
@@ -149,22 +118,22 @@ async def _retrieve_and_rerank(
                 top_n=settings.reranker_top_n,
             )
 
-        # Format with heading context (ADR-041)
+        # Format with heading context (ADR-041) + query attribution
         formatted = []
         for r in results:
             text = unique_texts[r.index]
-            headings = all_headings[r.index]
+            headings, query = all_chunks[text]
             if headings:
                 heading_ctx = " > ".join(headings)
-                formatted.append(f"[Контекст: {heading_ctx}]\n{text}")
+                formatted.append((f"[Контекст: {heading_ctx}]\n{text}", query))
             else:
-                formatted.append(text)
+                formatted.append((text, query))
         return formatted
     else:
         # --- Cosine-ranked path (ADR-036 + heading context ADR-041) ---
-        # text -> (best_distance, headings_list)
-        best_chunks: dict[str, tuple[float, list[str]]] = {}
-        for qe in query_embeddings:
+        # text -> (best_distance, headings_list, query_text)
+        best_chunks: dict[str, tuple[float, list[str], str]] = {}
+        for qe, query_text in zip(query_embeddings, queries):
             results = store.query(
                 query_embeddings=[qe],
                 n_results=settings.retrieval_n_results,
@@ -181,7 +150,7 @@ async def _retrieve_and_rerank(
                         headings = json.loads(headings_raw)
                     except (json.JSONDecodeError, TypeError):
                         headings = []
-                    best_chunks[doc_text] = (dist, headings)
+                    best_chunks[doc_text] = (dist, headings, query_text)
 
         if not best_chunks:
             logger.warning("No chunks retrieved for queries: %s", queries)
@@ -189,16 +158,16 @@ async def _retrieve_and_rerank(
 
         ranked = sorted(best_chunks.items(), key=lambda x: x[1][0])
         # Quality gate: filter chunks above distance threshold (ADR-P2)
-        ranked = [(text, (dist, hdgs)) for text, (dist, hdgs) in ranked if dist < settings.retrieval_similarity_threshold]
+        ranked = [(text, (dist, hdgs, q)) for text, (dist, hdgs, q) in ranked if dist < settings.retrieval_similarity_threshold]
         logger.info("After threshold filter (<%s): %d chunks remain", settings.retrieval_similarity_threshold, len(ranked))
         top_n = settings.retrieval_top_n
         formatted = []
-        for text, (_dist, headings) in ranked[:top_n]:
+        for text, (_dist, headings, query) in ranked[:top_n]:
             if headings:
                 heading_ctx = " > ".join(headings)
-                formatted.append(f"[Контекст: {heading_ctx}]\n{text}")
+                formatted.append((f"[Контекст: {heading_ctx}]\n{text}", query))
             else:
-                formatted.append(text)
+                formatted.append((text, query))
         return formatted
 
 
@@ -214,17 +183,17 @@ async def write_lesson(
 ) -> LessonContent:
     """Generate grounded content for a single lesson using a deterministic pipeline.
 
-    Three-step flow (ADR-057):
-      1. Generate 3-5 search queries via LLM
+    Three-step flow (ADR-057 + ADR-058):
+      1. Generate search queries deterministically from objectives
       2. Multi-query retrieval + reranking
       3. Generate lesson content from retrieved chunks
 
-    Exactly 2 LLM calls per lesson (query generation + content generation).
+    Exactly 1 LLM call per lesson (content generation only).
     """
-    # Step 1: Generate search queries
-    queries = await _generate_queries(
-        settings, lesson_title, objectives, module_title, course_title,
-        relevant_headings=relevant_headings, callbacks=callbacks,
+    # Step 1: Generate search queries (deterministic, no LLM)
+    queries = _generate_queries(
+        lesson_title, objectives, module_title, course_title,
+        relevant_headings=relevant_headings,
     )
 
     # Step 2: Retrieve + rank chunks
@@ -243,7 +212,8 @@ async def write_lesson(
     # Step 3: Generate lesson content
     llm = create_llm(settings, callbacks=callbacks)
     chunks_text = "\n\n---\n\n".join(
-        f"[Source {i + 1}]\n{c}" for i, c in enumerate(formatted_chunks)
+        f"[Source {i + 1}] (retrieved by: \"{query}\")\n{text}"
+        for i, (text, query) in enumerate(formatted_chunks)
     )
 
     objectives_text = "\n".join(f"- {o}" for o in objectives) if objectives else "- (none)"

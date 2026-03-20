@@ -9,7 +9,7 @@ from pathlib import Path
 from langchain_core.tools import tool
 
 from scorm_agents.config import Settings
-from scorm_agents.clients.embeddings import create_embeddings
+from scorm_agents.clients.embeddings import create_embeddings, embed_queries
 from scorm_agents.ingestion.store import VectorStore
 
 # Max chars to return from get_chapter_text before truncation
@@ -213,7 +213,8 @@ def create_architect_tools(
 
         Returns JSON list of matching chunks with text, doc_name, and headings.
         """
-        query_embedding = await embeddings_client.aembed_query(query)
+        query_embeddings = await embed_queries(embeddings_client, [query])
+        query_embedding = query_embeddings[0]
 
         # Build where clause: single doc_id filter, scope filter, or none
         where = None

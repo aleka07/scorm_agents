@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections import OrderedDict
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,6 +53,29 @@ def _convert_and_chunk_sync(
         merge_peers=merge_peers,
     )
     return result, chunks
+
+
+def _chapters_from_chunks(chunks: list[DocumentChunk]) -> list[Chapter]:
+    """Build chapters from chunk heading metadata (BUG-2 fix).
+
+    Groups chunks by their first heading (headings[0]).
+    Falls back to split_markdown_by_chapters() if no chunks have headings.
+    """
+    grouped: OrderedDict[str, list[str]] = OrderedDict()
+    for chunk in chunks:
+        heading = chunk.headings[0] if chunk.headings else None
+        if heading:
+            grouped.setdefault(heading, []).append(chunk.text)
+
+    if not grouped:
+        # No chunks have headings — fallback to old method
+        full_text = "\n\n".join(c.text for c in chunks)
+        return split_markdown_by_chapters(full_text)
+
+    return [
+        Chapter(title=heading, content="\n\n".join(texts))
+        for heading, texts in grouped.items()
+    ]
 
 
 def _save_chunks(
@@ -181,12 +205,12 @@ async def ingest_documents(
                 if result.docling_document:
                     markdown = export_markdown_from_docling_doc(result.docling_document)
                     toc_entries = extract_native_toc(result.docling_document, chunks=result.chunks)
-                    chapters = split_markdown_by_chapters(markdown)
+                    chapters = _chapters_from_chunks(result.chunks)
                 else:
                     # Fallback: no DoclingDocument, use chunk text
                     toc_entries = extract_native_toc(None, chunks=result.chunks)
                     full_text = "\n\n".join(c.text for c in result.chunks)
-                    chapters = split_markdown_by_chapters(full_text)
+                    chapters = _chapters_from_chunks(result.chunks)
 
                 doc_extractions[doc_id] = (doc_name, toc_entries, chapters, result.chunks)
 
@@ -226,7 +250,7 @@ async def ingest_documents(
             except Exception as exc:
                 logger.warning("Failed to extract TOC from local doc: %s", exc)
                 toc_entries = extract_native_toc(None, chunks=chunks)
-            chapters = split_markdown_by_chapters(markdown)
+            chapters = _chapters_from_chunks(chunks)
             doc_extractions[doc_id] = (doc_name, toc_entries, chapters, chunks)
 
     tracker.update(f"New: {len(all_chunks)} chunks from {len(new_files)} documents")
