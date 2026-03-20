@@ -1,25 +1,23 @@
-"""Writer Agent — ReAct agent for iterative retrieval + content generation (ADR-052)."""
+"""Writer Agent — deterministic 3-step pipeline for content generation (ADR-057).
+
+Flow: generate queries → retrieve + rerank chunks → generate lesson content.
+Replaces the ReAct agent (ADR-052) with exactly 2 LLM calls per lesson.
+"""
 
 from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 from typing import Callable
-
-from langchain_core.messages import HumanMessage
-from langgraph.errors import GraphRecursionError
-from langgraph.prebuilt import create_react_agent
 
 from scorm_agents.errors import retry_async
 
-from scorm_agents.clients.embeddings import create_embeddings
+from scorm_agents.clients.embeddings import create_embeddings, embed_queries
 from scorm_agents.clients.llm import create_llm
 from scorm_agents.clients.reranker import RerankerClient
 from scorm_agents.config import Settings
 from scorm_agents.ingestion.store import VectorStore
 from scorm_agents.writer.schema import CourseContent, LessonContent, ModuleContent
-from scorm_agents.writer.tools import create_writer_tools
 
 logger = logging.getLogger(__name__)
 
@@ -27,36 +25,16 @@ logger = logging.getLogger(__name__)
 # ~8000 tokens ≈ 32000 chars for English; conservative estimate.
 MAX_CHUNK_CHARS = 24_000
 
-WRITER_SYSTEM_PROMPT = """\
-You are a Course Content Writer. Your task is to write a comprehensive, \
-well-structured lesson based on source documents.
+GENERATION_PROMPT = """\
+You are a Course Content Writer. Write a comprehensive, well-structured lesson \
+based EXCLUSIVELY on the provided source chunks.
 
-## Workflow
-1. Start with `search_chunks(query)` to find relevant content
-2. Use `list_available_chapters(doc_id)` to see what chapters exist
-3. Use `get_chapter_text(doc_id, chapter)` to read full chapters when search \
-results lack depth or you need complete context on a topic
-4. After gathering enough material, write the lesson content
-
-## CRITICAL: Time Management
-- You have a LIMITED number of steps. Do NOT spend all steps on tool calls.
-- Do at most 2-3 rounds of search/read, then WRITE the lesson.
-- NEVER respond with "need more steps" or similar — always write the lesson \
-with whatever material you have gathered so far.
-- If you only did one search, that is fine — write the lesson from those results.
-
-## Strategy
-- Start with search_chunks() for quick discovery
-- Read full chapters freely when you need deeper understanding
-- Avoid reading ALL chapters from the same document — be selective
-
-## Output Rules
+Rules:
 - Write in Markdown format starting with a level-1 heading
 - Write in the SAME LANGUAGE as the source material
-- Base content ONLY on information found via your tools — do NOT invent
-- Cite sources inline as [Source N]
+- Base content ONLY on the provided chunks — do NOT invent facts
 - Cover all learning objectives
-- Your FINAL message must be the complete lesson content (no JSON, no tool calls)
+- Cite sources inline as [Source N]
 """
 
 
@@ -128,8 +106,8 @@ async def _retrieve_and_rerank(
         else:
             where = {"doc_id": {"$in": doc_ids}}
 
-    # Embed all queries
-    query_embeddings = await embeddings_client.aembed_documents(queries)
+    # Embed all queries with Instruct-prefix (ADR-054)
+    query_embeddings = await embed_queries(embeddings_client, queries)
 
     if settings.reranker_enabled:
         # --- Reranker path (original behavior + heading context ADR-041) ---
@@ -234,81 +212,60 @@ async def write_lesson(
     relevant_headings: list[str] | None = None,
     callbacks: list | None = None,
 ) -> LessonContent:
-    """Generate grounded content for a single lesson using a ReAct agent.
+    """Generate grounded content for a single lesson using a deterministic pipeline.
 
-    The agent autonomously searches for relevant content via tools, then writes
-    the lesson in its final message. Replaces the old fixed pipeline (ADR-052).
+    Three-step flow (ADR-057):
+      1. Generate 3-5 search queries via LLM
+      2. Multi-query retrieval + reranking
+      3. Generate lesson content from retrieved chunks
+
+    Exactly 2 LLM calls per lesson (query generation + content generation).
     """
-    llm = create_llm(settings, callbacks=callbacks)
-    summaries_dir = Path(settings.chroma_persist_dir).parent / "summaries"
-    tools = create_writer_tools(settings, doc_ids=doc_ids, summaries_dir=summaries_dir)
-
-    agent = create_react_agent(
-        model=llm,
-        tools=tools,
-        prompt=WRITER_SYSTEM_PROMPT,
+    # Step 1: Generate search queries
+    queries = await _generate_queries(
+        settings, lesson_title, objectives, module_title, course_title,
+        relevant_headings=relevant_headings, callbacks=callbacks,
     )
 
-    # Build human message with lesson context
-    objectives_text = "\n".join(f"- {obj}" for obj in objectives) if objectives else ""
-    parts = [
-        f"Write a comprehensive lesson on: **{lesson_title}**",
-        f"This lesson is part of module '{module_title}' in course '{course_title}'.",
-    ]
-    if objectives_text:
-        parts.append(f"\nLearning objectives:\n{objectives_text}")
-    if doc_ids:
-        ids_text = ", ".join(f'"{d}"' for d in doc_ids)
-        parts.append(f"\nAvailable document IDs (use these exact values with tools): {ids_text}")
-    if relevant_headings:
-        headings_text = ", ".join(relevant_headings)
-        parts.append(
-            f"\nHint: The most relevant document sections are: {headings_text}. "
-            f"Start by searching for content from these sections."
-        )
+    # Step 2: Retrieve + rank chunks
+    formatted_chunks = await _retrieve_and_rerank(
+        settings, queries, lesson_title, doc_ids, callbacks=callbacks,
+    )
 
-    human_content = "\n".join(parts)
-
-    config = {"callbacks": callbacks, "recursion_limit": settings.writer_recursion_limit} if callbacks else {"recursion_limit": settings.writer_recursion_limit}
-    try:
-        result = await agent.ainvoke(
-            {"messages": [HumanMessage(content=human_content)]},
-            config=config,
-        )
-    except GraphRecursionError:
-        logger.warning(
-            "Writer agent exceeded recursion limit (%d) for lesson '%s'",
-            settings.writer_recursion_limit, lesson_title,
-        )
+    if not formatted_chunks:
         return LessonContent(
             title=lesson_title,
             objectives=objectives,
-            content=(
-                f"# {lesson_title}\n\n"
-                f"*Content generation exceeded iteration limit. "
-                f"The agent may need more search iterations.*\n"
-            ),
+            content=f"# {lesson_title}\n\n*No relevant content found.*\n",
             source_chunks=[],
         )
 
-    # Extract final AI message as lesson content
-    messages = result.get("messages", [])
-    final_content = ""
-    for msg in reversed(messages):
-        if hasattr(msg, "content") and msg.content and getattr(msg, "type", "") == "ai":
-            # Skip messages that are just tool calls
-            if not (hasattr(msg, "tool_calls") and msg.tool_calls and not msg.content.strip()):
-                final_content = msg.content
-                break
+    # Step 3: Generate lesson content
+    llm = create_llm(settings, callbacks=callbacks)
+    chunks_text = "\n\n---\n\n".join(
+        f"[Source {i + 1}]\n{c}" for i, c in enumerate(formatted_chunks)
+    )
 
-    if not final_content:
-        final_content = f"# {lesson_title}\n\n*No content generated.*\n"
+    objectives_text = "\n".join(f"- {o}" for o in objectives) if objectives else "- (none)"
+    prompt = f"""{GENERATION_PROMPT}
+
+Lesson: {lesson_title}
+Module: {module_title}
+Course: {course_title}
+Objectives:
+{objectives_text}
+
+Source material:
+{chunks_text}"""
+
+    config = {"callbacks": callbacks} if callbacks else {}
+    response = await llm.ainvoke(prompt, config=config)
 
     return LessonContent(
         title=lesson_title,
         objectives=objectives,
-        content=final_content,
-        source_chunks=[],  # Agent manages retrieval internally
+        content=response.content,
+        source_chunks=[],
     )
 
 
