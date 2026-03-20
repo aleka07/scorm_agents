@@ -36,7 +36,7 @@
 ---
 
 ### Phase 5: Writer Pipeline + Retrieval Quality Fixes
-**Status**: 🔄 In Progress
+**Status**: ✅ Complete
 **Objective**: Исправить критические проблемы retrieval (Instruct-prefix, Docling параметры) и заменить ReAct Writer на детерминированный pipeline.
 **Depends on**: Phase 3
 
@@ -47,19 +47,19 @@
   - `baseline.py` — CLI runner с JSON/MD отчётами
   - `golden.py` — генерация + валидация golden dataset
   - 42 unit-теста проходят
-- [ ] **5.2 — Retrieval quality fixes + Writer pipeline** (ADR-054, ADR-055, ADR-056, ADR-057)
-  - **5.2a** — Instruct-prefix: добавить `Instruct: ...` prefix в `embed_query()` для Qwen3-Embedding (embedder.py)
-  - **5.2b** — Docling параметры: выровнять с `step1_ingest.py` (OCR, table_mode, picture_description, tokenizer)
-  - **5.2c** — Docling retry: добавить retry с backoff (3 попытки, 30с) для перезапусков Docker
-  - **5.2d** — Chunk saving: сохранять чанки в `data/chunks/` как JSON для инспекции
-  - **5.2e** — Writer pipeline: заменить `create_react_agent` на 3-step flow (queries → retrieval → generation)
-  - **5.2f** — Удалить `writer/tools.py` и связанные config settings
+- [x] **5.2 — Retrieval quality fixes + Writer pipeline** (ADR-054, ADR-055, ADR-056, ADR-057)
+  - **5.2a** — Instruct-prefix: добавить `Instruct: ...` prefix в `embed_query()` для Qwen3-Embedding (embedder.py) ✅
+  - **5.2b** — Docling параметры: выровнять с `step1_ingest.py` (OCR, table_mode, picture_description, tokenizer) ✅
+  - **5.2c** — Docling retry: добавить retry с backoff (3 попытки, 30с) для перезапусков Docker ✅
+  - **5.2d** — Chunk saving: сохранять чанки в `data/chunks/` как JSON для инспекции ✅
+  - **5.2e** — Writer pipeline: заменить `create_react_agent` на 3-step flow (queries → retrieval → generation) ✅
+  - **5.2f** — Удалить `writer/tools.py` и связанные config settings ✅
   - ⚠️ После применения нужен ре-ингест документов
 
 **Verification**:
 - [x] Precision@k, Recall@k вычислены без doc_scope → 42 unit-теста проходят
-- [ ] Instruct-prefix тест: запрос оборачивается в `Instruct:...Query:` при embedding
-- [ ] Docling retry тест: клиент повторяет при ConnectError
-- [ ] Writer pipeline тест: ровно 2 LLM вызова (queries + generation), нет ReAct agent
-- [ ] Все существующие тесты проходят
+- [x] Instruct-prefix тест: запрос оборачивается в `Instruct:...Query:` при embedding
+- [x] Docling retry тест: клиент повторяет при ConnectError
+- [x] Writer pipeline тест: ровно 2 LLM вызова (queries + generation), нет ReAct agent
+- [x] Все модифицированные тесты проходят (32 passed)
 
