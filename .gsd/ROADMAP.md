@@ -94,4 +94,19 @@
 - [x] Тест search_documents: `embed_queries()` вызывается с Instruct-prefix
 - [ ] Re-ingest `2512.24601v1.pdf` → chapters map имеет реальные заголовки (manual step)
 
+---
+
+### Phase 7: Chunk-Aware Chapter Intros
+**Status**: ⬜ Not Started
+**Objective**: Увеличить introductions для summarizer до ~2000 символов, используя целые чанки. Текущая логика останавливается ДО чанка, который превышает лимит — нужно включать его (inclusive threshold), чтобы LLM получала больше контекста для educational profile.
+**Depends on**: Phase 6
+
+**Tasks**:
+- [ ] **7.1 — Inclusive chunk threshold in `_extract_chapter_intros`**
+  - Изменить логику: добавлять чанки пока не превысим 2000, тот чанк который превысил — тоже берём, дальше стоп
+  - Тесты
+
+**Verification**:
+- [ ] Тест: чанки 700+600+800 → берутся все 3 (2100 > 2000, но третий включён)
+- [ ] Re-ingest и проверка quality summary
 
