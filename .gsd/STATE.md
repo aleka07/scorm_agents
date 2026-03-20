@@ -1,14 +1,14 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-20T14:59
-> **Current Phase**: 6 — Not Started
-> **Status**: Phase 6 added to roadmap
+> **Last Updated**: 2026-03-20T15:22
+> **Current Phase**: 6 — Planning Complete
+> **Status**: 2 execution plans created
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
 - **Phase**: 6 — Chapter Splitting Fix + Writer Pipeline Improvements
-- **Task**: Planning complete, ready for /plan 6
-- **Status**: Phase added to roadmap
+- **Task**: Planning complete
+- **Status**: 2 plans created, ready for /execute 6
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
@@ -75,14 +75,11 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 6 added to roadmap. 5 tasks planned:
-- 6.1: Chapter splitting fix (split_chunks_by_toc from chunk headings + native_toc)
-- 6.2: Deterministic queries (ADR-058) — replace LLM query generation with objectives-based queries
-- 6.3: Writer query attribution — show which query found each chunk in generation prompt
-- 6.4: Architect search_documents Instruct-prefix fix
-- 6.5: VLM picture description disabled ✅
+Phase 6 planned with 2 plans (both wave 1):
+- 6.1: `_chapters_from_chunks()` in pipeline.py + Architect Instruct-prefix fix (3 tasks)
+- 6.2: Deterministic queries (ADR-058) + query attribution (3 tasks)
+- 6.5: VLM picture description disabled ✅ (already done)
 
 ## Next Steps
-1. `/plan 6` — Create execution plans for Phase 6
-2. Execute Phase 6 tasks
-3. Re-ingest documents and verify improvements
+1. `/execute 6` — Execute Phase 6 plans
+2. Re-ingest documents and verify improvements
