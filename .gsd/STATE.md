@@ -1,14 +1,14 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-20T15:22
-> **Current Phase**: 6 — Planning Complete
-> **Status**: 2 execution plans created
+> **Last Updated**: 2026-03-20T15:36
+> **Current Phase**: 6 — Complete ✅
+> **Status**: All tasks verified, 8 new tests pass
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: 6 — Chapter Splitting Fix + Writer Pipeline Improvements
-- **Task**: Planning complete
-- **Status**: 2 plans created, ready for /execute 6
+- **Phase**: 6 — Chapter Splitting Fix + Writer Pipeline Improvements (completed)
+- **Task**: All tasks complete
+- **Status**: Verified
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
@@ -22,6 +22,8 @@
 - **5.1**: Embedding Instruct-Prefix + Docling Fixes (wave 1) ✅
 - **5.2**: Writer Pipeline + Cleanup (wave 1) ✅
 - **5.3**: Test Updates + New Tests (wave 2) ✅
+- **6.1**: Chapter Splitting Fix + Architect Instruct-Prefix (wave 1) ✅
+- **6.2**: Deterministic Queries + Query Attribution (wave 1) ✅
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -42,6 +44,10 @@
 - **FIXED**: Docling params misaligned with working `step1_ingest.py` → ADR-055 ✅
 - **FIXED**: Docling client has no retry (Docker restarts every 30min) → ADR-056 ✅
 - **FIXED**: ReAct Writer replaced with deterministic 3-step pipeline → ADR-057 ✅
+- **FIXED**: Chapter splitting uses chunk headings instead of markdown regex → BUG-2 ✅
+- **FIXED**: `_generate_queries` is deterministic (no LLM) → ADR-058 ✅
+- **FIXED**: Query attribution in Writer generation prompt ✅
+- **FIXED**: Architect `search_documents` uses `embed_queries()` with Instruct-prefix ✅
 
 ## Telegram Bot Config
 ```
@@ -75,11 +81,9 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 6 planned with 2 plans (both wave 1):
-- 6.1: `_chapters_from_chunks()` in pipeline.py + Architect Instruct-prefix fix (3 tasks)
-- 6.2: Deterministic queries (ADR-058) + query attribution (3 tasks)
-- 6.5: VLM picture description disabled ✅ (already done)
+Phase 6 executed: BUG-2 fix (_chapters_from_chunks), deterministic queries (ADR-058),
+query attribution, architect Instruct-prefix fix. 8 new tests, all pass.
 
 ## Next Steps
-1. `/execute 6` — Execute Phase 6 plans
-2. Re-ingest documents and verify improvements
+1. Re-ingest documents to verify chapter headings in practice
+2. Consider next milestone or phase

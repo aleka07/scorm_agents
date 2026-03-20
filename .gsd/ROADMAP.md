@@ -66,33 +66,32 @@
 ---
 
 ### Phase 6: Chapter Splitting Fix + Writer Pipeline Improvements
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Исправить BUG-2 (chapters = "Part 1, Part 2" вместо заголовков), убрать лишний LLM call в Writer (deterministic queries от objectives), починить Instruct-prefix в Architect search, добавить query attribution.
 **Depends on**: Phase 5
 
 **Tasks**:
-- [ ] **6.1 — Chapter splitting via TOC + chunk headings**
-  - Новая функция `split_chunks_by_toc()` в `chapter_extractor.py`
-  - Группировка чанков по `headings[0]` с привязкой к `native_toc`
-  - Обновить `pipeline.py` для использования нового подхода
-- [ ] **6.2 — Deterministic queries from objectives (ADR-058)**
-  - Убрать LLM call в `_generate_queries()` — заменить на детерминистический подход
-  - queries = `[lesson_title]` + `[каждый objective]` + `[title + heading]` для `relevant_headings`
+- [x] **6.1 — Chapter splitting via TOC + chunk headings** ✅
+  - `_chapters_from_chunks()` в `pipeline.py` — группировка по `headings[0]`
+  - Fallback на `split_markdown_by_chapters()` если нет headings
+  - 3 call sites заменены
+- [x] **6.2 — Deterministic queries from objectives (ADR-058)** ✅
+  - `_generate_queries()` стала sync, без LLM
+  - queries = `[lesson_title]` + `[каждый objective]` + `[title + heading]`
   - Экономия 1 LLM вызова × N уроков
-- [ ] **6.3 — Writer query attribution**
-  - Трекинг query → chunk в `_retrieve_and_rerank()`
+- [x] **6.3 — Writer query attribution** ✅
+  - `_retrieve_and_rerank()` возвращает `list[tuple[str, str]]`
   - `[Source N] (retrieved by: "query")` в промпте генерации
-- [ ] **6.4 — Architect search_documents Instruct-prefix fix**
-  - `search_documents()` в `architect/tools.py` использует `aembed_query()` без Instruct-prefix
-  - Заменить на `embed_queries()` из `clients/embeddings.py`
-- [ ] **6.5 — Disable VLM picture description** ✅
+- [x] **6.4 — Architect search_documents Instruct-prefix fix** ✅
+  - `search_documents()` использует `embed_queries()` с Instruct-prefix
+- [x] **6.5 — Disable VLM picture description** ✅
   - `convert_do_picture_description: false` в `docling_client.py`
 
 **Verification**:
-- [ ] Тесты chapter splitting: чанки с TOC → named chapters (не "Part N")
-- [ ] Тест deterministic queries: queries собраны из title + objectives без LLM
-- [ ] Тест query attribution: каждый Source в промпте содержит query info
-- [ ] Тест search_documents: embedding query использует Instruct-prefix
-- [ ] Re-ingest `2512.24601v1.pdf` → chapters map имеет реальные заголовки
+- [x] Тесты chapter splitting: 3 теста pass (group by heading, fallback, order)
+- [x] Тест deterministic queries: 2 теста pass (objectives, headings)
+- [x] Тест query attribution: prompt содержит `retrieved by:` для каждого source
+- [x] Тест search_documents: `embed_queries()` вызывается с Instruct-prefix
+- [ ] Re-ingest `2512.24601v1.pdf` → chapters map имеет реальные заголовки (manual step)
 
 
