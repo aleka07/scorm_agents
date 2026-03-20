@@ -428,3 +428,36 @@ Also: `get_document_toc` falls back to `chapters` map when `native_toc` is empty
 **Context**: 7A (Architect fix) and 7B (ReAct Writer) are independent but 7A is lower risk.
 **Decision**: Execute 7A first, verify improvement, then execute 7B. Quality checkpoint between the two.
 **Rationale**: Isolates changes for easier debugging. 7A may already improve overall quality enough to adjust 7B scope.
+
+---
+
+## Phase 5 Discussion Decisions (2026-03-20)
+
+### ADR-054: Instruct-Prefix for Query Embeddings
+**Date**: 2026-03-20
+**Status**: Accepted (critical fix)
+**Context**: Qwen3-Embedding-8B is an asymmetric retrieval model — documents are embedded without prefix, but queries MUST use `Instruct: Given a user question, retrieve relevant document passages that answer it\nQuery:{query}`. User's standalone `step2_search.py` correctly applies this prefix and retrieval works well. However, LangChain's `OpenAIEmbeddings.embed_query()` simply calls `embed_documents()` internally — **no prefix is added**. Source code inspection confirmed: `embed_query(text)` → `embed_documents([text])[0]`. Additionally, `writer/agent.py:_retrieve_and_rerank()` called `aembed_documents()` for queries (L132), compounding the issue.
+**Decision**: Add Instruct-prefix to `embed_query()` in `embedder.py`. Use `aembed_documents([formatted_query])` directly with the prefix, bypassing LangChain's `aembed_query()`. Constant `QUERY_INSTRUCT_PREFIX` defined in the module.
+**Rationale**: Without the prefix, query and document embeddings are in misaligned semantic spaces — cosine similarity scores are degraded, leading to irrelevant chunks. This is likely the root cause of the "chunks not on topic" issues the user observed.
+
+### ADR-055: Docling Serve Parameter Alignment with step1_ingest.py
+**Date**: 2026-03-20
+**Status**: Accepted
+**Context**: User's `step1_ingest.py` passes 5 additional parameters to Docling Serve that the main pipeline (`docling_client.py`) omits: `convert_pipeline=standard`, `convert_image_export_mode=placeholder`, `convert_do_ocr=true`, `convert_table_mode=accurate`, `convert_do_picture_description=true`, `chunking_tokenizer=Qwen/Qwen3-Embedding-0.6B`. User confirmed `step1_ingest.py` produces good quality chunks.
+**Decision**: Add all 5 parameters to `DoclingServeClient._submit_task()`. Note: `chunking_tokenizer` uses the smaller `Qwen3-Embedding-0.6B` tokenizer (same vocabulary as 8B, faster on server side). `convert_table_mode=accurate` uses transformer-based table detection.
+**Rationale**: Match the proven configuration. ADR-017 already specified using Qwen tokenizer but the lighter 0.6B variant is correct for Docling Serve (only needs tokenizer, not full model).
+
+### ADR-056: Docling Serve Retry with Backoff (30min Restart Tolerance)
+**Date**: 2026-03-20
+**Status**: Accepted
+**Context**: Docling Docker container restarts every ~30 minutes. Current `DoclingServeClient` has no retry logic — any request during restart fails fatally. Health check is also single-attempt.
+**Decision**: Add retry logic to `convert_and_chunk()` (3 attempts, 30s delay) and `health_check()` (3 attempts, 10s delay). Catch `httpx.ConnectError`, `httpx.ReadTimeout`, and `DoclingServeError`. New config settings: `docling_max_retries=3`, `docling_retry_delay=30.0`.
+**Rationale**: 30s retry delay aligns with typical Docker restart time. 3 attempts covers a full restart cycle. Settings are configurable via env vars for different deployment scenarios.
+
+### ADR-057: ReAct Writer → Deterministic 3-Step Pipeline
+**Date**: 2026-03-20
+**Status**: Accepted (supersedes ADR-052 ReAct Writer)
+**Context**: ADR-052 introduced a full ReAct Writer Agent with tools (`search_chunks`, `get_chapter_text`, `list_available_chapters`). In practice: (1) unpredictable number of LLM calls (5-15 per lesson), (2) `GraphRecursionError` on complex lessons, (3) tools like `get_chapter_text` depend on fragile JSON summaries. Meanwhile, `_generate_queries()` and `_retrieve_and_rerank()` already exist in `writer/agent.py` but are **unused** by the ReAct agent.
+**Decision**: Replace `create_react_agent` with a deterministic 3-step pipeline: (1) `_generate_queries()` → 3-5 search queries via LLM, (2) `_retrieve_and_rerank()` → multi-query retrieval + cosine ranking → top-10 chunks, (3) `LLM.ainvoke()` → lesson generation from chunks. Delete `writer/tools.py` entirely. Remove `writer_recursion_limit` and `writer_max_chapters_per_doc` from Settings.
+**Rationale**: Exactly 2 LLM calls per lesson (query generation + content writing) vs 5-15. Deterministic behavior, no recursion errors. The existing helper functions are already tested and proven.
+

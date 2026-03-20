@@ -7,6 +7,33 @@ from langchain_openai import OpenAIEmbeddings
 from scorm_agents.config import Settings
 
 
+QUERY_INSTRUCT_PREFIX = (
+    "Instruct: Given a user question, retrieve relevant document passages that answer it\n"
+    "Query: "
+)
+"""Prefix required by Qwen3-Embedding for asymmetric retrieval (ADR-054)."""
+
+
+async def embed_queries(
+    embeddings: OpenAIEmbeddings, queries: list[str]
+) -> list[list[float]]:
+    """Embed search queries with the Instruct-prefix for Qwen3-Embedding.
+
+    Uses ``aembed_documents()`` (not ``aembed_query()``) so the prefix
+    is included verbatim — LangChain's ``embed_query`` does not support
+    prefix injection.
+
+    Args:
+        embeddings: Configured OpenAIEmbeddings instance.
+        queries: Raw query strings.
+
+    Returns:
+        List of embedding vectors, one per query.
+    """
+    formatted = [f"{QUERY_INSTRUCT_PREFIX}{q}" for q in queries]
+    return await embeddings.aembed_documents(formatted)
+
+
 def create_embeddings(
     settings: Settings,
     callbacks: list | None = None,

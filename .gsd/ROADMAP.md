@@ -35,9 +35,9 @@
 
 ---
 
-### Phase 5: Writer Simplification & Honest Baseline
-**Status**: ⬜ Not Started
-**Objective**: Упростить Writer agent и получить честные Precision@k / Recall@k для публикации.
+### Phase 5: Writer Pipeline + Retrieval Quality Fixes
+**Status**: 🔄 In Progress
+**Objective**: Исправить критические проблемы retrieval (Instruct-prefix, Docling параметры) и заменить ReAct Writer на детерминированный pipeline.
 **Depends on**: Phase 3
 
 **Tasks**:
@@ -47,18 +47,19 @@
   - `baseline.py` — CLI runner с JSON/MD отчётами
   - `golden.py` — генерация + валидация golden dataset
   - 42 unit-теста проходят
-- [ ] **5.2 — Writer: заменить ReAct agent на retrieve-then-generate**
-  - Убрать `create_react_agent` из `writer/agent.py`
-  - Новый flow: (1) сгенерировать 3-5 запросов через LLM, (2) выполнить retrieval 1-2 раунда, (3) передать контекст в LLM для генерации урока
-  - Максимум 2-3 RAG вызова на урок, не полный автономный агент
-  - Сохранить `search_chunks` как функцию (не tool), убрать `get_chapter_text` и `list_available_chapters`
-- [ ] **5.3 — Baseline с честными метриками**
-  - Прогнать `uv run python -m scorm_agents.evaluation.baseline` на полном корпусе
-  - Зафиксировать Precision@5, Recall@10 как baseline для публикации
-  - Сравнить с doc_scope метриками (`--doc-scope`) для analysis section
+- [ ] **5.2 — Retrieval quality fixes + Writer pipeline** (ADR-054, ADR-055, ADR-056, ADR-057)
+  - **5.2a** — Instruct-prefix: добавить `Instruct: ...` prefix в `embed_query()` для Qwen3-Embedding (embedder.py)
+  - **5.2b** — Docling параметры: выровнять с `step1_ingest.py` (OCR, table_mode, picture_description, tokenizer)
+  - **5.2c** — Docling retry: добавить retry с backoff (3 попытки, 30с) для перезапусков Docker
+  - **5.2d** — Chunk saving: сохранять чанки в `data/chunks/` как JSON для инспекции
+  - **5.2e** — Writer pipeline: заменить `create_react_agent` на 3-step flow (queries → retrieval → generation)
+  - **5.2f** — Удалить `writer/tools.py` и связанные config settings
+  - ⚠️ После применения нужен ре-ингест документов
 
 **Verification**:
 - [x] Precision@k, Recall@k вычислены без doc_scope → 42 unit-теста проходят
-- [ ] Writer генерирует уроки за ≤3 RAG вызова (нет бесконечных циклов)
+- [ ] Instruct-prefix тест: запрос оборачивается в `Instruct:...Query:` при embedding
+- [ ] Docling retry тест: клиент повторяет при ConnectError
+- [ ] Writer pipeline тест: ровно 2 LLM вызова (queries + generation), нет ReAct agent
 - [ ] Все существующие тесты проходят
 
