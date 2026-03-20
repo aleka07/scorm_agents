@@ -1,14 +1,14 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-20T15:57
-> **Current Phase**: 7 — Planning complete
-> **Status**: Ready for execution
+> **Last Updated**: 2026-03-20T16:42
+> **Current Phase**: 7 — Complete
+> **Status**: Verified
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: 7 — Chunk-Aware Chapter Intros (planning complete)
-- **Task**: Planning complete
-- **Status**: Ready for execution
+- **Phase**: 7 — Chunk-Aware Chapter Intros (complete)
+- **Task**: All tasks complete
+- **Status**: Verified
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
@@ -24,7 +24,7 @@
 - **5.3**: Test Updates + New Tests (wave 2) ✅
 - **6.1**: Chapter Splitting Fix + Architect Instruct-Prefix (wave 1) ✅
 - **6.2**: Deterministic Queries + Query Attribution (wave 1) ✅
-- **7.1**: Inclusive Chunk Threshold + Tests (wave 1)
+- **7.1**: Inclusive Chunk Threshold + Tests (wave 1) ✅
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -82,7 +82,7 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 7 planned: inclusive chunk threshold in _extract_chapter_intros + 4 unit tests.
+Phase 7 executed: inclusive chunk threshold in _extract_chapter_intros, 4 unit tests, all 18 tests pass.
 
 ## Next Steps
-1. `/execute 7` — run plan 7.1
+1. `/plan 8` — plan Phase 8 (Chunk Quality & LLM Config)

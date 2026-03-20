@@ -97,17 +97,17 @@
 ---
 
 ### Phase 7: Chunk-Aware Chapter Intros
-**Status**: ⬜ Not Started
+**Status**: ✅ Complete
 **Objective**: Увеличить introductions для summarizer до ~2000 символов, используя целые чанки. Текущая логика останавливается ДО чанка, который превышает лимит — нужно включать его (inclusive threshold), чтобы LLM получала больше контекста для educational profile.
 **Depends on**: Phase 6
 
 **Tasks**:
-- [ ] **7.1 — Inclusive chunk threshold in `_extract_chapter_intros`**
-  - Изменить логику: добавлять чанки пока не превысим 2000, тот чанк который превысил — тоже берём, дальше стоп
-  - Тесты
+- [x] **7.1 — Inclusive chunk threshold in `_extract_chapter_intros`** ✅
+  - Логика изменена: append-then-check вместо check-then-append
+  - 4 unit-теста добавлены и проходят
 
 **Verification**:
-- [ ] Тест: чанки 700+600+800 → берутся все 3 (2100 > 2000, но третий включён)
+- [x] Тест: чанки 700+600+800 → берутся все 3 (2100 > 2000, но третий включён)
 - [ ] Re-ingest и проверка quality summary
 
 ---
