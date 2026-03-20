@@ -7,6 +7,10 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_openai import ChatOpenAI
+from pydantic import BaseModel, Field
+
 from scorm_agents.clients import create_embeddings, create_llm
 from scorm_agents.config import Settings
 from scorm_agents.ingestion.chapter_extractor import (
@@ -25,10 +29,23 @@ from scorm_agents.ingestion.converter import (
 from scorm_agents.ingestion.docling_client import DoclingServeClient
 from scorm_agents.ingestion.embedder import embed_chunks
 from scorm_agents.ingestion.store import VectorStore
-from scorm_agents.ingestion.summarizer import EducationalProfile, summarize_document
+from scorm_agents.ingestion.summarizer import (
+    SKIP_HEADINGS,
+    EducationalProfile,
+    summarize_document,
+)
 from scorm_agents.progress import ProgressCallback, StageType, create_stage_tracker
 
 logger = logging.getLogger(__name__)
+
+
+class HeadingClassification(BaseModel):
+    """LLM classification of non-educational headings."""
+
+    skip_headings: list[str] = Field(
+        default_factory=list,
+        description="Headings that do NOT contain educational content",
+    )
 
 
 @dataclass
@@ -91,6 +108,58 @@ def _save_chunks(
     with open(chunks_file, "w", encoding="utf-8") as f:
         json.dump(serialized, f, ensure_ascii=False, indent=2)
     logger.info("Saved %d chunks to %s", len(serialized), chunks_file)
+
+
+async def _classify_headings(
+    llm: ChatOpenAI,
+    chunks: list[DocumentChunk],
+    callbacks: list | None = None,
+) -> set[str]:
+    """Classify document headings via LLM to identify non-educational ones.
+
+    Makes a single LLM call with all unique headings from the document.
+    Returns a merged set of LLM-identified + hardcoded SKIP_HEADINGS.
+    Falls back to hardcoded SKIP_HEADINGS only on any error.
+    """
+    # Extract unique top-level headings
+    unique_headings = sorted(
+        {c.headings[0] for c in chunks if c.headings}
+    )
+    if not unique_headings:
+        return set(SKIP_HEADINGS)
+
+    config = {"callbacks": callbacks} if callbacks else {}
+    headings_list = "\n".join(f"- {h}" for h in unique_headings)
+
+    prompt = (
+        "You are given a list of section headings from an academic/educational document.\n"
+        "Identify which headings do NOT contain educational content "
+        "(e.g. References, Bibliography, Acknowledgements, Author Bio, Index, "
+        "Table of Contents, Appendix with only citations).\n\n"
+        f"Headings:\n{headings_list}\n\n"
+        "Return ONLY the non-educational headings. If all headings are educational, "
+        "return an empty list."
+    )
+
+    try:
+        structured_llm = llm.with_structured_output(
+            HeadingClassification, method="json_schema"
+        )
+        result = await structured_llm.ainvoke(
+            [HumanMessage(content=prompt)], config=config
+        )
+        llm_skip = set(result.skip_headings) if result.skip_headings else set()
+    except Exception as exc:
+        logger.warning(
+            "Structured heading classification failed (%s), using hardcoded only", exc
+        )
+        llm_skip = set()
+
+    # Merge with hardcoded SKIP_HEADINGS (case-sensitive from LLM, lowercase from hardcoded)
+    merged = llm_skip | set(SKIP_HEADINGS)
+    logger.info("Heading classifier: skip %d headings (LLM: %d, hardcoded: %d)",
+                len(merged), len(llm_skip), len(SKIP_HEADINGS))
+    return merged
 
 
 async def ingest_documents(
@@ -255,6 +324,31 @@ async def ingest_documents(
 
     tracker.update(f"New: {len(all_chunks)} chunks from {len(new_files)} documents")
 
+    # 4b. Filter non-educational chunks via LLM heading classifier
+    llm = create_llm(settings, callbacks=callbacks)
+    tracker.update("🔍 Classifying headings to filter non-educational chunks...")
+    doc_skip_headings: dict[str, set[str]] = {}
+    for doc_id, (doc_name, toc_entries, chapters, doc_chunks) in doc_extractions.items():
+        skip = await _classify_headings(llm, doc_chunks, callbacks)
+        doc_skip_headings[doc_id] = skip
+        if skip:
+            before = len(doc_chunks)
+            doc_chunks = [
+                c for c in doc_chunks
+                if not (c.headings and (
+                    c.headings[0] in skip or c.headings[0].strip().lower() in skip
+                ))
+            ]
+            doc_extractions[doc_id] = (doc_name, toc_entries, chapters, doc_chunks)
+            logger.info(
+                "Filtered %d/%d chunks for %s (skip headings: %s)",
+                before - len(doc_chunks), before, doc_name, skip,
+            )
+    # Rebuild all_chunks after filtering
+    all_chunks = []
+    for _, (_, _, _, dc) in doc_extractions.items():
+        all_chunks.extend(dc)
+
     # 5. Embed
     tracker.update(f"🔢 Embedding {len(all_chunks)} chunks...")
     embeddings_client = create_embeddings(settings, callbacks=callbacks)
@@ -280,13 +374,13 @@ async def ingest_documents(
 
     # 7. Summarize new docs (educational profile — one LLM call each)
     tracker.update("📝 Generating educational profiles...")
-    llm = create_llm(settings, callbacks=callbacks)
     summary_tasks = [
         summarize_document(
             llm, doc_id, doc_name, toc_entries, chapters,
             doc_chunks, summaries_dir,
             concurrency=settings.summarize_concurrency,
             callbacks=callbacks,
+            skip_headings=doc_skip_headings.get(doc_id),
         )
         for doc_id, (doc_name, toc_entries, chapters, doc_chunks) in doc_extractions.items()
     ]

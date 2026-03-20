@@ -248,6 +248,7 @@ async def summarize_document(
     summaries_dir: Path,
     concurrency: int = 10,
     callbacks: list | None = None,
+    skip_headings: set[str] | None = None,
 ) -> EducationalProfile:
     """Produce an EducationalProfile via single-shot Hybrid B+C summarization.
 
@@ -269,6 +270,7 @@ async def summarize_document(
         summaries_dir: Base directory for summaries.
         concurrency: Unused — kept for API compatibility.
         callbacks: Optional LangChain callbacks.
+        skip_headings: Optional set of headings classified as non-educational.
     """
     config = {"callbacks": callbacks} if callbacks else {}
 
@@ -295,6 +297,10 @@ async def summarize_document(
 
     # 5. Parse response
     educational_summary = _parse_json_response(response.content)
+
+    # Store skip_headings in profile for inspection
+    if skip_headings:
+        educational_summary["skip_headings"] = sorted(skip_headings)
 
     # 6. Save chapters to disk
     chapters_map = _save_chapters_to_disk(doc_id, chapters, summaries_dir)

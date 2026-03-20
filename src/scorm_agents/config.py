@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     llm_model: str = "Qwen3.5-122B-A10B-NVFP4"
     llm_api_key: str = "EMPTY"
     llm_temperature: float = 0.3
-    llm_max_tokens: int = 8192
+    llm_max_tokens: int = 16384
     llm_enable_thinking: bool = False  # ADR-010
     llm_timeout: float = 18000.0  # seconds — 30 min, pipeline generation can be very long
 
