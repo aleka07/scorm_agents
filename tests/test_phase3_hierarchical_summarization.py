@@ -19,8 +19,10 @@ import pytest
 from scorm_agents.ingestion.chapter_extractor import Chapter, TocEntry
 from scorm_agents.ingestion.chunker import DocumentChunk
 from scorm_agents.ingestion.summarizer import (
+    CHAPTER_INTRO_MAX_CHARS,
     EducationalProfile,
     HeadingSummary,
+    _extract_chapter_intros,
     _group_chunks_by_heading,
     _map_heading_summaries,
     _reduce_to_profile,
@@ -409,3 +411,71 @@ class TestPipelineIntegration:
         assert isinstance(passed_chunks, list)
         assert len(passed_chunks) == 1
         assert passed_chunks[0].text == "chunk-text"
+
+
+# ────────────────────────────────────────────────────────────────────
+# 6. TestExtractChapterIntros
+# ────────────────────────────────────────────────────────────────────
+
+
+class TestExtractChapterIntros:
+    """Unit tests for _extract_chapter_intros() inclusive threshold logic."""
+
+    def test_inclusive_threshold(self):
+        """3 chunks of 700+600+800 chars → all 3 included (total 2100 > 2000)."""
+        chunks = [
+            _make_chunk("A" * 700, ["Ch1"], 0),
+            _make_chunk("B" * 600, ["Ch1"], 1),
+            _make_chunk("C" * 800, ["Ch1"], 2),
+        ]
+        chapters = [Chapter(title="Ch1", content="# Ch1\n\nSome content.")]
+
+        intros = _extract_chapter_intros(chapters, chunks)
+
+        assert len(intros) == 1
+        title, text = intros[0]
+        assert title == "Ch1"
+        # All 3 chunks included: 700 < 2000, 1300 < 2000, 2100 >= 2000 → stop
+        assert "A" * 700 in text
+        assert "B" * 600 in text
+        assert "C" * 800 in text
+
+    def test_single_chunk_over_limit(self):
+        """1 chunk of 3000 chars → included (always at least 1)."""
+        chunks = [
+            _make_chunk("X" * 3000, ["Big"], 0),
+        ]
+        chapters = [Chapter(title="Big", content="# Big\n\nContent.")]
+
+        intros = _extract_chapter_intros(chapters, chunks)
+
+        assert len(intros) == 1
+        _, text = intros[0]
+        assert len(text) == 3000
+
+    def test_stops_after_exceeding(self):
+        """5 chunks of 500 each → 4 included (2000 >= 2000), 5th excluded."""
+        chunks = [
+            _make_chunk("W" * 500, ["Multi"], i) for i in range(5)
+        ]
+        chapters = [Chapter(title="Multi", content="# Multi\n\nContent.")]
+
+        intros = _extract_chapter_intros(chapters, chunks)
+
+        assert len(intros) == 1
+        _, text = intros[0]
+        # 500+500+500+500 = 2000 >= 2000 → stop at 4th
+        # Each chunk is joined with "\n\n", so 4 chunks = 4*500 + 3*2 = 2006 total text length
+        parts = text.split("\n\n")
+        assert len(parts) == 4
+
+    def test_fallback_no_chunks(self):
+        """Chapter with content but no matching chunks → character-based slicing."""
+        body = "S" * 3000
+        chapters = [Chapter(title="Orphan", content=f"# Orphan\n\n{body}")]
+        # No chunks provided
+        intros = _extract_chapter_intros(chapters, chunks=None)
+
+        assert len(intros) == 1
+        _, text = intros[0]
+        assert len(text) <= CHAPTER_INTRO_MAX_CHARS

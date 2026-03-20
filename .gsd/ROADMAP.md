@@ -128,9 +128,7 @@
   - Добавить `convert_do_formula_enrichment: true` в `_submit_task()` в `docling_client.py`
   - PUA-символы (\uf06d, \uf028) заменяются LaTeX формулами
 - [ ] **8.3 — LLM max_tokens + thinking mode**
-  - `llm_max_tokens`: 8192 → 64000
-  - `llm_enable_thinking`: false → true
-  - Обновить config.py defaults
+  - `llm_max_tokens`: 8192 → 16384
 
 **Verification**:
 - [ ] Тест: heading classifier возвращает JSON с skip_headings для References/Bibliography

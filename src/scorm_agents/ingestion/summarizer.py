@@ -25,8 +25,8 @@ from scorm_agents.ingestion.chunker import DocumentChunk
 
 logger = logging.getLogger(__name__)
 
-# Max chars to extract from each chapter intro (kept for fallback helpers)
-CHAPTER_INTRO_MAX_CHARS = 500
+# Max chars for chapter intros — include whole chunks up to this limit
+CHAPTER_INTRO_MAX_CHARS = 2000
 
 # Headings to skip during grouping (bibliography, references, ToC)
 SKIP_HEADINGS: set[str] = {
@@ -265,7 +265,7 @@ async def summarize_document(
         doc_name: Original filename.
         toc_entries: Native TOC from DoclingDocument heading nodes.
         chapters: Chapter list from chapter splitter.
-        chunks: Document chunks with heading metadata (unused — kept for API compat).
+        chunks: Document chunks with heading metadata (used for chunk-aware intros).
         summaries_dir: Base directory for summaries.
         concurrency: Unused — kept for API compatibility.
         callbacks: Optional LangChain callbacks.
@@ -275,8 +275,8 @@ async def summarize_document(
     # 1. Format TOC
     toc_text = _format_toc(toc_entries)
 
-    # 2. Extract chapter intros
-    chapter_intros = _extract_chapter_intros(chapters)
+    # 2. Extract chapter intros (chunk-aware: whole chunks up to 2000 chars)
+    chapter_intros = _extract_chapter_intros(chapters, chunks)
 
     # 3. Build user prompt
     user_prompt = _build_user_prompt(doc_name, toc_text, chapter_intros)
@@ -343,20 +343,51 @@ def _format_toc(entries: list[TocEntry]) -> str:
     return "\n".join(lines)
 
 
-def _extract_chapter_intros(chapters: list[Chapter]) -> list[tuple[str, str]]:
-    """Extract first ~500 chars from each chapter as intro."""
+def _extract_chapter_intros(
+    chapters: list[Chapter],
+    chunks: list[DocumentChunk] | None = None,
+) -> list[tuple[str, str]]:
+    """Extract chapter intros using whole chunks up to CHAPTER_INTRO_MAX_CHARS.
+
+    Groups chunks by headings[0] to match chapter titles, then includes
+    complete chunks until the cumulative length reaches the char limit
+    (inclusive — the chunk that crosses the threshold is included).
+
+    Falls back to character-based slicing if no chunks are provided.
+    """
+    # Build heading -> [chunk_texts] mapping from chunks
+    heading_chunks: dict[str, list[str]] = {}
+    if chunks:
+        for chunk in chunks:
+            heading = chunk.headings[0] if chunk.headings else None
+            if heading:
+                heading_chunks.setdefault(heading, []).append(chunk.text)
+
     intros = []
     for chapter in chapters:
-        content = chapter.content
-        lines = content.split("\n", 1)
-        body = lines[1].strip() if len(lines) > 1 else content.strip()
+        chunk_texts = heading_chunks.get(chapter.title)
 
-        intro = body[:CHAPTER_INTRO_MAX_CHARS]
-        last_period = intro.rfind(".")
-        if last_period > CHAPTER_INTRO_MAX_CHARS // 2:
-            intro = intro[: last_period + 1]
+        if chunk_texts:
+            # Chunk-aware: include whole chunks up to limit
+            selected: list[str] = []
+            total_chars = 0
+            for ct in chunk_texts:
+                selected.append(ct)
+                total_chars += len(ct)
+                if total_chars >= CHAPTER_INTRO_MAX_CHARS:
+                    break
+            intros.append((chapter.title, "\n\n".join(selected)))
+        else:
+            # Fallback: character-based slicing (no matching chunks)
+            content = chapter.content
+            lines = content.split("\n", 1)
+            body = lines[1].strip() if len(lines) > 1 else content.strip()
+            intro = body[:CHAPTER_INTRO_MAX_CHARS]
+            last_period = intro.rfind(".")
+            if last_period > CHAPTER_INTRO_MAX_CHARS // 2:
+                intro = intro[: last_period + 1]
+            intros.append((chapter.title, intro))
 
-        intros.append((chapter.title, intro))
     return intros
 
 
