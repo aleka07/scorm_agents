@@ -121,7 +121,11 @@ async def ingest_documents(
     use_remote = False
     if settings.docling_serve_url:
         try:
-            async with DoclingServeClient(settings.docling_serve_url) as client:
+            async with DoclingServeClient(
+                settings.docling_serve_url,
+                max_retries=settings.docling_max_retries,
+                retry_delay=settings.docling_retry_delay,
+            ) as client:
                 healthy = await client.health_check()
             if healthy:
                 use_remote = True
@@ -136,7 +140,11 @@ async def ingest_documents(
 
     if use_remote:
         # GPU-accelerated path (natively async, no to_thread needed)
-        async with DoclingServeClient(settings.docling_serve_url) as client:
+        async with DoclingServeClient(
+            settings.docling_serve_url,
+            max_retries=settings.docling_max_retries,
+            retry_delay=settings.docling_retry_delay,
+        ) as client:
             for file_path in new_files:
                 doc_name = file_path.name
                 doc_id = file_path.stem

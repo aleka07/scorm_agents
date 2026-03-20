@@ -62,6 +62,8 @@ class Settings(BaseSettings):
 
     # Docling Serve (GPU-accelerated, optional — empty = use local Docling)
     docling_serve_url: str = ""
+    docling_max_retries: int = 3              # ADR-056 — retry on Docker restart
+    docling_retry_delay: float = 30.0         # seconds between retries
 
     # Course defaults
     default_mastery_score: int = 70

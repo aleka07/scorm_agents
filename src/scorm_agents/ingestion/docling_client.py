@@ -8,6 +8,7 @@ Uses the async endpoint flow to bypass the 120s sync timeout:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,8 +48,16 @@ class DoclingServeClient:
                 doc_json = result.docling_document
     """
 
-    def __init__(self, base_url: str, timeout: float = 600.0) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        timeout: float = 600.0,
+        max_retries: int = 3,
+        retry_delay: float = 30.0,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
+        self._max_retries = max_retries
+        self._retry_delay = retry_delay
         self._client = httpx.AsyncClient(base_url=self.base_url, timeout=timeout)
 
     async def __aenter__(self) -> DoclingServeClient:
@@ -60,13 +69,20 @@ class DoclingServeClient:
     # ── Health ────────────────────────────────────────────────────────
 
     async def health_check(self) -> bool:
-        """Return True if Docling Serve is healthy, False on any error."""
-        try:
-            resp = await self._client.get("/health", timeout=10.0)
-            data = resp.json()
-            return data.get("status") == "ok"
-        except Exception:
-            return False
+        """Return True if Docling Serve is healthy, False on any error.
+
+        Retries up to 3 times with 10s delay between attempts.
+        """
+        for attempt in range(3):
+            try:
+                resp = await self._client.get("/health", timeout=10.0)
+                data = resp.json()
+                if data.get("status") == "ok":
+                    return True
+            except Exception:
+                if attempt < 2:
+                    await asyncio.sleep(10)
+        return False
 
     # ── Convert + Chunk (async flow) ─────────────────────────────────
 
@@ -81,12 +97,27 @@ class DoclingServeClient:
         Uses the async endpoint to avoid the 120s sync timeout limit.
         Returns a ConversionResult with both chunks and the full DoclingDocument JSON.
         """
-        task_id = await self._submit_task(file_path, max_tokens, merge_peers)
-        logger.info("Docling Serve task submitted: %s for %s", task_id, file_path.name)
-
-        await self._poll_until_done(task_id)
-
-        return await self._fetch_result(task_id, file_path)
+        last_error: Exception | None = None
+        for attempt in range(1, self._max_retries + 1):
+            try:
+                task_id = await self._submit_task(file_path, max_tokens, merge_peers)
+                logger.info(
+                    "Docling Serve task submitted: %s for %s", task_id, file_path.name
+                )
+                await self._poll_until_done(task_id)
+                return await self._fetch_result(task_id, file_path)
+            except (httpx.ConnectError, httpx.ReadTimeout, DoclingServeError) as e:
+                last_error = e
+                if attempt < self._max_retries:
+                    logger.warning(
+                        "Docling attempt %d/%d failed (%s), retrying in %ds...",
+                        attempt,
+                        self._max_retries,
+                        e,
+                        self._retry_delay,
+                    )
+                    await asyncio.sleep(self._retry_delay)
+        raise last_error  # type: ignore[misc]
 
     # ── Private helpers ──────────────────────────────────────────────
 
