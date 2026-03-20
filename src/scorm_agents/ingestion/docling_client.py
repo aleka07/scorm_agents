@@ -100,6 +100,12 @@ class DoclingServeClient:
                 files={"files": (file_path.name, f, "application/octet-stream")},
                 data={
                     "include_converted_doc": "true",
+                    "convert_pipeline": "standard",
+                    "convert_image_export_mode": "placeholder",
+                    "convert_do_ocr": "true",
+                    "convert_table_mode": "accurate",
+                    "convert_do_picture_description": "true",
+                    "chunking_tokenizer": "Qwen/Qwen3-Embedding-0.6B",
                     "chunking_max_tokens": str(max_tokens),
                     "chunking_merge_peers": str(merge_peers).lower(),
                 },
