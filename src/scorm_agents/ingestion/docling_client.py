@@ -135,7 +135,7 @@ class DoclingServeClient:
                     "convert_image_export_mode": "placeholder",
                     "convert_do_ocr": "true",
                     "convert_table_mode": "accurate",
-                    "convert_do_picture_description": "true",
+                    "convert_do_picture_description": "false",
                     "chunking_tokenizer": "Qwen/Qwen3-Embedding-0.6B",
                     "chunking_max_tokens": str(max_tokens),
                     "chunking_merge_peers": str(merge_peers).lower(),

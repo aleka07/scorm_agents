@@ -1,14 +1,14 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-20T12:50
-> **Current Phase**: 5 — Complete
-> **Status**: Phase 5 executed and verified
+> **Last Updated**: 2026-03-20T14:59
+> **Current Phase**: 6 — Not Started
+> **Status**: Phase 6 added to roadmap
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: 5 — Writer Pipeline + Retrieval Quality Fixes
-- **Task**: All tasks complete
-- **Status**: Verified — 32 tests pass
+- **Phase**: 6 — Chapter Splitting Fix + Writer Pipeline Improvements
+- **Task**: Planning complete, ready for /plan 6
+- **Status**: Phase added to roadmap
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
@@ -75,12 +75,14 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 5 executed successfully. 3 plans, 8 tasks completed across 2 waves.
-- Plan 5.1 (wave 1): Instruct-prefix, Docling params alignment, Docling retry
-- Plan 5.2 (wave 1): Chunk saving, deterministic Writer pipeline, tools cleanup
-- Plan 5.3 (wave 2): Test cleanup + new tests (32 tests pass)
+Phase 6 added to roadmap. 5 tasks planned:
+- 6.1: Chapter splitting fix (split_chunks_by_toc from chunk headings + native_toc)
+- 6.2: Deterministic queries (ADR-058) — replace LLM query generation with objectives-based queries
+- 6.3: Writer query attribution — show which query found each chunk in generation prompt
+- 6.4: Architect search_documents Instruct-prefix fix
+- 6.5: VLM picture description disabled ✅
 
 ## Next Steps
-1. Re-ingest documents to apply Instruct-prefix + Docling param changes
-2. Re-run baseline evaluation to measure retrieval improvement
-3. All phases of v5.0 milestone are complete
+1. `/plan 6` — Create execution plans for Phase 6
+2. Execute Phase 6 tasks
+3. Re-ingest documents and verify improvements
