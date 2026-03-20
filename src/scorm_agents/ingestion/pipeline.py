@@ -54,6 +54,21 @@ def _convert_and_chunk_sync(
     return result, chunks
 
 
+def _save_chunks(
+    chunks: list[DocumentChunk], doc_id: str, chunks_dir: Path
+) -> None:
+    """Save chunks as JSON for inspection (5.2d)."""
+    chunks_dir.mkdir(parents=True, exist_ok=True)
+    chunks_file = chunks_dir / f"{doc_id}_chunks.json"
+    serialized = [
+        {"text": c.text, "headings": c.headings, "chunk_index": c.chunk_index}
+        for c in chunks
+    ]
+    with open(chunks_file, "w", encoding="utf-8") as f:
+        json.dump(serialized, f, ensure_ascii=False, indent=2)
+    logger.info("Saved %d chunks to %s", len(serialized), chunks_file)
+
+
 async def ingest_documents(
     docs_dir: Path,
     settings: Settings,
@@ -155,6 +170,11 @@ async def ingest_documents(
                     merge_peers=settings.chunk_merge_peers,
                 )
                 all_chunks.extend(result.chunks)
+                _save_chunks(
+                    result.chunks,
+                    doc_id,
+                    Path(settings.output_dir).parent / "data" / "chunks",
+                )
                 tracker.update(f"  → {len(result.chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(result.chunks)})
 
                 # Extract TOC and chapters from DoclingDocument (ADR-025, ADR-026)
@@ -187,6 +207,11 @@ async def ingest_documents(
                 settings.chunk_merge_peers,
             )
             all_chunks.extend(chunks)
+            _save_chunks(
+                chunks,
+                doc_id,
+                Path(settings.output_dir).parent / "data" / "chunks",
+            )
             tracker.update(f"  → {len(chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(chunks)})
 
             # Extract TOC and chapters from local DoclingDocument
