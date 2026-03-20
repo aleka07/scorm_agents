@@ -1,13 +1,14 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-19T23:49
-> **Current Phase**: 5 — Critical RAG Pipeline Fixes & Writer Simplification (not started)
-> **Status**: Phase added to roadmap, ready for planning
+> **Last Updated**: 2026-03-20T12:26
+> **Current Phase**: 5.2 — Retrieval Quality Fixes + Writer Pipeline
+> **Status**: Plans created, ready for execution
 
 ## Current Position
 - **Milestone**: v5.0 — Retrieval Quality Evaluation
-- **Phase**: 5 — Critical RAG Pipeline Fixes & Writer Simplification
-- **Status**: Not started — run `/plan 5` to create execution plans
+- **Phase**: 5 — Writer Pipeline + Retrieval Quality Fixes
+- **Task**: 5.2 — Retrieval quality fixes + Writer pipeline
+- **Status**: 3 plans created, ready for `/execute 5`
 
 ## Plans Created
 - **1.1**: Golden Dataset Generation Script & Infrastructure (wave 1) ✅
@@ -18,6 +19,9 @@
 - **3.2**: Execute Baseline & Validate Report (wave 2) ✅
 - **4.1**: Enhanced Report Generation with Per-Query Breakdown (wave 1)
 - **4.2**: CI Pytest Integration & Threshold Gates (wave 2)
+- **5.1**: Embedding Instruct-Prefix + Docling Fixes (wave 1)
+- **5.2**: Writer Pipeline + Cleanup (wave 1)
+- **5.3**: Test Updates + New Tests (wave 2)
 
 ## Completed Milestones
 - **v1.0** — MVP CLI ✅ (2026-03-11) — archived in `.gsd/milestones/v1.0-mvp-cli/`
@@ -31,6 +35,13 @@
 - Golden dataset IDs synced with ChromaDB ✅
 - Instruct prefix for queries implemented correctly ✅
 - **doc_scope filtering в harness** делает метрики искусственно высокими (NDCG=1.0) — нужно убрать в Phase 5
+
+## Retrieval Quality Audit (2026-03-20)
+- **CRITICAL**: LangChain `embed_query()` does NOT add Instruct-prefix → ADR-054
+- **CRITICAL**: `_retrieve_and_rerank()` used `aembed_documents()` for queries → fixed in 5.2
+- Docling params misaligned with working `step1_ingest.py` → ADR-055
+- Docling client has no retry (Docker restarts every 30min) → ADR-056
+- ReAct Writer replaced with deterministic 3-step pipeline → ADR-057
 
 ## Telegram Bot Config
 ```
@@ -64,10 +75,14 @@ SCORM_LANGFUSE_ENABLED=true
 - Always use `uv` for virtual environments and running commands
 
 ## Last Session Summary
-Phase 5 added: Critical RAG Pipeline Fixes & Writer Simplification.
-- 5.1: Remove doc_scope from harness for realistic corpus-wide metrics
-- 5.2: Replace Writer ReAct agent with simple retrieve-then-generate (≤3 RAG calls)
-- 5.3: Re-run baseline for honest Precision@k / Recall@k
+Phase 5.2 discussed and planned: expanded scope to include 4 critical retrieval fixes.
+- 5.2a: Instruct-prefix in embed_query (ADR-054)
+- 5.2b: Docling param alignment with step1_ingest.py (ADR-055)
+- 5.2c: Docling retry with 30s backoff (ADR-056)
+- 5.2d: Chunk saving to data/chunks/
+- 5.2e: Writer pipeline — ReAct → 3-step deterministic (ADR-057)
+- 5.2f: Delete writer/tools.py + config cleanup
 
 ## Next Steps
-1. `/plan 5` — create execution plans for Phase 5
+1. `/execute 5` — run all 3 plans
+2. Re-ingest documents after changes
