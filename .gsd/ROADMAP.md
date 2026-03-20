@@ -110,3 +110,31 @@
 - [ ] Тест: чанки 700+600+800 → берутся все 3 (2100 > 2000, но третий включён)
 - [ ] Re-ingest и проверка quality summary
 
+---
+
+### Phase 8: Chunk Quality & LLM Config
+**Status**: ⬜ Not Started
+**Objective**: Улучшить качество чанков (убрать библиографию через LLM-классификатор, включить распознавание формул) и улучшить генерацию (thinking mode, увеличенный max_tokens).
+**Depends on**: Phase 7
+
+**Tasks**:
+- [ ] **8.1 — LLM heading classifier при ingestion**
+  - После получения чанков от Docling, извлечь уникальные headings
+  - Один LLM вызов с `with_structured_output(HeadingClassification)` (JSON schema)
+  - Prompt: "Какие из этих headings НЕ содержат образовательного контента?"
+  - Отфильтровать чанки с skip_headings ДО индексации в ChromaDB
+  - Сохранять skip_headings в metadata профиля документа
+- [ ] **8.2 — Formula enrichment в Docling**
+  - Добавить `convert_do_formula_enrichment: true` в `_submit_task()` в `docling_client.py`
+  - PUA-символы (\uf06d, \uf028) заменяются LaTeX формулами
+- [ ] **8.3 — LLM max_tokens + thinking mode**
+  - `llm_max_tokens`: 8192 → 64000
+  - `llm_enable_thinking`: false → true
+  - Обновить config.py defaults
+
+**Verification**:
+- [ ] Тест: heading classifier возвращает JSON с skip_headings для References/Bibliography
+- [ ] Re-ingest документа → чанки с библиографией отсутствуют в ChromaDB
+- [ ] Формулы в чанках содержат LaTeX вместо PUA-символов
+- [ ] Writer генерирует уроки с thinking mode (проверить в Langfuse)
+
