@@ -544,7 +544,17 @@ async def ingest_documents(
         toc_entries,
         chapters,
         doc_chunks,
+        is_small,
+        use_heading_filter,
     ) in doc_extractions.items():
+        if not use_heading_filter:
+            # Skip classification for complete preservation mode
+            logger.debug(
+                "Skipping heading classification for %s (complete preservation mode)",
+                doc_name,
+            )
+            continue
+
         skip = await _classify_headings(llm, doc_chunks, callbacks)
         doc_skip_headings[doc_id] = skip
         if skip:
@@ -557,7 +567,14 @@ async def ingest_documents(
                     and (c.headings[0] in skip or c.headings[0].strip().lower() in skip)
                 )
             ]
-            doc_extractions[doc_id] = (doc_name, toc_entries, chapters, doc_chunks)
+            doc_extractions[doc_id] = (
+                doc_name,
+                toc_entries,
+                chapters,
+                doc_chunks,
+                is_small,
+                use_heading_filter,
+            )
             logger.info(
                 "Filtered %d/%d chunks for %s (skip headings: %s)",
                 before - len(doc_chunks),
@@ -567,7 +584,7 @@ async def ingest_documents(
             )
     # Rebuild all_chunks after filtering
     all_chunks = []
-    for _, (_, _, _, dc) in doc_extractions.items():
+    for _, (_, _, _, dc, _, _) in doc_extractions.items():
         all_chunks.extend(dc)
 
     # 5. Embed
