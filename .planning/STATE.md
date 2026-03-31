@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: milestone
 current_phase: 01
-status: active
-last_updated: "2026-03-31T15:30:00Z"
+status: in_progress
+last_updated: "2026-03-31T11:35:00.000Z"
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 4
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # State: SCORM Agents — Language & UX Enhancement
@@ -34,7 +34,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 
 | Phase | Name | Status | Started | Completed |
 |-------|------|--------|---------|-----------|
-| 1 | Cleanup & Language Detection | ⏳ Ready | — | — |
+| 1 | Cleanup & Language Detection | 🔄 In Progress | 2026-03-31 | — |
 | 2 | Terminology & Anglicism Removal | 🔒 Blocked | — | — |
 | 3 | Small Document Handling | 🔒 Blocked | — | — |
 | 4 | User Guidance Integration | 🔒 Blocked | — | — |
@@ -44,7 +44,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 
 ## Current Blockers
 
-None. Ready to begin Phase 1.
+None. Phase 1 is 75% complete.
 
 ---
 
@@ -60,15 +60,25 @@ None. Ready to begin Phase 1.
   - Kazakh translation file (kk.yaml) with matching structure
   - Translation loader module with dot-notation access, caching, fallback
   - Commits: ed996d1, 057e51c, 5e1776c
+- [x] **Plan 01-03 complete** — Bot integration for language selection
+  - LanguageStates FSM group with `selecting` state
+  - Language selection keyboard with 🇷🇺 Русский / 🇰🇿 Қазақша buttons
+  - Database schema extended with `language` column (default 'ru')
+  - Language selection handlers (`language.py`) with DB persistence
+  - Upload flow modified to transition to language selection
+  - Flow: Upload → Language selection → Syllabus config → Processing
+  - Satisfies: LANG-02, LANG-03, D-08, D-09, D-10, D-11
+  - Commits: 66e0503, d5d1302, 596109d, 4282b9a, 5d0f022
 
 ---
 
 ## Active Work
 
-Plan 01-02 complete. Next: Plan 01-03 — Bot integration for language selection.
+Plan 01-03 complete. Next: Plan 01-04 — Testing infrastructure.
 
 ### In Progress
-- [ ] Awaiting execution of Plan 01-03 (LanguageStates, keyboard, handlers, DB persistence)
+
+- [ ] Awaiting execution of Plan 01-04 (Testing: real documents in ru/kk fixtures)
 
 ---
 
@@ -82,6 +92,8 @@ Plan 01-02 complete. Next: Plan 01-03 — Bot integration for language selection
 | 2026-03-31 | Use YAML for translations | Supports comments for translators (D-15) | ✓ Committed |
 | 2026-03-31 | Cache translations at startup | Avoid I/O overhead on every message | ✓ Committed |
 | 2026-03-31 | Russian as default fallback | Most common user language | ✓ Committed |
+| 2026-03-31 | Store language in syllabus_config table | Single table keeps config atomic | ✓ Committed |
+| 2026-03-31 | Language selection after upload, before syllabus config | Natural flow: content first, then customize | ✓ Committed |
 
 ---
 
@@ -98,9 +110,8 @@ Plan 01-02 complete. Next: Plan 01-03 — Bot integration for language selection
 
 ## Next Actions
 
-1. Execute Plan 01-03 — Bot integration: LanguageStates FSM, selection keyboard, handlers, DB persistence
-2. Execute Plan 01-04 — Testing: Real documents in tests/fixtures/ru/ and tests/fixtures/kk/
-3. Transition to Phase 2 — Terminology & Anglicism Removal
+1. Execute Plan 01-04 — Testing: Real documents in tests/fixtures/ru/ and tests/fixtures/kk/
+2. Transition to Phase 2 — Terminology & Anglicism Removal
 
 ---
 
