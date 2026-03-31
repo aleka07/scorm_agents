@@ -1,0 +1,39 @@
+# Expected terminology mappings for test validation
+# This file defines what terminology MUST exist in ru.yaml and kk.yaml
+
+required_keys:
+  - terminology.learner
+  - terminology.learner_will_be_able
+  - terminology.learning_objectives
+  - terminology.module
+  - terminology.lesson
+  - terminology.true_false
+  - terminology.true_false_statements
+  - terminology.matching
+  - terminology.matching_question
+  - terminology.single_choice
+  - terminology.multiple_choice
+  - terminology.knowledge_check
+  - terminology.next_lesson
+  - terminology.previous_lesson
+  - terminology.check_answers
+  - terminology.correct
+  - terminology.incorrect
+  - terminology.score
+  - terminology.select_option
+
+expected_values:
+  ru:
+    terminology.learner: "Обучающийся"
+    terminology.learning_objectives: "Цели обучения"
+    terminology.true_false: "верно/неверно"
+    terminology.knowledge_check: "Проверка знаний"
+    terminology.next_lesson: "Следующий урок"
+    terminology.previous_lesson: "Предыдущий урок"
+  kk:
+    terminology.learner: "Оқушы"
+    terminology.learning_objectives: "Оқу мақсаттары"
+    terminology.true_false: "дұрыс/қате"
+    terminology.knowledge_check: "Білімді тексеру"
+    terminology.next_lesson: "Келесі сабақ"
+    terminology.previous_lesson: "Алдыңғы сабақ"
