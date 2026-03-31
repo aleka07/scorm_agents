@@ -107,7 +107,7 @@ def small_doc_settings(temp_chroma_dir: Path):
         small_doc_word_threshold=1000,  # Lower threshold for testing
         small_doc_chunk_tokens=500,  # Smaller chunks for testing
         complete_preservation_mode="auto",
-    )─
+    )
 
 
 @pytest.fixture
