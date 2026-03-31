@@ -49,13 +49,13 @@
 
 ### Project Reorganization
 
-- [ ] **ORG-01**: Audit all files in project root
-- [ ] **ORG-02**: Move non-essential files to `archive/` directory
-- [ ] **ORG-03**: Delete or archive files not referenced in codebase
-- [ ] **ORG-04**: Clean up `other_stuff/` directory (already created in checkpoint)
-- [ ] **ORG-05**: Update README.md with current project structure
-- [ ] **ORG-06**: Ensure all source code is under `src/`
-- [ ] **ORG-07**: Ensure tests are under `tests/`
+- [x] **ORG-01**: Audit all files in project root
+- [x] **ORG-02**: Move non-essential files to `archive/` directory
+- [x] **ORG-03**: Delete or archive files not referenced in codebase
+- [x] **ORG-04**: Clean up `other_stuff/` directory (already created in checkpoint)
+- [x] **ORG-05**: Update README.md with current project structure
+- [x] **ORG-06**: Ensure all source code is under `src/`
+- [x] **ORG-07**: Ensure tests are under `tests/`
 - [ ] **ORG-08**: Remove unused scripts from root
 
 ## v2 Requirements
@@ -136,13 +136,13 @@
 | GUID-06 | Phase 4 | Pending |
 | GUID-07 | Phase 4 | Pending |
 | GUID-08 | Phase 4 | Pending |
-| ORG-01 | Phase 1 | Pending |
-| ORG-02 | Phase 1 | Pending |
-| ORG-03 | Phase 1 | Pending |
-| ORG-04 | Phase 1 | Pending |
-| ORG-05 | Phase 1 | Pending |
-| ORG-06 | Phase 1 | Pending |
-| ORG-07 | Phase 1 | Pending |
+| ORG-01 | Phase 1 | Complete |
+| ORG-02 | Phase 1 | Complete |
+| ORG-03 | Phase 1 | Complete |
+| ORG-04 | Phase 1 | Complete |
+| ORG-05 | Phase 1 | Complete |
+| ORG-06 | Phase 1 | Complete |
+| ORG-07 | Phase 1 | Complete |
 | ORG-08 | Phase 1 | Pending |
 
 **Coverage:**
