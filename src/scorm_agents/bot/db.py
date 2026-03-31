@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS syllabus_config (
     user_id      INTEGER NOT NULL REFERENCES users(id),
     course_hours REAL NOT NULL DEFAULT 2.0,
     num_sections INTEGER NOT NULL DEFAULT 3,
+    language     TEXT NOT NULL DEFAULT 'ru',  -- NEW: 'ru' or 'kk'
     created_at   TEXT NOT NULL,
     UNIQUE(user_id)
 );
@@ -148,9 +149,7 @@ async def get_user(db: aiosqlite.Connection, telegram_id: int) -> User | None:
 # ── Courses ──────────────────────────────────────────────────────────
 
 
-async def create_course(
-    db: aiosqlite.Connection, user_id: int, title: str
-) -> Course:
+async def create_course(db: aiosqlite.Connection, user_id: int, title: str) -> Course:
     """Create a new course record and return it."""
     now = _now_iso()
     cursor = await db.execute(
@@ -182,9 +181,7 @@ async def update_course_status(
     await db.commit()
 
 
-async def get_user_courses(
-    db: aiosqlite.Connection, user_id: int
-) -> list[Course]:
+async def get_user_courses(db: aiosqlite.Connection, user_id: int) -> list[Course]:
     """Return all courses for a user, newest first."""
     cursor = await db.execute(
         "SELECT * FROM courses WHERE user_id = ? ORDER BY created_at DESC",
@@ -274,9 +271,7 @@ async def get_job(db: aiosqlite.Connection, job_id: int) -> Job | None:
     return _row_to_job(row) if row else None
 
 
-async def get_user_jobs(
-    db: aiosqlite.Connection, user_id: int
-) -> list[Job]:
+async def get_user_jobs(db: aiosqlite.Connection, user_id: int) -> list[Job]:
     """Return all jobs for a user, newest first."""
     cursor = await db.execute(
         "SELECT * FROM jobs WHERE user_id = ? ORDER BY created_at DESC",
@@ -295,9 +290,7 @@ async def get_queued_jobs_count(db: aiosqlite.Connection) -> int:
     return row[0] if row else 0
 
 
-async def get_user_active_jobs(
-    db: aiosqlite.Connection, user_id: int
-) -> list[Job]:
+async def get_user_active_jobs(db: aiosqlite.Connection, user_id: int) -> list[Job]:
     """Return active (queued or processing) jobs for a user."""
     async with db.execute(
         "SELECT * FROM jobs WHERE user_id = ? AND status IN ('queued', 'processing') "
@@ -313,9 +306,7 @@ async def get_user_active_jobs(
 
 async def list_all_users(db: aiosqlite.Connection) -> list[User]:
     """Return all users ordered by registered_at descending."""
-    cursor = await db.execute(
-        "SELECT * FROM users ORDER BY registered_at DESC"
-    )
+    cursor = await db.execute("SELECT * FROM users ORDER BY registered_at DESC")
     rows = await cursor.fetchall()
     return [_row_to_user(r) for r in rows]
 
@@ -337,14 +328,10 @@ async def get_usage_stats(db: aiosqlite.Connection) -> dict:
     cursor = await db.execute("SELECT COUNT(*) FROM jobs")
     stats["total_jobs"] = (await cursor.fetchone())[0]
 
-    cursor = await db.execute(
-        "SELECT COUNT(*) FROM jobs WHERE status = 'completed'"
-    )
+    cursor = await db.execute("SELECT COUNT(*) FROM jobs WHERE status = 'completed'")
     stats["completed_jobs"] = (await cursor.fetchone())[0]
 
-    cursor = await db.execute(
-        "SELECT COUNT(*) FROM jobs WHERE status = 'failed'"
-    )
+    cursor = await db.execute("SELECT COUNT(*) FROM jobs WHERE status = 'failed'")
     stats["failed_jobs"] = (await cursor.fetchone())[0]
 
     cursor = await db.execute(
@@ -358,9 +345,7 @@ async def get_usage_stats(db: aiosqlite.Connection) -> dict:
     return stats
 
 
-async def get_recent_jobs(
-    db: aiosqlite.Connection, limit: int = 20
-) -> list[Job]:
+async def get_recent_jobs(db: aiosqlite.Connection, limit: int = 20) -> list[Job]:
     """Return recent jobs across all users, newest first."""
     cursor = await db.execute(
         "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?",
@@ -403,9 +388,7 @@ async def get_job_with_user(
     return (job, user)
 
 
-async def get_failed_jobs(
-    db: aiosqlite.Connection, limit: int = 10
-) -> list[Job]:
+async def get_failed_jobs(db: aiosqlite.Connection, limit: int = 10) -> list[Job]:
     """Return recent failed jobs, newest first. Restart candidates."""
     cursor = await db.execute(
         "SELECT * FROM jobs WHERE status = 'failed' ORDER BY completed_at DESC LIMIT ?",
@@ -490,13 +473,9 @@ async def delete_pending_upload(
     return cursor.rowcount > 0
 
 
-async def clear_pending_uploads(
-    db: aiosqlite.Connection, user_id: int
-) -> None:
+async def clear_pending_uploads(db: aiosqlite.Connection, user_id: int) -> None:
     """Remove ALL pending uploads for a user (after job creation)."""
-    await db.execute(
-        "DELETE FROM pending_uploads WHERE user_id = ?", (user_id,)
-    )
+    await db.execute("DELETE FROM pending_uploads WHERE user_id = ?", (user_id,))
     await db.commit()
 
 
@@ -540,14 +519,70 @@ async def get_syllabus_config(
     return _row_to_syllabus_config(row) if row else None
 
 
-async def delete_syllabus_config(
-    db: aiosqlite.Connection, user_id: int
-) -> None:
+async def delete_syllabus_config(db: aiosqlite.Connection, user_id: int) -> None:
     """Delete the pending syllabus config for a user (cleanup after job creation)."""
+    await db.execute("DELETE FROM syllabus_config WHERE user_id = ?", (user_id,))
+    await db.commit()
+
+
+# ── Language Config ─────────────────────────────────────────────────
+
+
+async def upsert_language_config(
+    db: aiosqlite.Connection,
+    user_id: int,
+    language: str,
+) -> None:
+    """Store or update user's selected language.
+
+    Args:
+        db: Database connection
+        user_id: Telegram user ID
+        language: Language code ('ru' or 'kk')
+    """
+    now = _now_iso()
     await db.execute(
-        "DELETE FROM syllabus_config WHERE user_id = ?", (user_id,)
+        """INSERT INTO syllabus_config (user_id, course_hours, num_sections, language, created_at)
+           VALUES (?, 2.0, 3, ?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET
+               language = excluded.language,
+               created_at = excluded.created_at""",
+        (user_id, language, now),
     )
     await db.commit()
+
+
+async def get_language_config(
+    db: aiosqlite.Connection,
+    user_id: int,
+) -> str:
+    """Get user's selected language, defaulting to 'ru'.
+
+    Args:
+        db: Database connection
+        user_id: Telegram user ID
+
+    Returns:
+        Language code ('ru' or 'kk'), defaults to 'ru' if not set
+    """
+    cursor = await db.execute(
+        "SELECT language FROM syllabus_config WHERE user_id = ?",
+        (user_id,),
+    )
+    row = await cursor.fetchone()
+    return row[0] if row else "ru"
+
+
+async def _migrate_add_language_column(db: aiosqlite.Connection) -> None:
+    """Add language column to syllabus_config if it doesn't exist."""
+    cursor = await db.execute(
+        "SELECT name FROM pragma_table_info('syllabus_config') WHERE name='language'"
+    )
+    if not await cursor.fetchone():
+        await db.execute(
+            "ALTER TABLE syllabus_config ADD COLUMN language TEXT NOT NULL DEFAULT 'ru'"
+        )
+        await db.commit()
 
 
 # ── Internal helpers ─────────────────────────────────────────────────
@@ -578,7 +613,9 @@ def _row_to_course(row: aiosqlite.Row) -> Course:
         title=row["title"],
         status=row["status"],
         created_at=datetime.fromisoformat(row["created_at"]),
-        completed_at=datetime.fromisoformat(row["completed_at"]) if row["completed_at"] else None,
+        completed_at=datetime.fromisoformat(row["completed_at"])
+        if row["completed_at"]
+        else None,
         zip_path=row["zip_path"],
     )
 
@@ -603,8 +640,12 @@ def _row_to_job(row: aiosqlite.Row) -> Job:
         zip_path=row["zip_path"],
         error_message=row["error_message"],
         created_at=datetime.fromisoformat(row["created_at"]),
-        started_at=datetime.fromisoformat(row["started_at"]) if row["started_at"] else None,
-        completed_at=datetime.fromisoformat(row["completed_at"]) if row["completed_at"] else None,
+        started_at=datetime.fromisoformat(row["started_at"])
+        if row["started_at"]
+        else None,
+        completed_at=datetime.fromisoformat(row["completed_at"])
+        if row["completed_at"]
+        else None,
     )
 
 
@@ -624,5 +665,6 @@ def _row_to_syllabus_config(row: aiosqlite.Row) -> SyllabusConfig:
         user_id=row["user_id"],
         course_hours=row["course_hours"],
         num_sections=row["num_sections"],
+        language=row["language"] if "language" in row.keys() else "ru",
         created_at=datetime.fromisoformat(row["created_at"]),
     )

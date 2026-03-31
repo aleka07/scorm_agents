@@ -56,12 +56,13 @@ class PendingUpload(BaseModel):
 
 
 class SyllabusConfig(BaseModel):
-    """Per-user syllabus configuration (course duration + section count)."""
+    """Per-user syllabus configuration (course duration + section count + language)."""
 
     id: int
     user_id: int
     course_hours: float = 2.0
     num_sections: int = 3
+    language: str = "ru"  # 'ru' or 'kk'
     created_at: datetime
 
 
