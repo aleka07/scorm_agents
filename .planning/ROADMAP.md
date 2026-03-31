@@ -37,7 +37,7 @@
 **Goal:** Replace all English educational terms with proper Russian/Kazakh equivalents
 **Requirements:** TERM-01 to TERM-11 (11 total)
 **Plans:** 4 plans in 3 waves
-**Status:** 📝 PLANNED
+**Status:** ✅ COMPLETE
 
 **Plan List:**
 - [x] 02-01-PLAN.md — Terminology glossary: Extend ru.yaml and kk.yaml with terminology section, add smart justification CSS (TERM-07, TERM-08)
@@ -62,8 +62,15 @@
 ## Phase 3: Small Document Handling
 **Goal:** Ensure complete content preservation for small compliance documents
 **Requirements:** CONT-01 to CONT-06 (6 total)
+**Plans:** 3 plans in 3 waves
+**Status:** 📝 PLANNED
 
-**Success Criteria:**
+**Plan List:**
+- [ ] 03-01-PLAN.md — Configuration infrastructure: Add 4 Settings fields, detection functions, .env.example docs (CONT-04, CONT-05, CONT-01)
+- [ ] 03-02-PLAN.md — Pipeline integration: Wire detection into both remote/local paths, chunker parameters, skip heading filter (CONT-01, CONT-02, CONT-03, CONT-06)
+- [ ] 03-03-PLAN.md — Test suite: Comprehensive tests for all CONT requirements with real fixtures (CONT-01 to CONT-06)
+
+**Success Criteria:****
 1. Small documents (<10 pages) are detected automatically
 2. Complete preservation mode captures 100% of content
 3. Chunking strategy adapts based on document size
@@ -155,4 +162,4 @@ Week 3: Phase 4 (Guidance) + Phase 5 (Integration)
 
 ---
 
-*Last updated: 2026-03-31 after Phase 2 planning*
+*Last updated: 2026-03-31 after Phase 3 planning*
