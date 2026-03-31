@@ -36,6 +36,14 @@
 ## Phase 2: Terminology & Anglicism Removal
 **Goal:** Replace all English educational terms with proper Russian/Kazakh equivalents
 **Requirements:** TERM-01 to TERM-11 (11 total)
+**Plans:** 4 plans in 3 waves
+**Status:** 📝 PLANNED
+
+**Plan List:**
+- [ ] 02-01-PLAN.md — Terminology glossary: Extend ru.yaml and kk.yaml with terminology section, add smart justification CSS (TERM-07, TERM-08)
+- [ ] 02-02-PLAN.md — Renderer localization: _prepare_ui_strings() for pre-translation, template updates, smart justification logic (TERM-04, TERM-11)
+- [ ] 02-03-PLAN.md — Agent prompts: Thread language through pipeline, dynamic terminology in assessment and architect prompts (TERM-01, TERM-02, TERM-03, TERM-05, TERM-06, TERM-09, TERM-10)
+- [ ] 02-04-PLAN.md — Test suite: Comprehensive terminology tests, bot integration verification, validation of all TERM requirements (TERM-01 to TERM-11)
 
 **Success Criteria:**
 1. All assessment types use localized terms
@@ -43,6 +51,7 @@
 3. Terminology glossaries exist for both languages
 4. Generated content has no anglicisms
 5. User acceptance testing confirms natural language
+6. Smart justification CSS works for long paragraphs
 
 **Key Risks:**
 - Context-appropriate term selection (some terms may need variation)
@@ -146,4 +155,4 @@ Week 3: Phase 4 (Guidance) + Phase 5 (Integration)
 
 ---
 
-*Last updated: 2026-03-31 after Phase 1 completion*
+*Last updated: 2026-03-31 after Phase 2 planning*
