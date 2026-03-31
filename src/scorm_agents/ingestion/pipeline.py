@@ -297,6 +297,7 @@ async def ingest_documents(
             total_documents=len(files),
             total_chunks=store.count(),
             summaries=existing_summaries,
+            small_doc_detection={},  # No new documents processed
         )
 
     # 3. Convert new documents + extract chapter data
@@ -634,6 +635,8 @@ async def ingest_documents(
             toc_entries,
             chapters,
             doc_chunks,
+            is_small,
+            use_heading_filter,
         ) in doc_extractions.items()
     ]
     await asyncio.gather(*summary_tasks)
@@ -645,10 +648,23 @@ async def ingest_documents(
 
     # Return combined result (new + existing)
     all_summaries = _load_existing_summaries(summaries_dir, files)
+
+    # Build small_doc_detection dict for result
+    small_doc_detection = {}
+    for doc_id, (is_small, method, metadata) in doc_detection_results.items():
+        small_doc_detection[doc_id] = {
+            "detected_as_small": is_small,
+            "method": method,
+            "pages": metadata.get("pages"),
+            "words": metadata["words"],
+            "strategy": doc_chunking_strategies.get(doc_id, "standard"),
+        }
+
     return IngestionResult(
         total_documents=len(files),
         total_chunks=store.count(),
         summaries=all_summaries,
+        small_doc_detection=small_doc_detection,
     )
 
 
