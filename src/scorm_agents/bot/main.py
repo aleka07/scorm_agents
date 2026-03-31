@@ -15,6 +15,7 @@ from scorm_agents.bot.handlers.admin import admin_router
 from scorm_agents.bot.handlers.commands import commands_router
 from scorm_agents.bot.handlers.conversation import conversation_router
 from scorm_agents.bot.handlers.global_commands import global_commands_router
+from scorm_agents.bot.handlers.language import language_router
 from scorm_agents.bot.handlers.registration import registration_router
 from scorm_agents.bot.handlers.upload import upload_router
 from scorm_agents.bot.handlers.syllabus import syllabus_router
@@ -67,8 +68,15 @@ async def main() -> None:
     # Global commands FIRST — /start, /menu, /help break out of any FSM state
     dp.include_router(global_commands_router)
     dp.include_router(registration_router)
-    dp.include_router(upload_router)  # BEFORE commands — intercepts create_course + config
-    dp.include_router(syllabus_router)  # Syllabus module detail drill-down (no FSM state)
+    dp.include_router(
+        upload_router
+    )  # BEFORE commands — intercepts create_course + config
+    dp.include_router(
+        language_router
+    )  # Language selection after upload, before syllabus
+    dp.include_router(
+        syllabus_router
+    )  # Syllabus module detail drill-down (no FSM state)
     dp.include_router(admin_router)  # BEFORE commands — admin filter gates access
     dp.include_router(commands_router)
     dp.include_router(conversation_router)  # LAST — catches all free-text
