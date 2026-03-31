@@ -22,11 +22,13 @@ from scorm_agents.bot.db import (
     get_queued_jobs_count,
     get_syllabus_config,
     get_user,
+    upsert_language_config,
     upsert_syllabus_config,
 )
-from scorm_agents.bot.keyboards import main_menu_keyboard
-from scorm_agents.bot.states import SyllabusConfigStates, UploadStates
+from scorm_agents.bot.keyboards import language_selection_keyboard, main_menu_keyboard
+from scorm_agents.bot.states import LanguageStates, SyllabusConfigStates, UploadStates
 from scorm_agents.bot.utils import safe_callback_answer
+from scorm_agents.translations import get_text
 
 logger = logging.getLogger(__name__)
 
@@ -45,35 +47,43 @@ def _upload_keyboard(file_count: int) -> types.InlineKeyboardMarkup:
     rows: list[list[types.InlineKeyboardButton]] = []
 
     if file_count > 0:
-        rows.append([
-            types.InlineKeyboardButton(
-                text="✅ Готово — создать курс",
-                callback_data="upload_done",
-            ),
-        ])
+        rows.append(
+            [
+                types.InlineKeyboardButton(
+                    text="✅ Готово — создать курс",
+                    callback_data="upload_done",
+                ),
+            ]
+        )
 
     if file_count < _MAX_FILES:
-        rows.append([
-            types.InlineKeyboardButton(
-                text="📎 Добавить ещё файл",
-                callback_data="upload_more",
-            ),
-        ])
+        rows.append(
+            [
+                types.InlineKeyboardButton(
+                    text="📎 Добавить ещё файл",
+                    callback_data="upload_more",
+                ),
+            ]
+        )
 
     if file_count > 0:
-        rows.append([
-            types.InlineKeyboardButton(
-                text="🗑 Удалить файл",
-                callback_data="upload_delete",
-            ),
-        ])
+        rows.append(
+            [
+                types.InlineKeyboardButton(
+                    text="🗑 Удалить файл",
+                    callback_data="upload_delete",
+                ),
+            ]
+        )
 
-    rows.append([
-        types.InlineKeyboardButton(
-            text="🏠 Меню",
-            callback_data="upload_cancel",
-        ),
-    ])
+    rows.append(
+        [
+            types.InlineKeyboardButton(
+                text="🏠 Меню",
+                callback_data="upload_cancel",
+            ),
+        ]
+    )
 
     return types.InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -153,16 +163,19 @@ async def cb_start_upload(callback: types.CallbackQuery, state: FSMContext) -> N
             )
             try:
                 await callback.message.edit_text(  # type: ignore[union-attr]
-                    limit_text, reply_markup=main_menu_keyboard(),
+                    limit_text,
+                    reply_markup=main_menu_keyboard(),
                 )
             except TelegramBadRequest as e:
                 if "message is not modified" not in str(e):
                     await callback.message.answer(  # type: ignore[union-attr]
-                        limit_text, reply_markup=main_menu_keyboard(),
+                        limit_text,
+                        reply_markup=main_menu_keyboard(),
                     )
             except Exception:
                 await callback.message.answer(  # type: ignore[union-attr]
-                    limit_text, reply_markup=main_menu_keyboard(),
+                    limit_text,
+                    reply_markup=main_menu_keyboard(),
                 )
             await safe_callback_answer(callback)
             return
@@ -179,7 +192,11 @@ async def cb_start_upload(callback: types.CallbackQuery, state: FSMContext) -> N
         )
         close_kb = types.InlineKeyboardMarkup(
             inline_keyboard=[
-                [types.InlineKeyboardButton(text="❌ Закрыть", callback_data="close_menu")],
+                [
+                    types.InlineKeyboardButton(
+                        text="❌ Закрыть", callback_data="close_menu"
+                    )
+                ],
             ]
         )
         try:
@@ -256,9 +273,7 @@ async def on_document(
         await bot.download(doc, destination=dest_path)
     except Exception:
         logger.exception("Failed to download file %s", doc.file_name)
-        await message.answer(
-            "⚠️ Не удалось загрузить файл. Попробуйте ещё раз."
-        )
+        await message.answer("⚠️ Не удалось загрузить файл. Попробуйте ещё раз.")
         return
 
     # Persist to DB
@@ -275,32 +290,48 @@ async def on_document(
 
 def _hours_keyboard() -> types.InlineKeyboardMarkup:
     """Quick-pick keyboard for course duration."""
-    return types.InlineKeyboardMarkup(inline_keyboard=[
-        [
-            types.InlineKeyboardButton(text="1 час", callback_data="config_hours_1"),
-            types.InlineKeyboardButton(text="2 часа", callback_data="config_hours_2"),
-            types.InlineKeyboardButton(text="4 часа", callback_data="config_hours_4"),
-            types.InlineKeyboardButton(text="8 часов", callback_data="config_hours_8"),
-        ],
-        [
-            types.InlineKeyboardButton(text="🏠 Меню", callback_data="config_cancel"),
-        ],
-    ])
+    return types.InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                types.InlineKeyboardButton(
+                    text="1 час", callback_data="config_hours_1"
+                ),
+                types.InlineKeyboardButton(
+                    text="2 часа", callback_data="config_hours_2"
+                ),
+                types.InlineKeyboardButton(
+                    text="4 часа", callback_data="config_hours_4"
+                ),
+                types.InlineKeyboardButton(
+                    text="8 часов", callback_data="config_hours_8"
+                ),
+            ],
+            [
+                types.InlineKeyboardButton(
+                    text="🏠 Меню", callback_data="config_cancel"
+                ),
+            ],
+        ]
+    )
 
 
 def _sections_keyboard() -> types.InlineKeyboardMarkup:
     """Quick-pick keyboard for section count."""
-    return types.InlineKeyboardMarkup(inline_keyboard=[
-        [
-            types.InlineKeyboardButton(text="2", callback_data="config_sections_2"),
-            types.InlineKeyboardButton(text="3", callback_data="config_sections_3"),
-            types.InlineKeyboardButton(text="5", callback_data="config_sections_5"),
-            types.InlineKeyboardButton(text="7", callback_data="config_sections_7"),
-        ],
-        [
-            types.InlineKeyboardButton(text="🏠 Меню", callback_data="config_cancel"),
-        ],
-    ])
+    return types.InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                types.InlineKeyboardButton(text="2", callback_data="config_sections_2"),
+                types.InlineKeyboardButton(text="3", callback_data="config_sections_3"),
+                types.InlineKeyboardButton(text="5", callback_data="config_sections_5"),
+                types.InlineKeyboardButton(text="7", callback_data="config_sections_7"),
+            ],
+            [
+                types.InlineKeyboardButton(
+                    text="🏠 Меню", callback_data="config_cancel"
+                ),
+            ],
+        ]
+    )
 
 
 # ── Upload done → syllabus config ────────────────────────────────────
@@ -361,32 +392,32 @@ async def cb_upload_done(
         await safe_callback_answer(callback)
         return
 
-    # Save default syllabus config
+    # Save default syllabus config with default language
+    await upsert_language_config(db, user.id, "ru")
     await upsert_syllabus_config(db, user.id, 2.0, 3)
 
-    # Transition to asking_hours
-    await state.set_state(SyllabusConfigStates.asking_hours)
+    # Transition to language selection (before syllabus config)
+    await state.set_state(LanguageStates.selecting)
 
-    config_text = (
-        "⚙️ <b>Настройка курса</b>\n\n"
-        "Сколько часов должен длиться курс?\n\n"
-        "Отправьте число (например: 2, 4, 8) или нажмите кнопку:"
-    )
+    # Show language selection prompt
+    lang_text = get_text("bot.language_prompt", "ru")
+    lang_kb = language_selection_keyboard()
+
     try:
         await callback.message.edit_text(  # type: ignore[union-attr]
-            config_text,
-            reply_markup=_hours_keyboard(),
+            lang_text,
+            reply_markup=lang_kb,
         )
     except TelegramBadRequest as e:
         if "message is not modified" not in str(e):
             await callback.message.answer(  # type: ignore[union-attr]
-                config_text,
-                reply_markup=_hours_keyboard(),
+                lang_text,
+                reply_markup=lang_kb,
             )
     except Exception:
         await callback.message.answer(  # type: ignore[union-attr]
-            config_text,
-            reply_markup=_hours_keyboard(),
+            lang_text,
+            reply_markup=lang_kb,
         )
     await safe_callback_answer(callback)
 
@@ -425,9 +456,7 @@ async def _handle_hours_selected(
     SyllabusConfigStates.asking_hours,
     F.data.startswith("config_hours_"),
 )
-async def cb_config_hours(
-    callback: types.CallbackQuery, state: FSMContext
-) -> None:
+async def cb_config_hours(callback: types.CallbackQuery, state: FSMContext) -> None:
     """Handle hours quick-pick button."""
     db = callback.bot.__dict__.get("_dp_db")
     if not db:
@@ -441,15 +470,17 @@ async def cb_config_hours(
         return
 
     await _handle_hours_selected(
-        callback.message, state, db, callback.from_user.id, hours  # type: ignore[arg-type]
+        callback.message,
+        state,
+        db,
+        callback.from_user.id,
+        hours,  # type: ignore[arg-type]
     )
     await safe_callback_answer(callback)
 
 
 @upload_router.message(SyllabusConfigStates.asking_hours)
-async def on_config_hours_text(
-    message: types.Message, state: FSMContext
-) -> None:
+async def on_config_hours_text(message: types.Message, state: FSMContext) -> None:
     """Handle free-text numeric input for hours."""
     db = message.bot.__dict__.get("_dp_db")  # type: ignore[union-attr]
     if not db:
@@ -468,7 +499,11 @@ async def on_config_hours_text(
         return
 
     await _handle_hours_selected(
-        message, state, db, message.from_user.id, hours  # type: ignore[union-attr]
+        message,
+        state,
+        db,
+        message.from_user.id,
+        hours,  # type: ignore[union-attr]
     )
 
 
@@ -526,6 +561,7 @@ async def _create_and_enqueue_job(
             try:
                 if os.path.isdir(full_path):
                     import shutil
+
                     shutil.rmtree(full_path)
                 else:
                     os.unlink(full_path)
@@ -566,9 +602,7 @@ async def _create_and_enqueue_job(
     SyllabusConfigStates.asking_sections,
     F.data.startswith("config_sections_"),
 )
-async def cb_config_sections(
-    callback: types.CallbackQuery, state: FSMContext
-) -> None:
+async def cb_config_sections(callback: types.CallbackQuery, state: FSMContext) -> None:
     """Handle sections quick-pick button."""
     db = callback.bot.__dict__.get("_dp_db")
     queue = callback.bot.__dict__.get("_dp_queue")
@@ -589,9 +623,7 @@ async def cb_config_sections(
 
 
 @upload_router.message(SyllabusConfigStates.asking_sections)
-async def on_config_sections_text(
-    message: types.Message, state: FSMContext
-) -> None:
+async def on_config_sections_text(message: types.Message, state: FSMContext) -> None:
     """Handle free-text numeric input for sections."""
     db = message.bot.__dict__.get("_dp_db")  # type: ignore[union-attr]
     queue = message.bot.__dict__.get("_dp_queue")  # type: ignore[union-attr]
@@ -611,7 +643,12 @@ async def on_config_sections_text(
         return
 
     await _handle_sections_selected(
-        message, state, db, message.from_user.id, num_sections, queue  # type: ignore[union-attr]
+        message,
+        state,
+        db,
+        message.from_user.id,
+        num_sections,
+        queue,  # type: ignore[union-attr]
     )
 
 
@@ -626,9 +663,7 @@ async def on_config_sections_text(
     SyllabusConfigStates.asking_sections,
     F.data == "config_cancel",
 )
-async def cb_config_cancel(
-    callback: types.CallbackQuery, state: FSMContext
-) -> None:
+async def cb_config_cancel(callback: types.CallbackQuery, state: FSMContext) -> None:
     """Return to main menu from config flow — preserve config in DB."""
     await state.clear()
     try:
@@ -683,15 +718,19 @@ async def cb_upload_delete(callback: types.CallbackQuery) -> None:
 
     rows: list[list[types.InlineKeyboardButton]] = []
     for upload in uploads:
-        rows.append([
-            types.InlineKeyboardButton(
-                text=f"🗑 {upload.file_name}",
-                callback_data=f"del_upload_{upload.id}",
-            )
-        ])
-    rows.append([
-        types.InlineKeyboardButton(text="◀️ Назад", callback_data="upload_back"),
-    ])
+        rows.append(
+            [
+                types.InlineKeyboardButton(
+                    text=f"🗑 {upload.file_name}",
+                    callback_data=f"del_upload_{upload.id}",
+                )
+            ]
+        )
+    rows.append(
+        [
+            types.InlineKeyboardButton(text="◀️ Назад", callback_data="upload_back"),
+        ]
+    )
 
     text = "Выберите файл для удаления:"
     kb = types.InlineKeyboardMarkup(inline_keyboard=rows)
@@ -741,15 +780,19 @@ async def cb_delete_file(callback: types.CallbackQuery) -> None:
         # Show delete picker again with remaining files
         rows: list[list[types.InlineKeyboardButton]] = []
         for upload in uploads:
-            rows.append([
-                types.InlineKeyboardButton(
-                    text=f"🗑 {upload.file_name}",
-                    callback_data=f"del_upload_{upload.id}",
-                )
-            ])
-        rows.append([
-            types.InlineKeyboardButton(text="◀️ Назад", callback_data="upload_back"),
-        ])
+            rows.append(
+                [
+                    types.InlineKeyboardButton(
+                        text=f"🗑 {upload.file_name}",
+                        callback_data=f"del_upload_{upload.id}",
+                    )
+                ]
+            )
+        rows.append(
+            [
+                types.InlineKeyboardButton(text="◀️ Назад", callback_data="upload_back"),
+            ]
+        )
         text = f"✅ Файл удалён.\n\nВыберите файл для удаления:"
         kb = types.InlineKeyboardMarkup(inline_keyboard=rows)
     else:
@@ -787,9 +830,7 @@ async def cb_upload_back(callback: types.CallbackQuery) -> None:
     UploadStates.collecting,
     F.data == "upload_cancel",
 )
-async def cb_upload_cancel(
-    callback: types.CallbackQuery, state: FSMContext
-) -> None:
+async def cb_upload_cancel(callback: types.CallbackQuery, state: FSMContext) -> None:
     """Return to main menu — keep pending files for later."""
     await state.clear()
     try:
