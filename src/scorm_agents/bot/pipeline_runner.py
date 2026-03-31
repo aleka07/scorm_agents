@@ -94,7 +94,9 @@ class TelegramReporter:
         self._lock = asyncio.Lock()
 
         # Progress tracking state
-        self._stages_done: list[tuple[StageType, str, float]] = []  # (stage, label, elapsed)
+        self._stages_done: list[
+            tuple[StageType, str, float]
+        ] = []  # (stage, label, elapsed)
         self._current_stage: StageType | None = None
         self._current_label: str = ""
         self._current_detail: str = ""
@@ -117,7 +119,9 @@ class TelegramReporter:
             elif stage == self._error_stage:
                 lines.append(f"❌ {label}: {self._error_msg}")
             elif stage == self._current_stage:
-                detail_line = f"\n   ↳ {self._current_detail}" if self._current_detail else ""
+                detail_line = (
+                    f"\n   ↳ {self._current_detail}" if self._current_detail else ""
+                )
                 lines.append(f"⏳ {label}...{detail_line}")
             else:
                 lines.append(f"⬜ {label}")
@@ -153,7 +157,9 @@ class TelegramReporter:
             except Exception:
                 logger.debug("Failed to send/edit status message", exc_info=True)
 
-    async def finalize(self, text: str, reply_markup: types.InlineKeyboardMarkup | None = None) -> None:
+    async def finalize(
+        self, text: str, reply_markup: types.InlineKeyboardMarkup | None = None
+    ) -> None:
         """Do a final edit of the progress message with optional keyboard."""
         async with self._lock:
             try:
@@ -223,6 +229,7 @@ class TelegramReporter:
             self._current_stage = None
             text = self._render()
             asyncio.create_task(self._send_or_edit(text, force=True))
+
 
 # ── Syllabus display helpers ─────────────────────────────────────────
 
@@ -299,6 +306,7 @@ async def run_pipeline_job(
 
     # Get job queue reference for cancel checks
     from scorm_agents.bot.queue import JobQueue
+
     job_queue: JobQueue | None = bot.__dict__.get("_dp_job_queue")
 
     # Pipeline settings (from .env — not BotSettings)
@@ -324,11 +332,13 @@ async def run_pipeline_job(
         # --- Stage 1: Ingestion ---
         _check_cancel()
         # Send immediate progress so user sees activity before potentially slow ingestion
-        reporter(ProgressEvent(
-            stage=StageType.INGESTION,
-            status="started",
-            message="⏳ Подготовка документов...",
-        ))
+        reporter(
+            ProgressEvent(
+                stage=StageType.INGESTION,
+                status="started",
+                message="⏳ Подготовка документов...",
+            )
+        )
         result = await ingest_documents(
             docs_path, settings, on_progress=reporter, callbacks=callbacks
         )
@@ -356,21 +366,30 @@ async def run_pipeline_job(
                     on_message=_architect_msg_adapter,
                     doc_ids=doc_ids,
                     callbacks=callbacks,
-                    course_hours=syllabus_config.course_hours if syllabus_config else None,
-                    num_sections=syllabus_config.num_sections if syllabus_config else None,
+                    course_hours=syllabus_config.course_hours
+                    if syllabus_config
+                    else None,
+                    num_sections=syllabus_config.num_sections
+                    if syllabus_config
+                    else None,
+                    language=syllabus_config.language if syllabus_config else "ru",
                 )
                 break  # success
             except ValueError as e:
                 if attempt < max_retries:
                     logger.warning(
                         "Architect attempt %d/%d failed: %s — retrying",
-                        attempt, max_retries, e,
+                        attempt,
+                        max_retries,
+                        e,
                     )
-                    reporter(PE(
-                        stage=ST.ARCHITECT,
-                        status="progress",
-                        message=f"⚠️ Попытка {attempt}/{max_retries} — повтор...",
-                    ))
+                    reporter(
+                        PE(
+                            stage=ST.ARCHITECT,
+                            status="progress",
+                            message=f"⚠️ Попытка {attempt}/{max_retries} — повтор...",
+                        )
+                    )
                 else:
                     raise  # final attempt, let it propagate
 
@@ -392,10 +411,14 @@ async def run_pipeline_job(
             detail_rows = []
             for i, mod in enumerate(structure.modules):
                 truncated_title = mod.title[:30]
-                detail_rows.append([types.InlineKeyboardButton(
-                    text=f"📕 Модуль {i+1}: {truncated_title}",
-                    callback_data=f"syllabus_mod_{job_id}_{i}",
-                )])
+                detail_rows.append(
+                    [
+                        types.InlineKeyboardButton(
+                            text=f"📕 Модуль {i + 1}: {truncated_title}",
+                            callback_data=f"syllabus_mod_{job_id}_{i}",
+                        )
+                    ]
+                )
             syllabus_kb = types.InlineKeyboardMarkup(inline_keyboard=detail_rows)
             await bot.send_message(
                 chat_id=chat_id,
@@ -416,6 +439,7 @@ async def run_pipeline_job(
             doc_ids=doc_ids,
             on_progress=reporter,
             callbacks=callbacks,
+            language=syllabus_config.language if syllabus_config else "ru",
         )
 
         # Save content and assessment
@@ -472,9 +496,7 @@ async def run_pipeline_job(
 
         # --- Create course record & increment free tier ---
         course = await create_course(db, job.user_id, structure.title)
-        await update_course_status(
-            db, course.id, "completed", zip_path=str(zip_path)
-        )
+        await update_course_status(db, course.id, "completed", zip_path=str(zip_path))
         await increment_free_runs_used(db, job.user_id)
 
         # Update job as completed
@@ -533,4 +555,5 @@ async def run_pipeline_job(
 
 def _now_iso() -> str:
     from datetime import datetime, timezone
+
     return datetime.now(timezone.utc).isoformat()

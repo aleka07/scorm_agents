@@ -83,6 +83,9 @@ def distribute_lessons(state: PipelineState) -> list[Send]:
                         "lesson_index": li,
                         "course_title": structure.title,
                         "doc_ids": lesson_doc_ids,
+                        "language": state.get(
+                            "language", "ru"
+                        ),  # Pass language from state
                         # NOTE: callbacks=None — shared Langfuse handler causes
                         # OpenTelemetry context deadlock when used from parallel
                         # LangGraph Send coroutines (each runs in a different
@@ -126,6 +129,7 @@ async def process_lesson(state: LessonState) -> dict:
     assessment = await generate_lesson_assessment(
         settings=state["settings"],
         lesson_content=content,
+        language=state.get("language", "ru"),  # Pass language from state
         callbacks=callbacks,
     )
     logger.info("%s Assessment generated", lesson_tag)
@@ -230,6 +234,7 @@ async def run_pipeline(
     doc_ids: list[str] | None = None,
     on_progress: ProgressCallback | None = None,
     callbacks: list | None = None,
+    language: str = "ru",
 ) -> tuple[CourseContent, CourseAssessment]:
     """Run the full content generation + assessment pipeline.
 
@@ -240,6 +245,8 @@ async def run_pipeline(
         structure: CourseStructure from the Architect Agent.
         doc_ids: Optional document scope filter.
         on_progress: Optional callback for structured progress events.
+        callbacks: Optional LangChain callbacks.
+        language: Language code ('ru' or 'kk') for localization.
 
     Returns:
         Tuple of (CourseContent, CourseAssessment).
@@ -261,6 +268,7 @@ async def run_pipeline(
             "lesson_results": [],
             "course_content": None,
             "course_assessment": None,
+            "language": language,
         }
     )
 
