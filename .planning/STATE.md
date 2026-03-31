@@ -2,20 +2,20 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: milestone
-current_phase: 3
-status: unknown
-last_updated: "2026-03-31T09:31:49.447Z"
+current_phase: 03
+status: in_progress
+last_updated: "2026-03-31T00:15:00Z"
 progress:
   total_phases: 5
   completed_phases: 2
-  total_plans: 8
-  completed_plans: 8
+  total_plans: 12
+  completed_plans: 9
 ---
 
 # State: SCORM Agents — Language & UX Enhancement
 
 **Milestone:** v1.1 Language & UX  
-**Current Phase:** 3
+**Current Phase:** 03
 **Last Updated:** 2026-03-31
 
 ---
@@ -26,7 +26,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 
 **Core value:** Users can convert their corporate documents into complete, culturally-appropriate SCORM courses in Russian or Kazakh without anglicisms, with full content preservation for compliance/safety documents, and with user control over course structure.
 
-**Current focus:** Phase 02 — Terminology & Anglicism Removal
+**Current focus:** Phase 03 — Small Document Handling
 
 ---
 
@@ -36,7 +36,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 |-------|------|--------|---------|-----------|
 | 1 | Cleanup & Language Detection | ✅ Complete | 2026-03-31 | 2026-03-31 |
 | 2 | Terminology & Anglicism Removal | ✅ Complete | 2026-03-31 | 2026-03-31 |
-| 3 | Small Document Handling | 📝 Context Ready | — | — |
+| 3 | Small Document Handling | 🔄 In Progress | 2026-03-31 | — |
 | 4 | User Guidance Integration | 🔒 Blocked | — | — |
 | 5 | Integration & Polish | 🔒 Blocked | — | — |
 
@@ -44,7 +44,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 
 ## Current Blockers
 
-None. Phase 2 complete. All terminology requirements satisfied. Ready for Phase 3.
+None. Plan 03-01 complete. Phase 3 in progress. Ready for Plan 03-02.
 
 ---
 
@@ -132,7 +132,18 @@ None. Phase 2 complete. All terminology requirements satisfied. Ready for Phase 
 
 ## Active Work
 
-None. All Phase 02 plans complete. Ready for Phase 03.
+### Phase 03 — Plan 03-01 Complete
+
+- [x] **Plan 03-01** — Configuration and Detection Infrastructure
+  - Settings class extended with 4 new fields for small document handling
+  - `detect_document_size()` function with hybrid page/word detection
+  - `select_chunking_strategy()` function for auto/always/never modes
+  - Environment variable documentation in .env.example
+  - Satisfies: CONT-01, CONT-04, CONT-05
+  - SUMMARY: `.planning/phases/03-small-document-handling/03-01-SUMMARY.md`
+  - Commits: d181eba, 14cce00, cbfe4ec
+
+**Next:** Plan 03-02 — Pipeline Integration
 
 ---
 
@@ -151,6 +162,8 @@ None. All Phase 02 plans complete. Ready for Phase 03.
 | 2026-03-31 | Quote boolean keys in YAML | Prevent YAML 'true:' from becoming Python True | ✓ Committed |
 | 2026-03-31 | Language flows through pipeline state | Enables per-lesson localization with LangGraph Send API | ✓ Committed |
 | 2026-03-31 | Dynamic prompt construction with get_text() | Eliminates anglicisms at the source (agent prompts) | ✓ Committed |
+| 2026-03-31 | OR condition for small document detection (D-05) | Document is small if EITHER page count OR word count threshold met | ✓ Committed |
+| 2026-03-31 | Function return tuples for destructuring | Clean integration into pipeline code without intermediate variables | ✓ Committed |
 
 ---
 
@@ -167,15 +180,19 @@ None. All Phase 02 plans complete. Ready for Phase 03.
 
 ## Next Actions
 
-1. Plan Phase 03: Small Document Handling
-2. Implement document size detection and complete preservation mode
+1. Execute Plan 03-02: Pipeline Integration — integrate detection into chunking pipeline
+2. Execute Plan 03-03: Preservation Mode Integration — apply strategy to actual chunking
+3. Execute Plan 03-04: Test Suite — verify detection and preservation behavior
 
 ---
 
 ## Notes
 
-- Phase 1 complete with all 4 plans executed
-- Phase 2 complete with all 4 plans executed
+- Phase 3 started with Plan 03-01 complete
+- Configuration infrastructure: 4 new settings fields with defaults
+- Detection functions: hybrid page/word count algorithm implemented
+- Requirements CONT-01, CONT-04, CONT-05 satisfied
+- Ready for Plan 03-02: Pipeline Integration
 - All TERM-01 through TERM-11 requirements satisfied
 - Language threading fully implemented from DB through agents
 - Terminology glossary integrated in all agent prompts

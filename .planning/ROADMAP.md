@@ -66,7 +66,7 @@
 **Status:** 📝 PLANNED
 
 **Plan List:**
-- [ ] 03-01-PLAN.md — Configuration infrastructure: Add 4 Settings fields, detection functions, .env.example docs (CONT-04, CONT-05, CONT-01)
+- [x] 03-01-PLAN.md — Configuration infrastructure: Add 4 Settings fields, detection functions, .env.example docs (CONT-04, CONT-05, CONT-01)
 - [ ] 03-02-PLAN.md — Pipeline integration: Wire detection into both remote/local paths, chunker parameters, skip heading filter (CONT-01, CONT-02, CONT-03, CONT-06)
 - [ ] 03-03-PLAN.md — Test suite: Comprehensive tests for all CONT requirements with real fixtures (CONT-01 to CONT-06)
 

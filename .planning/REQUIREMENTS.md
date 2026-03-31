@@ -29,11 +29,11 @@
 
 ### Small Document Handling
 
-- [ ] **CONT-01**: Detect small documents (<10 pages or <5000 words)
+- [x] **CONT-01**: Detect small documents (<10 pages or <5000 words)
 - [ ] **CONT-02**: For small documents: use larger chunks (min 1000 tokens) with 0 overlap
 - [ ] **CONT-03**: For small documents: include 100% of content in course
-- [ ] **CONT-04**: Add configuration flag `COMPLETE_PRESERVATION_MODE`
-- [ ] **CONT-05**: Document threshold is configurable via env var
+- [x] **CONT-04**: Add configuration flag `COMPLETE_PRESERVATION_MODE`
+- [x] **CONT-05**: Document threshold is configurable via env var
 - [ ] **CONT-06**: Add logging for chunking strategy selection
 
 ### User Guidance Integration
@@ -122,11 +122,11 @@
 | TERM-09 | Phase 2 | Pending |
 | TERM-10 | Phase 2 | Pending |
 | TERM-11 | Phase 2 | Pending |
-| CONT-01 | Phase 3 | Pending |
+| CONT-01 | Phase 3 | Complete |
 | CONT-02 | Phase 3 | Pending |
 | CONT-03 | Phase 3 | Pending |
-| CONT-04 | Phase 3 | Pending |
-| CONT-05 | Phase 3 | Pending |
+| CONT-04 | Phase 3 | Complete |
+| CONT-05 | Phase 3 | Complete |
 | CONT-06 | Phase 3 | Pending |
 | GUID-01 | Phase 4 | Pending |
 | GUID-02 | Phase 4 | Pending |
