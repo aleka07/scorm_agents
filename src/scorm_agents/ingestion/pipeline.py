@@ -4,7 +4,7 @@ import asyncio
 import json
 from collections import OrderedDict
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -129,6 +129,8 @@ class IngestionResult:
     total_documents: int
     total_chunks: int
     summaries: list[EducationalProfile]
+    small_doc_detection: dict = field(default_factory=dict)
+    # Format: {doc_id: {"detected_as_small": bool, "method": str, "pages": int|None, "words": int, "strategy": str}}
 
 
 def _convert_and_chunk_sync(
