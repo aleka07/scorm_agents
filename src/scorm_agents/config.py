@@ -82,6 +82,13 @@ class Settings(BaseSettings):
     architect_recursion_limit: int = 30  # ~15 tool cycles per invocation
     architect_max_chapters_per_doc: int = 5  # per-doc chapter read limit
 
+    # Guidance limits for user structure approval workflow (GUID-03, GUID-08)
+    max_guidance_length: int = Field(default=2000, alias="SCORM_MAX_GUIDANCE_LENGTH")
+    max_structure_iterations: int = Field(
+        default=3, alias="SCORM_MAX_STRUCTURE_ITERATIONS"
+    )
+    structure_timeout: int = Field(default=60, alias="SCORM_STRUCTURE_TIMEOUT")
+
 
 def get_settings() -> Settings:
     """Create and return a Settings instance."""
