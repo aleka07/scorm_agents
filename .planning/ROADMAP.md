@@ -9,19 +9,26 @@
 ---
 
 ## Phase 1: Project Cleanup & Language Detection
-**Goal:** Clean project structure and implement automatic language detection
+**Goal:** Clean project structure and implement manual language selection for Russian/Kazakh (no auto-detection per D-07)
 **Requirements:** LANG-01 to LANG-05, ORG-01 to ORG-08, TEST-01 to TEST-08 (21 total)
+**Plans:** 4 plans in 2 waves
+
+**Plan List:**
+- [ ] 01-01-PLAN.md — Project cleanup: archive non-essential files, update README (ORG-01 to ORG-08)
+- [ ] 01-02-PLAN.md — Translation infrastructure: YAML files for Russian/Kazakh, loader module (LANG-04, LANG-05)
+- [ ] 01-03-PLAN.md — Bot integration: LanguageStates, keyboard, handlers, DB persistence (LANG-02, LANG-03)
+- [ ] 01-04-PLAN.md — Testing: Real documents, test suite, bot registration (TEST-01, TEST-02, TEST-06, TEST-08)
 
 **Success Criteria:**
 1. Project structure is clean with all non-essential files moved to archive/
-2. Language detection works for Russian and Kazakh documents
-3. User can override auto-detected language
+2. **Manual language selection works** for Russian and Kazakh (no auto-detection per D-07)
+3. User explicitly selects language after document upload
 4. All UI messages have Russian and Kazakh versions
-5. Tests pass for language detection module
-6. **REAL TESTS ONLY**: No mocks — all tests use real documents and vLLM endpoint
+5. Tests pass with REAL documents (no mocks)
+6. **REAL TESTS ONLY**: No mocks — all tests use real documents
 
 **Key Risks:**
-- Language detection accuracy for short documents
+- Bot flow interruption during state transition changes
 - Breaking changes during file moves
 
 ---
@@ -139,4 +146,4 @@ Week 3: Phase 4 (Guidance) + Phase 5 (Integration)
 
 ---
 
-*Last updated: 2025-03-31*
+*Last updated: 2025-03-31 after Phase 1 planning*
