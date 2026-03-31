@@ -22,13 +22,22 @@ Users can convert their corporate documents into complete, culturally-appropriat
 - ✓ Chamilo LMS compatibility — existing
 - ✓ Parallel lesson generation via LangGraph — existing
 - ✓ ChromaDB vector storage with embeddings — existing
+- ✓ ORG-01: Audit and reorganize project structure — validated in Phase 01
+- ✓ ORG-02: Move non-relevant/experimental files to archive/ — validated in Phase 01
+- ✓ ORG-03: Clean up root directory — validated in Phase 01
+- ✓ ORG-04: Update documentation to reflect new structure — validated in Phase 01
+- ✓ ORG-05: Create archive/ with organized subdirectories — validated in Phase 01
+- ✓ ORG-06: Remove image.png and other artifacts from root — validated in Phase 01
+- ✓ ORG-07: Ensure all source code remains under src/ — validated in Phase 01
+- ✓ ORG-08: Ensure all tests remain under tests/ — validated in Phase 01
+- ✓ LANG-02: Add Kazakh language support for bot messages — validated in Phase 01
+- ✓ LANG-03: Create language detection and selection system — validated in Phase 01
+- ✓ LANG-04: Localize UI strings and bot messages (ru/kk) — validated in Phase 01
+- ✓ LANG-05: Error messages are localized — validated in Phase 01
 
 ### Active
 
 - [ ] LANG-01: Add Russian language support for all generated content
-- [ ] LANG-02: Add Kazakh language support for all generated content
-- [ ] LANG-03: Create language detection and selection system
-- [ ] LANG-04: Localize UI strings and bot messages (ru/kk)
 - [ ] TERM-01: Replace anglicisms with native terms (True/False → Верно/Неверно, Knowledge check → Проверка знаний, etc.)
 - [ ] TERM-02: Create terminology glossary for Russian education domain
 - [ ] TERM-03: Create terminology glossary for Kazakh education domain
@@ -41,10 +50,6 @@ Users can convert their corporate documents into complete, culturally-appropriat
 - [ ] GUID-02: Allow users to provide custom course outline via bot
 - [ ] GUID-03: Support "review and approve" workflow for Architect Agent proposals
 - [ ] GUID-04: Enable editing of generated course structure before content generation
-- [ ] ORG-01: Audit and reorganize project structure
-- [ ] ORG-02: Move non-relevant/experimental files to `other_stuff/` or `archive/`
-- [ ] ORG-03: Clean up root directory (remove unused files)
-- [ ] ORG-04: Update documentation to reflect new structure
 
 ### Out of Scope
 
@@ -119,4 +124,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2025-03-31 after initialization*
+*Last updated: 2026-03-31 after Phase 01 completion*
