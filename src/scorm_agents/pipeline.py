@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 # State definitions
 # ---------------------------------------------------------------------------
 
+
 class PipelineState(TypedDict):
     """Overall pipeline state — shared across the graph."""
 
@@ -33,6 +34,7 @@ class PipelineState(TypedDict):
     lesson_results: Annotated[list[dict], operator.add]  # fan-in reducer
     course_content: CourseContent | None
     course_assessment: CourseAssessment | None
+    language: str  # Language code ('ru' or 'kk')
 
 
 class LessonState(TypedDict):
@@ -47,11 +49,13 @@ class LessonState(TypedDict):
     course_title: str
     doc_ids: list[str] | None
     callbacks: list | None
+    language: str  # Language code ('ru' or 'kk')
 
 
 # ---------------------------------------------------------------------------
 # Graph nodes
 # ---------------------------------------------------------------------------
+
 
 def distribute_lessons(state: PipelineState) -> list[Send]:
     """Fan-out: create a Send for each lesson in the course structure."""
@@ -63,7 +67,8 @@ def distribute_lessons(state: PipelineState) -> list[Send]:
             objectives = [obj.text for obj in lesson.objectives]
             # Per-lesson doc_id routing (ADR-042): use lesson-specific IDs if specified
             lesson_doc_ids = (
-                lesson.source_doc_ids if hasattr(lesson, 'source_doc_ids') and lesson.source_doc_ids
+                lesson.source_doc_ids
+                if hasattr(lesson, "source_doc_ids") and lesson.source_doc_ids
                 else state["doc_ids"]
             )
             sends.append(
@@ -99,6 +104,7 @@ async def process_lesson(state: LessonState) -> dict:
     # Create a per-lesson Langfuse handler to avoid OpenTelemetry context
     # deadlock that occurs when sharing a single handler across parallel coroutines.
     from scorm_agents.tracing import get_langfuse_handler
+
     handler = get_langfuse_handler(state["settings"])
     callbacks = [handler] if handler else None
 
@@ -201,6 +207,7 @@ def assemble(state: PipelineState) -> dict:
 # ---------------------------------------------------------------------------
 # Graph construction
 # ---------------------------------------------------------------------------
+
 
 def _build_graph() -> StateGraph:
     """Construct the LangGraph pipeline."""
