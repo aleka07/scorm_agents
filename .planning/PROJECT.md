@@ -96,6 +96,7 @@ Users can convert their corporate documents into complete, culturally-appropriat
 - **Performance:** Language detection/processing should not increase generation time by >20%
 - **Data Privacy:** All processing stays on-premise (vLLM local), no external translation APIs
 - **Testing:** NO MOCK TESTS — only real end-to-end tests that verify actual functionality with real documents and real LLM calls. Tests must prove features work in production conditions.
+- **Brownfield Testing:** All infrastructure changes (DB schema, config formats) must test both fresh installs AND upgrade paths from existing deployments
 
 ## Key Decisions
 
@@ -105,6 +106,7 @@ Users can convert their corporate documents into complete, culturally-appropriat
 | Threshold-based small document handling | Complete preservation for docs <10 pages balances thoroughness with performance | — Pending |
 | Human-in-the-loop for course structure | Users need control over training content for compliance accuracy | — Pending |
 | Project cleanup before feature work | Technical debt slows development, clean slate enables faster iteration | — Pending |
+| Brownfield testing mandatory | Production has existing state (DB, configs) — test upgrade paths, not just fresh installs | Validated in Phase 01 — see LESSONS.md |
 
 ## Evolution
 
@@ -124,4 +126,5 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-03-31 after Phase 01 completion*
+*Last updated: 2026-03-31 after Phase 01 completion*  
+*See also: [LESSONS.md](./LESSONS.md) — Quality gates and retrospective*
