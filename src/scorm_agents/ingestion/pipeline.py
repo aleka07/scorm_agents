@@ -301,9 +301,16 @@ async def ingest_documents(
 
     # 3. Convert new documents + extract chapter data
     all_chunks: list[DocumentChunk] = []
-    # doc_id -> (doc_name, toc_entries, chapters, per_doc_chunks)
+    # Track chunking strategy per document for metadata
+    doc_chunking_strategies: dict[
+        str, str
+    ] = {}  # doc_id -> "standard" | "complete_preservation"
+    doc_detection_results: dict[
+        str, tuple[bool, str, dict]
+    ] = {}  # doc_id -> (is_small, method, metadata)
+    # doc_id -> (doc_name, toc_entries, chapters, per_doc_chunks, is_small, use_heading_filter)
     doc_extractions: dict[
-        str, tuple[str, list[TocEntry], list[Chapter], list[DocumentChunk]]
+        str, tuple[str, list[TocEntry], list[Chapter], list[DocumentChunk], bool, bool]
     ] = {}
 
     # Decide: remote (GPU) or local (CPU) conversion
@@ -353,6 +360,51 @@ async def ingest_documents(
                     max_tokens=settings.chunk_max_tokens,
                     merge_peers=settings.chunk_merge_peers,
                 )
+
+                # Detection and potential re-chunking for small documents
+                chunks_text = "\n\n".join(c.text for c in result.chunks)
+                is_small, detection_method, detection_metadata = detect_document_size(
+                    result, chunks_text, settings
+                )
+                max_tokens, merge_peers, use_heading_filter = select_chunking_strategy(
+                    settings, is_small
+                )
+
+                # Re-chunk with preservation strategy if needed
+                if is_small and (
+                    max_tokens != settings.chunk_max_tokens
+                    or merge_peers != settings.chunk_merge_peers
+                ):
+                    if result.docling_document:
+                        result.chunks = chunk_document(
+                            result.docling_document,
+                            doc_id,
+                            doc_name,
+                            max_tokens=max_tokens,
+                            merge_peers=merge_peers,
+                        )
+
+                # Log detection decision
+                if is_small:
+                    logger.info(
+                        "Document %s: %s pages / %s words → detected as small, using complete preservation mode",
+                        doc_name,
+                        detection_metadata.get("pages", "N/A"),
+                        detection_metadata["words"],
+                    )
+
+                # Store for metadata and filtering decisions
+                doc_detection_results[doc_id] = (
+                    is_small,
+                    detection_method,
+                    detection_metadata,
+                )
+                doc_chunking_strategies[doc_id] = (
+                    "complete_preservation"
+                    if (is_small or settings.complete_preservation_mode == "always")
+                    else "standard"
+                )
+
                 all_chunks.extend(result.chunks)
                 _save_chunks(
                     result.chunks,
@@ -382,6 +434,8 @@ async def ingest_documents(
                     toc_entries,
                     chapters,
                     result.chunks,
+                    is_small,
+                    use_heading_filter,
                 )
 
             # Clear GPU cache to prevent OOM (ADR-043)
@@ -400,6 +454,50 @@ async def ingest_documents(
                 settings.chunk_max_tokens,
                 settings.chunk_merge_peers,
             )
+
+            # Detection and potential re-chunking for small documents
+            chunks_text = "\n\n".join(c.text for c in chunks)
+            is_small, detection_method, detection_metadata = detect_document_size(
+                result, chunks_text, settings
+            )
+            max_tokens, merge_peers, use_heading_filter = select_chunking_strategy(
+                settings, is_small
+            )
+
+            # Re-chunk with preservation strategy if needed
+            if is_small and (
+                max_tokens != settings.chunk_max_tokens
+                or merge_peers != settings.chunk_merge_peers
+            ):
+                chunks = chunk_document(
+                    result.document,
+                    doc_id,
+                    doc_name,
+                    max_tokens=max_tokens,
+                    merge_peers=merge_peers,
+                )
+
+            # Log detection decision
+            if is_small:
+                logger.info(
+                    "Document %s: %s pages / %s words → detected as small, using complete preservation mode",
+                    doc_name,
+                    detection_metadata.get("pages", "N/A"),
+                    detection_metadata["words"],
+                )
+
+            # Store for metadata and filtering decisions
+            doc_detection_results[doc_id] = (
+                is_small,
+                detection_method,
+                detection_metadata,
+            )
+            doc_chunking_strategies[doc_id] = (
+                "complete_preservation"
+                if (is_small or settings.complete_preservation_mode == "always")
+                else "standard"
+            )
+
             all_chunks.extend(chunks)
             _save_chunks(
                 chunks,
@@ -426,7 +524,14 @@ async def ingest_documents(
                 logger.warning("Failed to extract TOC from local doc: %s", exc)
                 toc_entries = extract_native_toc(None, chunks=chunks)
             chapters = _chapters_from_chunks(chunks)
-            doc_extractions[doc_id] = (doc_name, toc_entries, chapters, chunks)
+            doc_extractions[doc_id] = (
+                doc_name,
+                toc_entries,
+                chapters,
+                chunks,
+                is_small,
+                use_heading_filter,
+            )
 
     tracker.update(f"New: {len(all_chunks)} chunks from {len(new_files)} documents")
 
