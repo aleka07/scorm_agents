@@ -14,7 +14,7 @@
 **Plans:** 4 plans in 2 waves
 
 **Plan List:**
-- [ ] 01-01-PLAN.md — Project cleanup: archive non-essential files, update README (ORG-01 to ORG-08)
+- [x] 01-01-PLAN.md — Project cleanup: archive non-essential files, update README (ORG-01 to ORG-08)
 - [ ] 01-02-PLAN.md — Translation infrastructure: YAML files for Russian/Kazakh, loader module (LANG-04, LANG-05)
 - [ ] 01-03-PLAN.md — Bot integration: LanguageStates, keyboard, handlers, DB persistence (LANG-02, LANG-03)
 - [ ] 01-04-PLAN.md — Testing: Real documents, test suite, bot registration (TEST-01, TEST-02, TEST-06, TEST-08)
