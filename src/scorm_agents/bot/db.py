@@ -305,6 +305,86 @@ async def get_user_active_jobs(db: aiosqlite.Connection, user_id: int) -> list[J
         return [_row_to_job(r) for r in rows]
 
 
+# ── Job Guidance Functions ──────────────────────────────────────────
+
+
+async def update_job_proposed_structure(
+    db: aiosqlite.Connection,
+    job_id: int,
+    proposed_structure: str | None = None,
+    structure_approved: bool | None = None,
+    structure_iteration: int | None = None,
+    user_guidance: str | None = None,
+) -> None:
+    """Update guidance-related fields for a job.
+
+    Updates any combination of the guidance fields. Only fields that are
+    provided (not None) will be updated.
+
+    Args:
+        db: Database connection
+        job_id: The job ID to update
+        proposed_structure: JSON string of CourseStructure from Architect Agent
+        structure_approved: Boolean flag indicating user approval
+        structure_iteration: Modification round counter (0-3)
+        user_guidance: Raw guidance text from user
+    """
+    sets: list[str] = []
+    params: list[str | int | bool | None] = []
+
+    if proposed_structure is not None:
+        sets.append("proposed_structure = ?")
+        params.append(proposed_structure)
+    if structure_approved is not None:
+        sets.append("structure_approved = ?")
+        params.append(structure_approved)
+    if structure_iteration is not None:
+        sets.append("structure_iteration = ?")
+        params.append(structure_iteration)
+    if user_guidance is not None:
+        sets.append("user_guidance = ?")
+        params.append(user_guidance)
+
+    if not sets:
+        return  # Nothing to update
+
+    params.append(job_id)
+    await db.execute(
+        f"UPDATE jobs SET {', '.join(sets)} WHERE id = ?",
+        params,
+    )
+    await db.commit()
+
+
+async def get_job_proposed_structure(
+    db: aiosqlite.Connection, job_id: int
+) -> tuple[str | None, bool, int, str | None] | None:
+    """Fetch proposed structure and guidance fields for a job.
+
+    Args:
+        db: Database connection
+        job_id: The job ID to fetch
+
+    Returns:
+        Tuple of (proposed_structure, is_approved, iteration_count, user_guidance)
+        or None if job not found.
+    """
+    cursor = await db.execute(
+        "SELECT proposed_structure, structure_approved, structure_iteration, "
+        "user_guidance FROM jobs WHERE id = ?",
+        (job_id,),
+    )
+    row = await cursor.fetchone()
+    if not row:
+        return None
+    return (
+        row["proposed_structure"],
+        bool(row["structure_approved"]),
+        row["structure_iteration"],
+        row["user_guidance"],
+    )
+
+
 # ── Admin queries ────────────────────────────────────────────────────
 
 
@@ -654,6 +734,16 @@ def _row_to_job(row: aiosqlite.Row) -> Job:
         completed_at=datetime.fromisoformat(row["completed_at"])
         if row["completed_at"]
         else None,
+        user_guidance=row["user_guidance"] if "user_guidance" in row.keys() else None,
+        proposed_structure=row["proposed_structure"]
+        if "proposed_structure" in row.keys()
+        else None,
+        structure_approved=bool(row["structure_approved"])
+        if "structure_approved" in row.keys()
+        else False,
+        structure_iteration=row["structure_iteration"]
+        if "structure_iteration" in row.keys()
+        else 0,
     )
 
 
