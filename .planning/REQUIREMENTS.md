@@ -38,14 +38,14 @@
 
 ### User Guidance Integration
 
-- [ ] **GUID-01**: Add bot command `/structure` for user to provide custom outline
-- [ ] **GUID-02**: Accept course outline as text, markdown, or file upload
-- [ ] **GUID-03**: Parse user outline into structured format (JSON)
+- [x] **GUID-01**: Add bot command `/structure` for user to provide custom outline
+- [x] **GUID-02**: Accept course outline as text, markdown, or file upload
+- [x] **GUID-03**: Parse user outline into structured format (JSON)
 - [ ] **GUID-04**: Use user outline as seed for Architect Agent (not replacement)
 - [ ] **GUID-05**: Architect Agent presents proposal for user review/approval
 - [ ] **GUID-06**: User can request modifications to proposed structure
 - [ ] **GUID-07**: User can approve structure to proceed to generation
-- [ ] **GUID-08**: Store user-approved structure for content generation phase
+- [x] **GUID-08**: Store user-approved structure for content generation phase
 
 ### Project Reorganization
 
@@ -128,14 +128,14 @@
 | CONT-04 | Phase 3 | Complete |
 | CONT-05 | Phase 3 | Complete |
 | CONT-06 | Phase 3 | Complete |
-| GUID-01 | Phase 4 | Pending |
-| GUID-02 | Phase 4 | Pending |
-| GUID-03 | Phase 4 | Pending |
+| GUID-01 | Phase 4 | Complete |
+| GUID-02 | Phase 4 | Complete |
+| GUID-03 | Phase 4 | Complete |
 | GUID-04 | Phase 4 | Pending |
 | GUID-05 | Phase 4 | Pending |
 | GUID-06 | Phase 4 | Pending |
 | GUID-07 | Phase 4 | Pending |
-| GUID-08 | Phase 4 | Pending |
+| GUID-08 | Phase 4 | Complete |
 | ORG-01 | Phase 1 | Complete |
 | ORG-02 | Phase 1 | Complete |
 | ORG-03 | Phase 1 | Complete |
