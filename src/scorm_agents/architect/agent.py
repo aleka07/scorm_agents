@@ -128,21 +128,69 @@ def build_system_prompt(
 
     if course_hours is not None or num_sections is not None:
         lines = ["\n\n## Course Constraints\n"]
-        lines.append("The user has specified the following constraints for this course:")
+        lines.append(
+            "The user has specified the following constraints for this course:"
+        )
         if course_hours is not None:
             lines.append(f"- Target course duration: {course_hours:g} hours")
         if num_sections is not None:
             lines.append(f"- Number of modules/sections: {num_sections}")
         lines.append("")
         if num_sections is not None:
-            lines.append(f"You MUST structure the course to have EXACTLY {num_sections} modules.")
+            lines.append(
+                f"You MUST structure the course to have EXACTLY {num_sections} modules."
+            )
         if course_hours is not None:
             lines.append(
                 f"Distribute lessons across modules so the total course duration "
                 f"is approximately {course_hours:g} hours."
             )
-            lines.append("Assume each lesson takes approximately 10-15 minutes of study time.")
+            lines.append(
+                "Assume each lesson takes approximately 10-15 minutes of study time."
+            )
         prompt += "\n".join(lines)
+
+    return prompt
+
+
+def _build_system_prompt(
+    goals: list[str] | None = None,
+    *,
+    course_hours: float | None = None,
+    num_sections: int | None = None,
+    language: str = "ru",
+) -> str:
+    """Build localized system prompt with terminology substitution.
+
+    Args:
+        goals: Optional list of user-defined learning goals.
+        course_hours: Optional target duration in hours.
+        num_sections: Optional target number of modules/sections.
+        language: Language code for terminology ('ru' or 'kk').
+
+    Returns:
+        The localized system prompt string.
+    """
+    from scorm_agents.translations import get_text
+
+    # Get terminology
+    objectives_heading = get_text("terminology.learning_objectives", lang=language)
+    learner_term = get_text("terminology.learner", lang=language)
+    learner_able = get_text("terminology.learner_will_be_able", lang=language)
+    module_term = get_text("terminology.module", lang=language)
+    lesson_term = get_text("terminology.lesson", lang=language)
+
+    # Build base prompt with goals/constraints using existing function
+    prompt = build_system_prompt(
+        goals, course_hours=course_hours, num_sections=num_sections
+    )
+
+    # Substitute terminology into the prompt
+    prompt = prompt.replace(
+        "Learning objectives for each lesson (what the learner will know/do)",
+        f"{objectives_heading} for each {lesson_term} (what the {learner_term} will know/do)",
+    )
+    prompt = prompt.replace("Learner will be able to", learner_able)
 
     return prompt
 
@@ -155,6 +203,7 @@ async def run_architect(
     goals: list[str] | None = None,
     course_hours: float | None = None,
     num_sections: int | None = None,
+    language: str = "ru",
 ) -> CourseStructure:
     """Run the Architect Agent to explore documents and propose a course structure.
 
@@ -177,14 +226,14 @@ async def run_architect(
     llm = create_llm(settings, callbacks=callbacks)
     tools = create_architect_tools(settings, doc_ids=doc_ids)
 
-    prompt = build_system_prompt(
-        goals, course_hours=course_hours, num_sections=num_sections
+    localized_prompt = _build_system_prompt(
+        goals, course_hours=course_hours, num_sections=num_sections, language=language
     )
 
     agent = create_react_agent(
         model=llm,
         tools=tools,
-        prompt=prompt,
+        prompt=localized_prompt,
     )
 
     # Build the human message — mention goals if provided
@@ -193,7 +242,11 @@ async def run_architect(
     else:
         human_content = "Explore the documents and design a course structure."
 
-    config = {"callbacks": callbacks, "recursion_limit": settings.architect_recursion_limit} if callbacks else {"recursion_limit": settings.architect_recursion_limit}
+    config = (
+        {"callbacks": callbacks, "recursion_limit": settings.architect_recursion_limit}
+        if callbacks
+        else {"recursion_limit": settings.architect_recursion_limit}
+    )
     try:
         result = await agent.ainvoke(
             {"messages": [HumanMessage(content=human_content)]},
@@ -216,7 +269,9 @@ async def run_architect(
             role = getattr(msg, "type", "unknown")
             if role == "ai" and hasattr(msg, "tool_calls") and msg.tool_calls:
                 for tc in msg.tool_calls:
-                    on_message(f"🔧 Calling {tc['name']}({_summarize_args(tc.get('args', {}))})")
+                    on_message(
+                        f"🔧 Calling {tc['name']}({_summarize_args(tc.get('args', {}))})"
+                    )
             elif role == "tool":
                 preview = str(msg.content)[:200]
                 on_message(f"  ↳ {preview}...")
@@ -252,8 +307,7 @@ def _parse_course_structure(text: str) -> CourseStructure:
             json_str = match.group(0)
         else:
             raise ValueError(
-                f"Could not find JSON in agent output. "
-                f"Last 500 chars: {text[-500:]}"
+                f"Could not find JSON in agent output. Last 500 chars: {text[-500:]}"
             )
 
     # Sanitize before parsing
