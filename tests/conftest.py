@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
+from pathlib import Path
+from typing import AsyncGenerator, Generator
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
@@ -24,6 +27,42 @@ async def db():
         conn = await init_db(os.path.join(d, "test.db"))
         yield conn
         await conn.close()
+
+
+# ── Real document fixtures per TEST-01, D-18, D-19 ─────────────────────
+
+
+@pytest.fixture(scope="session")
+def fixtures_dir() -> Path:
+    """Return the path to test fixtures directory."""
+    return Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture(scope="session")
+def ru_document(fixtures_dir: Path) -> Path:
+    """Return path to Russian test document."""
+    # Find first .docx or .pdf file in ru/
+    ru_dir = fixtures_dir / "ru"
+    for ext in [".docx", ".pdf", ".txt"]:
+        files = list(ru_dir.glob(f"*{ext}"))
+        if files:
+            return files[0]
+    raise FileNotFoundError(f"No test document found in {ru_dir}")
+
+
+@pytest.fixture(scope="session")
+def kk_document(fixtures_dir: Path) -> Path:
+    """Return path to Kazakh test document."""
+    # Find first .docx or .pdf file in kk/
+    kk_dir = fixtures_dir / "kk"
+    for ext in [".docx", ".pdf", ".txt"]:
+        files = list(kk_dir.glob(f"*{ext}"))
+        if files:
+            return files[0]
+    raise FileNotFoundError(f"No test document found in {kk_dir}")
+
+
+# ── Mock fixtures (legacy, for backward compatibility) ─────────────────
 
 
 @pytest.fixture
