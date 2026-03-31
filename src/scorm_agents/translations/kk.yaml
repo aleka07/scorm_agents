@@ -1,0 +1,46 @@
+# Kazakh translations for SCORM Agents
+# Structure: domain.key for dot-notation access
+# Translators: Keep consistent with TERM-01 through TERM-06 terminology requirements
+
+bot:
+  upload_prompt: "Курсты құру үшін құжатты жүктеңіз (PDF, DOCX, PPTX)"
+  language_prompt: "Курс тілін таңдаңыз:"
+  language_selected: "✅ Курс тілі: {language}"
+  processing: "⏳ Құжатты өңдеудемін..."
+  file_uploaded: "✅ Файл жүктелді"
+  upload_done: "✅ Барлық файлдар жүктелді"
+  course_hours_prompt: "Курс қанша сағатты құрайды?"
+  sections_prompt: "Курста неше бөлім бар? (3-5 ұсынылады)"
+  generating: "🎓 Курсты жасаудемін... Бұл бірнеше минутты алады"
+  completed: "✅ Курс дайын!"
+
+ui:
+  next_lesson: "Келесі сабақ"
+  previous_lesson: "Алдыңғы сабақ"
+  knowledge_check: "Білімді тексеру"
+  learner: "Оқушы"
+  learning_objectives: "Оқу мақсаттары"
+  course_navigation: "Курстың навигациясы"
+  submit: "Жіберу"
+  next: "Келесі"
+  back: "Артқа"
+
+assessment:
+  true: "Дұрыс"
+  false: "Қате"
+  matching: "Сәйкестендіру"
+  single_choice: "Бір нұсқаны таңдау"
+  multiple_choice: "Көп нұсқаны таңдау"
+  fill_in_blank: "Бос орынды толтырыңыз"
+  correct_answer: "Дұрыс жауап"
+  your_answer: "Сіздің жауабыңыз"
+  score: "Ұпай"
+  passed: "Өтті"
+  failed: "Өтпеді"
+
+errors:
+  file_too_large: "❌ Файл тым үлкен ({size} МБ). Максимум: {max_size} МБ"
+  unsupported_format: "❌ {format} форматы қолданбайды"
+  upload_failed: "❌ Файлды жүктеу қатесі"
+  processing_failed: "❌ Құжатты өңдеу қатесі"
+  generic: "❌ Қате орын алды. Кейінірек қайта байқап көріңіз."
