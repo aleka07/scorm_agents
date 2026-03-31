@@ -1,0 +1,46 @@
+# Russian translations for SCORM Agents
+# Structure: domain.key for dot-notation access
+# Translators: Keep consistent with TERM-01 through TERM-06 terminology requirements
+
+bot:
+  upload_prompt: "Загрузите документ для создания курса (PDF, DOCX, PPTX)"
+  language_prompt: "Выберите язык курса:"
+  language_selected: "✅ Язык курса: {language}"
+  processing: "⏳ Обрабатываю документ..."
+  file_uploaded: "✅ Файл загружен"
+  upload_done: "✅ Все файлы загружены"
+  course_hours_prompt: "Сколько часов длится курс?"
+  sections_prompt: "Сколько разделов в курсе? (рекомендуется 3-5)"
+  generating: "🎓 Генерирую курс... Это может занять несколько минут"
+  completed: "✅ Курс готов!"
+
+ui:
+  next_lesson: "Следующий урок"
+  previous_lesson: "Предыдущий урок"
+  knowledge_check: "Проверка знаний"
+  learner: "Обучающийся"
+  learning_objectives: "Цели обучения"
+  course_navigation: "Навигация по курсу"
+  submit: "Отправить"
+  next: "Далее"
+  back: "Назад"
+
+assessment:
+  true: "Верно"
+  false: "Неверно"
+  matching: "Сопоставление"
+  single_choice: "Выбор одного варианта"
+  multiple_choice: "Множественный выбор"
+  fill_in_blank: "Заполните пропуск"
+  correct_answer: "Правильный ответ"
+  your_answer: "Ваш ответ"
+  score: "Балл"
+  passed: "Пройдено"
+  failed: "Не пройдено"
+
+errors:
+  file_too_large: "❌ Файл слишком большой ({size} МБ). Максимум: {max_size} МБ"
+  unsupported_format: "❌ Формат {format} не поддерживается"
+  upload_failed: "❌ Ошибка загрузки файла"
+  processing_failed: "❌ Ошибка обработки документа"
+  generic: "❌ Произошла ошибка. Попробуйте позже."
