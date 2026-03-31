@@ -44,3 +44,33 @@ errors:
   upload_failed: "❌ Файлды жүктеу қатесі"
   processing_failed: "❌ Құжатты өңдеу қатесі"
   generic: "❌ Қате орын алды. Кейінірек қайта байқап көріңіз."
+
+terminology:
+  # Educational roles
+  learner: "Оқушы"
+  learner_will_be_able: "Оқушы мыналарды істей алады"
+  
+  # Course structure
+  learning_objectives: "Оқу мақсаттары"
+  module: "Модуль"
+  lesson: "Сабақ"
+  
+  # Assessment types (for prompt generation)
+  true_false: "дұрыс/қате"
+  true_false_statements: "дұрыс/қате тұжырымдамалары"
+  matching: "сәйкестендіру"
+  matching_question: "сәйкестендіру сұрағы"
+  single_choice: "жауапты таңдау"
+  multiple_choice: "көп жауапты таңдау"
+  
+  # UI Labels
+  knowledge_check: "Білімді тексеру"
+  next_lesson: "Келесі сабақ"
+  previous_lesson: "Алдыңғы сабақ"
+  
+  # Assessment UI
+  check_answers: "Жауаптарды тексеру"
+  correct: "Дұрыс"
+  incorrect: "Қате"
+  score: "Ұпай"
+  select_option: "Нұсқаны таңдаңыз"
