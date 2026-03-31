@@ -12,6 +12,7 @@ Extends to include review, modification, and approval workflow per D-10 through 
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,7 @@ from scorm_agents.bot.db import (
     update_job_proposed_structure,
     upsert_syllabus_config,
 )
+from scorm_agents.bot.handlers.upload import upload_router
 from scorm_agents.bot.keyboards import (
     main_menu_keyboard,
     structure_modification_keyboard,
@@ -497,9 +499,7 @@ async def cb_approve_structure(
 
     if job_id:
         # Mark as approved in database
-        await update_job_proposed_structure(
-            db, int(job_id), structure_approved=True
-        )
+        await update_job_proposed_structure(db, int(job_id), structure_approved=True)
 
     # Clear FSM state
     await state.clear()
@@ -608,7 +608,9 @@ async def cb_structure_action(
 
             try:
                 structure = CourseStructure.from_json(structure_json)
-                await show_proposed_structure(callback, structure, job_id, iteration, lang)
+                await show_proposed_structure(
+                    callback, structure, job_id, iteration, lang
+                )
             except Exception:
                 # Fallback: just show message
                 text = get_text("bot.structure_review_title", lang)
@@ -702,7 +704,7 @@ async def on_modification_text(
 
     # Show processing message
     processing_msg = await message.answer(
-        "🤖 {"Обрабатываю изменения..." if lang == 'ru' else 'Өзгерістерді өңдеудемін...'}"
+        f"🤖 {'Обрабатываю изменения...' if lang == 'ru' else 'Өзгерістерді өңдеудемін...'}"
     )
 
     # Call modification agent
@@ -721,7 +723,10 @@ async def on_modification_text(
             structure_iteration=new_iteration,
         )
         await update_job_proposed_structure(
-            db, int(job_id), proposed_structure=modified_json, structure_iteration=new_iteration
+            db,
+            int(job_id),
+            proposed_structure=modified_json,
+            structure_iteration=new_iteration,
         )
 
         # Delete processing message
@@ -731,7 +736,9 @@ async def on_modification_text(
         await state.set_state(StructureGuidanceStates.reviewing)
 
         # Show updated structure
-        await show_proposed_structure(message, modified_structure, int(job_id), new_iteration, lang)
+        await show_proposed_structure(
+            message, modified_structure, int(job_id), new_iteration, lang
+        )
 
     except Exception as e:
         logger.exception("Structure modification failed: %s", e)
