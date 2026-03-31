@@ -90,7 +90,7 @@
 **Status:** 📝 PLANNED
 
 **Plan List:**
-- [ ] 04-01-PLAN.md — Database and infrastructure: Migration #2 for jobs table, DB helper functions, settings configuration for guidance limits (GUID-03, GUID-08)
+- [x] 04-01-PLAN.md — Database and infrastructure: Migration #2 for jobs table, DB helper functions, settings configuration for guidance limits (GUID-03, GUID-08)
 - [ ] 04-02-PLAN.md — FSM states and guidance collection: StructureGuidanceStates FSM, guidance collection handlers via text/file upload, translation strings (GUID-01, GUID-02, GUID-03)
 - [ ] 04-03-PLAN.md — Review and modification workflow: Architect guidance parameter, LLM-powered modification agent, review/approve/modify handlers, action keyboards (GUID-04, GUID-05, GUID-06, GUID-07)
 - [ ] 04-04-PLAN.md — Integration and testing: Router registration, pipeline runner approval check, Architect timeout handling, end-to-end test suite for all GUID requirements (GUID-01 to GUID-08)
