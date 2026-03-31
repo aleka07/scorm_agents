@@ -1,5 +1,7 @@
 """Configuration management using pydantic-settings (ADR-009)."""
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,7 +26,9 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.3
     llm_max_tokens: int = 16384
     llm_enable_thinking: bool = False  # ADR-010
-    llm_timeout: float = 18000.0  # seconds — 30 min, pipeline generation can be very long
+    llm_timeout: float = (
+        18000.0  # seconds — 30 min, pipeline generation can be very long
+    )
 
     # Embedding Service (ADR-012)
     embedding_base_url: str = "http://localhost:8001/v1"
@@ -36,14 +40,20 @@ class Settings(BaseSettings):
     reranker_model: str = "Qwen/Qwen3-Reranker-8B"
     reranker_api_key: str = "EMPTY"
     reranker_top_n: int = 10
-    reranker_enabled: bool = False   # ADR-034 — bypass reranker by default
-    retrieval_top_n: int = 10        # ADR-036 — cosine-ranked top-N when reranker off
+    reranker_enabled: bool = False  # ADR-034 — bypass reranker by default
+    retrieval_top_n: int = 10  # ADR-036 — cosine-ranked top-N when reranker off
     retrieval_similarity_threshold: float = 0.45  # ADR-P2 — max cosine distance (1-similarity); chunks above this are filtered
-    retrieval_n_results: int = 15    # ADR-P2 — per-query ChromaDB results limit
+    retrieval_n_results: int = 15  # ADR-P2 — per-query ChromaDB results limit
 
     # Chunking (HybridChunker)
     chunk_max_tokens: int = 512
     chunk_merge_peers: bool = True
+
+    # Small Document Handling (Complete Preservation Mode)
+    complete_preservation_mode: Literal["auto", "always", "never"] = "auto"
+    small_doc_page_threshold: int = 20
+    small_doc_word_threshold: int = 10000
+    small_doc_chunk_tokens: int = 1000
 
     # Summarization (Map-Reduce)
     summarize_concurrency: int = 10  # parallel heading-group LLM calls
@@ -62,15 +72,15 @@ class Settings(BaseSettings):
 
     # Docling Serve (GPU-accelerated, optional — empty = use local Docling)
     docling_serve_url: str = ""
-    docling_max_retries: int = 3              # ADR-056 — retry on Docker restart
-    docling_retry_delay: float = 30.0         # seconds between retries
+    docling_max_retries: int = 3  # ADR-056 — retry on Docker restart
+    docling_retry_delay: float = 30.0  # seconds between retries
 
     # Course defaults
     default_mastery_score: int = 70
 
     # Agent guardrails (ADR-050)
-    architect_recursion_limit: int = 30        # ~15 tool cycles per invocation
-    architect_max_chapters_per_doc: int = 5    # per-doc chapter read limit
+    architect_recursion_limit: int = 30  # ~15 tool cycles per invocation
+    architect_max_chapters_per_doc: int = 5  # per-doc chapter read limit
 
 
 def get_settings() -> Settings:
