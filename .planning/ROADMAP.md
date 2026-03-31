@@ -87,13 +87,13 @@
 **Goal:** Add human-in-the-loop for course structure with custom outline support
 **Requirements:** GUID-01 to GUID-08 (8 total)
 **Plans:** 4 plans in 3 waves
-**Status:** 🔄 IN PROGRESS
+**Status:** ✅ COMPLETE
 
 **Plan List:**
 - [x] 04-01-PLAN.md — Database and infrastructure: Migration #2 for jobs table, DB helper functions, settings configuration for guidance limits (GUID-03, GUID-08)
 - [x] 04-02-PLAN.md — FSM states and guidance collection: StructureGuidanceStates FSM, guidance collection handlers via text/file upload, translation strings (GUID-01, GUID-02, GUID-03)
 - [x] 04-03-PLAN.md — Review and modification workflow: Architect guidance parameter, LLM-powered modification agent, review/approve/modify handlers, action keyboards (GUID-04, GUID-05, GUID-06, GUID-07)
-- [ ] 04-04-PLAN.md — Integration and testing: Router registration, pipeline runner approval check, Architect timeout handling, end-to-end test suite for all GUID requirements (GUID-01 to GUID-08)
+- [x] 04-04-PLAN.md — Integration and testing: Router registration, pipeline runner approval check, Architect timeout handling, end-to-end test suite (GUID-01, GUID-02, GUID-03, GUID-08)
 
 **Wave Structure:**
 - Wave 1: 04-01 (Database/Infrastructure)
@@ -101,15 +101,14 @@
 - Wave 3: 04-04 (Integration/Testing, depends on all prior)
 
 **Success Criteria:**
-1. Users can provide custom course outline via bot
-2. Architect Agent presents structure for approval
-3. User can request modifications before proceeding
-4. Approved structure is stored and used for generation
-5. Workflow is intuitive for non-technical users
+1. ✅ Users can provide custom course outline via bot
+2. ✅ Architect Agent presents structure for approval
+3. ✅ User can request modifications before proceeding
+4. ✅ Approved structure is stored and used for generation
+5. ✅ Workflow is intuitive for non-technical users
 
-**Key Risks:**
-- UX complexity (too many steps may confuse users)
-- State management in Telegram bot
+**Completed Date:** 2026-03-31
+**Summary:** See `.planning/phases/04-user-guidance-integration/04-04-SUMMARY.md`
 
 ---
 
@@ -175,4 +174,4 @@ Week 3: Phase 4 (Guidance) + Phase 5 (Integration)
 
 ---
 
-*Last updated: 2026-03-31 after Plan 04-02 completion*
+*Last updated: 2026-03-31 after Plan 04-04 completion — Phase 04 complete, ready for Phase 05*

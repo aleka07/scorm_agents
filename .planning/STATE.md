@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: milestone
 current_phase: 04
-status: in_progress
-last_updated: "2026-03-31T12:00:00.000Z"
+status: complete
+last_updated: "2026-03-31T12:30:00.000Z"
 progress:
   total_phases: 5
-  completed_phases: 3
-  total_plans: 15
-  completed_plans: 13
+  completed_phases: 4
+  total_plans: 16
+  completed_plans: 14
 ---
 
 # State: SCORM Agents — Language & UX Enhancement
@@ -44,7 +44,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 
 ## Current Blockers
 
-None. Plan 04-03 complete. Phase 4 in progress. Ready for Plan 04-04.
+None. Plan 04-04 complete. Phase 04 complete. Ready for Phase 05 — Integration & Polish.
 
 ---
 
@@ -132,7 +132,7 @@ None. Plan 04-03 complete. Phase 4 in progress. Ready for Plan 04-04.
 
 ## Active Work
 
-### Phase 04 — Plan 04-03 Complete
+### Phase 04 — Plan 04-04 Complete
 
 - [x] **Plan 04-03** — Review and Modification Workflow
   - Architect Agent guidance parameter with prompt injection
@@ -145,7 +145,18 @@ None. Plan 04-03 complete. Phase 4 in progress. Ready for Plan 04-04.
   - SUMMARY: `.planning/phases/04-user-guidance-integration/04-03-SUMMARY.md`
   - Commits: 12630ca, d53b508, fa3d20e, 0b57bbe, dd54280
 
-**Next:** Plan 04-04 — Integration and Pipeline Adaptation
+- [x] **Plan 04-04** — Integration and Testing
+  - Structure router registered in bot main.py
+  - Pipeline runner checks for approved structure before Architect
+  - Architect call with timeout handling in structure.py
+  - 25 tests covering GUID-01 through GUID-08
+  - All imports verified, all tests passing
+  - Satisfies: GUID-01, GUID-02, GUID-03, GUID-08
+  - SUMMARY: `.planning/phases/04-user-guidance-integration/04-04-SUMMARY.md`
+  - Commits: e029a60, 9ef2a63, 0774404, 543833f, 2541310
+
+**Phase 04 Complete.** All 8 GUID requirements satisfied.
+**Next:** Phase 05 — Integration & Polish
 
 ---
 
@@ -218,7 +229,13 @@ None. Plan 04-03 complete. Phase 4 in progress. Ready for Plan 04-04.
 - 3-round modification limit enforced per D-17
 - Bilingual UI for all review and modification elements
 - Requirements GUID-04, GUID-05, GUID-06, GUID-07 satisfied
-- Ready for Plan 04-04: Integration and Pipeline Adaptation
+- **Plan 04-04 Complete**: Integration and Testing
+- Structure router registered in bot main.py
+- Pipeline runner checks for approved structure before calling Architect
+- Timeout handling with "Still working..." message per D-29
+- 25 comprehensive tests covering GUID-01 through GUID-08
+- All 8 GUID requirements satisfied
+- Phase 04 complete, ready for Phase 05 — Integration & Polish
 
 ---
 
