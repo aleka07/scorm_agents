@@ -44,7 +44,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 
 ## Current Blockers
 
-None. Plan 03-01 complete. Phase 3 in progress. Ready for Plan 03-02.
+None. Plan 04-03 complete. Phase 4 in progress. Ready for Plan 04-04.
 
 ---
 
@@ -132,18 +132,20 @@ None. Plan 03-01 complete. Phase 3 in progress. Ready for Plan 03-02.
 
 ## Active Work
 
-### Phase 04 — Plan 04-02 Complete
+### Phase 04 — Plan 04-03 Complete
 
-- [x] **Plan 04-02** — FSM States and Guidance Collection
-  - StructureGuidanceStates FSM group with collecting, reviewing, modifying states
-  - Guidance collection handlers: cb_guidance_yes, cb_guidance_no, on_guidance_text, on_guidance_document
-  - Translation strings in Russian and Kazakh (7 keys each)
-  - Upload.py integration: cb_config_sections redirects to guidance flow
-  - Satisfies: GUID-01, GUID-02
-  - SUMMARY: `.planning/phases/04-user-guidance-integration/04-02-SUMMARY.md`
-  - Commits: 237a5db, 7fc9b8a, 8c92f4a, f046135
+- [x] **Plan 04-03** — Review and Modification Workflow
+  - Architect Agent guidance parameter with prompt injection
+  - LLM-powered structure modification agent (`modify_structure`)
+  - Review keyboard builders: `structure_review_keyboard`, `structure_modification_keyboard`
+  - Review handlers: approve, modify, cancel with FSM state management
+  - Iteration limit enforcement (max 3 rounds)
+  - Bilingual translation strings (16 keys × 2 languages)
+  - Satisfies: GUID-04, GUID-05, GUID-06, GUID-07
+  - SUMMARY: `.planning/phases/04-user-guidance-integration/04-03-SUMMARY.md`
+  - Commits: 12630ca, d53b508, fa3d20e, 0b57bbe, dd54280
 
-**Next:** Plan 04-03 — Structure Review and Modification Interface
+**Next:** Plan 04-04 — Integration and Pipeline Adaptation
 
 ---
 
@@ -166,6 +168,9 @@ None. Plan 03-01 complete. Phase 3 in progress. Ready for Plan 03-02.
 | 2026-03-31 | Function return tuples for destructuring | Clean integration into pipeline code without intermediate variables | ✓ Committed |
 | 2026-03-31 | StructureGuidanceStates FSM with 3 states | Collecting → Reviewing → Modifying → Approved flow for human-in-the-loop | ✓ Committed |
 | 2026-03-31 | Guidance collection as optional step | User can skip guidance; AI decides structure autonomously if no input | ✓ Committed |
+| 2026-03-31 | Guidance as seed/recommendation not strict requirement | Architect needs flexibility to create best educational structure per D-08 | ✓ Committed |
+| 2026-03-31 | LLM-powered modification not structured NLP | More natural for users, handles complex requests per D-16 | ✓ Committed |
+| 2026-03-31 | Max 3 modification rounds per D-17 | Balance user control with practical limits | ✓ Committed |
 
 ---
 
@@ -206,6 +211,14 @@ None. Plan 03-01 complete. Phase 3 in progress. Ready for Plan 03-02.
 - StructureGuidanceStates with collecting/reviewing/modifying ready for 04-03
 - Guidance collection handlers support text and file upload
 - Integration with upload.py redirects to guidance after sections selection
+- **Plan 04-03 Complete**: Review and modification workflow implemented
+- Architect Agent accepts guidance parameter with prompt injection
+- LLM-powered structure modification with natural language requests
+- Review handlers: approve/modify/cancel with iteration tracking
+- 3-round modification limit enforced per D-17
+- Bilingual UI for all review and modification elements
+- Requirements GUID-04, GUID-05, GUID-06, GUID-07 satisfied
+- Ready for Plan 04-04: Integration and Pipeline Adaptation
 
 ---
 
