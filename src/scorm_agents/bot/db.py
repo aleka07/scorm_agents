@@ -16,6 +16,8 @@ from scorm_agents.bot.models import (
     User,
 )
 
+from scorm_agents.bot.migrations import run_migrations
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY,   -- Telegram user_id
@@ -91,6 +93,7 @@ async def init_db(db_path: str) -> aiosqlite.Connection:
     """Open (or create) the database and ensure schema exists.
 
     WAL mode is enabled for concurrent reads.
+    Migrations are applied automatically to handle schema updates.
     """
     os.makedirs(os.path.dirname(db_path) or ".", exist_ok=True)
     db = await aiosqlite.connect(db_path)
@@ -98,6 +101,7 @@ async def init_db(db_path: str) -> aiosqlite.Connection:
     await db.execute("PRAGMA journal_mode=WAL")
     await db.executescript(_SCHEMA)
     await db.commit()
+    await run_migrations(db)  # Apply any pending schema migrations
     return db
 
 
@@ -574,7 +578,11 @@ async def get_language_config(
 
 
 async def _migrate_add_language_column(db: aiosqlite.Connection) -> None:
-    """Add language column to syllabus_config if it doesn't exist."""
+    """DEPRECATED: Use migration #1 in migrations.py instead.
+
+    This function is kept for reference but should not be called directly.
+    The migration system (migrations.py) now handles schema updates automatically.
+    """
     cursor = await db.execute(
         "SELECT name FROM pragma_table_info('syllabus_config') WHERE name='language'"
     )
