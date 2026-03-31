@@ -44,3 +44,33 @@ errors:
   upload_failed: "❌ Ошибка загрузки файла"
   processing_failed: "❌ Ошибка обработки документа"
   generic: "❌ Произошла ошибка. Попробуйте позже."
+
+terminology:
+  # Educational roles
+  learner: "Обучающийся"
+  learner_will_be_able: "Обучающийся сможет"
+  
+  # Course structure
+  learning_objectives: "Цели обучения"
+  module: "Модуль"
+  lesson: "Урок"
+  
+  # Assessment types (for prompt generation)
+  true_false: "верно/неверно"
+  true_false_statements: "утверждения верно/неверно"
+  matching: "сопоставление"
+  matching_question: "вопрос на сопоставление"
+  single_choice: "с выбором ответа"
+  multiple_choice: "с множественным выбором"
+  
+  # UI Labels
+  knowledge_check: "Проверка знаний"
+  next_lesson: "Следующий урок"
+  previous_lesson: "Предыдущий урок"
+  
+  # Assessment UI
+  check_answers: "Проверить ответы"
+  correct: "Верно"
+  incorrect: "Неверно"
+  score: "Результат"
+  select_option: "Выберите вариант"
