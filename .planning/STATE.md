@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: milestone
 current_phase: 02
-status: unknown
-last_updated: "2026-03-31T09:18:38.371Z"
+status: complete
+last_updated: "2026-03-31T09:25:11Z"
 progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 8
-  completed_plans: 5
+  completed_plans: 7
 ---
 
 # State: SCORM Agents — Language & UX Enhancement
@@ -35,8 +35,8 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 | Phase | Name | Status | Started | Completed |
 |-------|------|--------|---------|-----------|
 | 1 | Cleanup & Language Detection | ✅ Complete | 2026-03-31 | 2026-03-31 |
-| 2 | Terminology & Anglicism Removal | 📝 Context Ready | 2026-03-31 | — |
-| 3 | Small Document Handling | 🔒 Blocked | — | — |
+| 2 | Terminology & Anglicism Removal | ✅ Complete | 2026-03-31 | 2026-03-31 |
+| 3 | Small Document Handling | 📝 Context Ready | — | — |
 | 4 | User Guidance Integration | 🔒 Blocked | — | — |
 | 5 | Integration & Polish | 🔒 Blocked | — | — |
 
@@ -104,9 +104,27 @@ None. Phase 2 context is ready. Ready for planning.
   - SUMMARY: `.planning/phases/02-terminology-anglicism-removal/02-01-SUMMARY.md`
   - Commits: 4e67b1d, f95df5b, df86b7a
 
+- [x] **Plan 02-02** — Renderer UI String Localization and Template Updates
+  - _prepare_ui_strings() function for pre-translating UI strings
+  - _apply_smart_justification() for paragraph CSS classes
+  - render_lesson() with language parameter
+  - lesson.html.j2 with parameterized UI strings (no hardcoded English)
+  - Satisfies: TERM-04, TERM-11, D-18 through D-20
+  - SUMMARY: `.planning/phases/02-terminology-anglicism-removal/02-02-SUMMARY.md`
+  - Commits: fc6794a, b92754e, d76c7c7, d69c78f
+
+- [x] **Plan 02-03** — Agent Prompt Localization and Pipeline Language Threading
+  - PipelineState and LessonState with language field
+  - Assessment agent with language parameter and terminology substitution
+  - Architect agent with _build_system_prompt() and localized terms
+  - Language threading from syllabus_config through all pipeline stages
+  - Satisfies: TERM-01, TERM-02, TERM-03, TERM-05, TERM-06, TERM-09, TERM-10, D-08 through D-11
+  - SUMMARY: `.planning/phases/02-terminology-anglicism-removal/02-03-SUMMARY.md`
+  - Commits: 2760600, 713a1bf, dd33c25, 82ae0dc
+
 ## Active Work
 
-None. Plan 02-01 complete. Ready for Plan 02-02.
+None. All Phase 02 plans complete. Ready for Phase 03.
 
 ---
 
