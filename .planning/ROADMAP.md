@@ -1,0 +1,138 @@
+# Roadmap: SCORM Agents — Language & UX Enhancement
+
+**Milestone:** v1.1 Language & UX  
+**Target Completion:** 2025-04-14  
+**Phases:** 5  
+**Total Requirements:** 38
+
+---
+
+## Phase 1: Project Cleanup & Language Detection
+**Goal:** Clean project structure and implement automatic language detection
+**Requirements:** LANG-01 to LANG-05, ORG-01 to ORG-08 (13 total)
+
+**Success Criteria:**
+1. Project structure is clean with all non-essential files moved to archive/
+2. Language detection works for Russian and Kazakh documents
+3. User can override auto-detected language
+4. All UI messages have Russian and Kazakh versions
+5. Tests pass for language detection module
+
+**Key Risks:**
+- Language detection accuracy for short documents
+- Breaking changes during file moves
+
+---
+
+## Phase 2: Terminology & Anglicism Removal
+**Goal:** Replace all English educational terms with proper Russian/Kazakh equivalents
+**Requirements:** TERM-01 to TERM-11 (11 total)
+
+**Success Criteria:**
+1. All assessment types use localized terms
+2. Course navigation uses native language
+3. Terminology glossaries exist for both languages
+4. Generated content has no anglicisms
+5. User acceptance testing confirms natural language
+
+**Key Risks:**
+- Context-appropriate term selection (some terms may need variation)
+- Backward compatibility with existing courses
+
+---
+
+## Phase 3: Small Document Handling
+**Goal:** Ensure complete content preservation for small compliance documents
+**Requirements:** CONT-01 to CONT-06 (6 total)
+
+**Success Criteria:**
+1. Small documents (<10 pages) are detected automatically
+2. Complete preservation mode captures 100% of content
+3. Chunking strategy adapts based on document size
+4. Configuration is flexible via environment variables
+5. Safety instruction documents work correctly end-to-end
+
+**Key Risks:**
+- Performance impact of large chunks
+- Edge cases in document size detection
+
+---
+
+## Phase 4: User Guidance Integration
+**Goal:** Add human-in-the-loop for course structure with custom outline support
+**Requirements:** GUID-01 to GUID-08 (8 total)
+
+**Success Criteria:**
+1. Users can provide custom course outline via bot
+2. Architect Agent presents structure for approval
+3. User can request modifications before proceeding
+4. Approved structure is stored and used for generation
+5. Workflow is intuitive for non-technical users
+
+**Key Risks:**
+- UX complexity (too many steps may confuse users)
+- State management in Telegram bot
+
+---
+
+## Phase 5: Integration & Polish
+**Goal:** Integrate all features, end-to-end testing, documentation
+**Requirements:** None (integration phase)
+
+**Success Criteria:**
+1. All v1 features work together seamlessly
+2. End-to-end test passes for Russian and Kazakh documents
+3. Documentation is updated (README, usage guides)
+4. Performance benchmarks meet targets
+5. Ready for user testing
+
+**Key Risks:**
+- Integration issues between components
+- Performance regression
+
+---
+
+## Requirement-to-Phase Mapping
+
+| Phase | Requirements | Count |
+|-------|-------------|-------|
+| 1 | LANG-01-05, ORG-01-08 | 13 |
+| 2 | TERM-01-11 | 11 |
+| 3 | CONT-01-06 | 6 |
+| 4 | GUID-01-08 | 8 |
+| 5 | Integration | 0 |
+| **Total** | | **38** |
+
+---
+
+## Timeline
+
+```
+Week 1: Phase 1 (Cleanup + Language Detection)
+Week 2: Phase 2 (Terminology) + Phase 3 (Small docs)
+Week 3: Phase 4 (Guidance) + Phase 5 (Integration)
+```
+
+---
+
+## Critical Path
+
+1. **ORG cleanup** → Unblocks all other work
+2. **Language detection** → Required for all language features
+3. **Terminology system** → Required for content generation
+4. **Guidance workflow** → Final major UX change
+
+---
+
+## Definition of Done (Milestone)
+
+- [ ] All 38 v1 requirements implemented
+- [ ] All success criteria for each phase met
+- [ ] End-to-end tests pass
+- [ ] Documentation updated
+- [ ] Code review completed
+- [ ] User acceptance testing successful
+
+---
+
+*Last updated: 2025-03-31*
