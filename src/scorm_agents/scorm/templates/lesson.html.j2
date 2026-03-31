@@ -21,7 +21,7 @@
   <!-- ── Learning Objectives ─────────────────────────────────────────── -->
   {% if objectives %}
   <section class="objectives-box">
-    <h2>Learning Objectives</h2>
+    <h2>{{ learning_objectives_heading }}</h2>
     <ul>
       {% for obj in objectives %}
       <li>{{ obj }}</li>
@@ -38,14 +38,14 @@
   <!-- ── Assessment ──────────────────────────────────────────────────── -->
   {% if has_assessment %}
   <section class="assessment-section" id="assessment">
-    <h2>📝 Knowledge Check</h2>
+    <h2>📝 {{ knowledge_check_heading }}</h2>
 
     {% set q_counter = [0] %}
 
     {# ── MCQ Questions ─────────────────────────────────────────────── #}
     {% for q in assessment_data.mcq %}
     <div class="question-card" id="q-{{ q_counter[0] }}" data-type="mcq" data-index="{{ loop.index0 }}">
-      <span class="q-badge mcq">Multiple Choice</span>
+      <span class="q-badge mcq">{{ mcq_badge }}</span>
       <div class="q-text">{{ q.question }}</div>
       <div class="mcq-options">
         {% for opt in q.options %}
@@ -64,11 +64,11 @@
     {# ── True / False Questions ────────────────────────────────────── #}
     {% for q in assessment_data.true_false %}
     <div class="question-card" id="q-{{ q_counter[0] }}" data-type="tf" data-index="{{ loop.index0 }}">
-      <span class="q-badge tf">True / False</span>
+      <span class="q-badge tf">{{ true_false_badge }}</span>
       <div class="q-text">{{ q.statement }}</div>
       <div class="tf-buttons">
-        <button class="tf-btn" data-value="true" onclick="selectTF(this)">True</button>
-        <button class="tf-btn" data-value="false" onclick="selectTF(this)">False</button>
+        <button class="tf-btn" data-value="true" onclick="selectTF(this)">{{ true_false_badge.split('/')[0]|trim }}</button>
+        <button class="tf-btn" data-value="false" onclick="selectTF(this)">{{ true_false_badge.split('/')[1]|trim }}</button>
       </div>
       <div class="feedback" id="fb-{{ q_counter[0] }}"></div>
     </div>
@@ -78,14 +78,14 @@
     {# ── Matching Questions ────────────────────────────────────────── #}
     {% for q in assessment_data.matching %}
     <div class="question-card matching-exercise" id="q-{{ q_counter[0] }}" data-type="matching" data-index="{{ loop.index0 }}">
-      <span class="q-badge matching">Matching</span>
+      <span class="q-badge matching">{{ matching_badge }}</span>
       <div class="q-text matching-instruction">{{ q.instruction }}</div>
       <div class="matching-pairs">
         {% for pair in q.pairs %}
         <div class="matching-left">{{ pair.left }}</div>
         <div class="matching-arrow">→</div>
         <select class="matching-select" data-pair-index="{{ loop.index0 }}">
-          <option value="">Select…</option>
+          <option value="">{{ select_placeholder }}</option>
           {% for opt in q.shuffled_rights %}
           <option value="{{ opt }}">{{ opt }}</option>
           {% endfor %}
@@ -99,12 +99,12 @@
 
     <!-- Submit / Score -->
     <div class="submit-row">
-      <button class="btn-submit" id="btn-check" onclick="checkAnswers()">Check Answers</button>
+      <button class="btn-submit" id="btn-check" onclick="checkAnswers()">{{ check_answers_btn }}</button>
     </div>
 
     <div class="score-section" id="score-section">
       <div class="score-value" id="score-value">0%</div>
-      <div class="score-label" id="score-label">Your Score</div>
+      <div class="score-label" id="score-label">{{ score_label }}</div>
       <div id="score-badge"></div>
     </div>
   </section>
@@ -115,17 +115,17 @@
 <!-- ── Navigation Bar ──────────────────────────────────────────────────── -->
 <nav class="nav-bar">
   {% if prev_file %}
-  <a class="nav-link" href="{{ prev_file }}">← Previous Lesson</a>
+  <a class="nav-link" href="{{ prev_file }}">← {{ nav_previous }}</a>
   {% else %}
-  <span class="nav-link disabled">← Previous Lesson</span>
+  <span class="nav-link disabled">← {{ nav_previous }}</span>
   {% endif %}
 
   <span class="nav-progress">Lesson {{ global_lesson_number }} of {{ total_lessons }}</span>
 
   {% if next_file %}
-  <a class="nav-link" href="{{ next_file }}">Next Lesson →</a>
+  <a class="nav-link" href="{{ next_file }}">{{ nav_next }} →</a>
   {% else %}
-  <span class="nav-link disabled">Next Lesson →</span>
+  <span class="nav-link disabled">{{ nav_next }} →</span>
   {% endif %}
 </nav>
 
@@ -204,11 +204,11 @@
         correct++;
         card.classList.add("correct");
         fb.className = "feedback correct";
-        fb.textContent = "✓ Correct!" + (ans.explanation ? " " + ans.explanation : "");
+        fb.textContent = "✓ " + "{{ correct_label }}" + (ans.explanation ? " " + ans.explanation : "");
       } else {
         card.classList.add("incorrect");
         fb.className = "feedback incorrect";
-        fb.textContent = "✗ Incorrect." + (ans.explanation ? " " + ans.explanation : "");
+        fb.textContent = "✗ " + "{{ incorrect_label }}" + (ans.explanation ? " " + ans.explanation : "");
       }
 
       // Report interaction to LMS
