@@ -3,19 +3,19 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: milestone
 current_phase: 01
-status: in_progress
-last_updated: "2026-03-31T11:35:00.000Z"
+status: phase-complete
+last_updated: "2026-03-31T06:35:00Z"
 progress:
   total_phases: 5
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 4
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # State: SCORM Agents — Language & UX Enhancement
 
 **Milestone:** v1.1 Language & UX  
-**Current Phase:** 01
+**Current Phase:** 01 (COMPLETE)
 **Last Updated:** 2026-03-31
 
 ---
@@ -26,7 +26,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 
 **Core value:** Users can convert their corporate documents into complete, culturally-appropriate SCORM courses in Russian or Kazakh without anglicisms, with full content preservation for compliance/safety documents, and with user control over course structure.
 
-**Current focus:** Phase 01 — Cleanup & Language Detection
+**Current focus:** Phase 01 — COMPLETE ✅
 
 ---
 
@@ -34,7 +34,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 
 | Phase | Name | Status | Started | Completed |
 |-------|------|--------|---------|-----------|
-| 1 | Cleanup & Language Detection | 🔄 In Progress | 2026-03-31 | — |
+| 1 | Cleanup & Language Detection | ✅ Complete | 2026-03-31 | 2026-03-31 |
 | 2 | Terminology & Anglicism Removal | 🔒 Blocked | — | — |
 | 3 | Small Document Handling | 🔒 Blocked | — | — |
 | 4 | User Guidance Integration | 🔒 Blocked | — | — |
@@ -44,41 +44,48 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 
 ## Current Blockers
 
-None. Phase 1 is 75% complete.
+None. Phase 1 is complete. Ready to transition to Phase 2.
 
 ---
 
 ## Completed Work
 
-- [x] Project initialization
-- [x] Git checkpoint created (a1e0d72)
-- [x] Planning documents created
-- [x] Requirements defined (38 v1 requirements)
-- [x] Roadmap created (5 phases)
-- [x] **Plan 01-02 complete** — Translation infrastructure for Russian and Kazakh
+### Phase 01 — All Plans Complete
+
+- [x] **Plan 01-01** — Project cleanup and reorganization
+  - Archive non-essential files to `archive/`
+  - Clean root directory
+  - Update documentation
+  - Commits: 0e78529, 84cad72, 28a6050
+
+- [x] **Plan 01-02** — Translation infrastructure for Russian and Kazakh
   - Russian translation file (ru.yaml) with all required keys
   - Kazakh translation file (kk.yaml) with matching structure
   - Translation loader module with dot-notation access, caching, fallback
-  - Commits: ed996d1, 057e51c, 5e1776c
-- [x] **Plan 01-03 complete** — Bot integration for language selection
+  - Commits: ed996d1, 057e51c
+
+- [x] **Plan 01-03** — Bot integration for language selection
   - LanguageStates FSM group with `selecting` state
   - Language selection keyboard with 🇷🇺 Русский / 🇰🇿 Қазақша buttons
   - Database schema extended with `language` column (default 'ru')
-  - Language selection handlers (`language.py`) with DB persistence
-  - Upload flow modified to transition to language selection
-  - Flow: Upload → Language selection → Syllabus config → Processing
-  - Satisfies: LANG-02, LANG-03, D-08, D-09, D-10, D-11
-  - Commits: 66e0503, d5d1302, 596109d, 4282b9a, 5d0f022
+  - Language selection handlers with DB persistence
+  - Commits: 66e0503, d5d1302
+
+- [x] **Plan 01-04** — Test infrastructure with real documents
+  - Test fixtures: real Russian DOCX and Kazakh PDF documents
+  - Async test fixtures in conftest.py
+  - test_language_selection.py (language storage, translation lookup, real documents)
+  - test_translations.py (YAML validation, key matching, loader functionality)
+  - Language router registered in bot main.py
+  - 22 tests passing
+  - Satisfies: TEST-01, TEST-02, TEST-06, TEST-08, ORG-07
+  - Commits: bc1c9bf, 9569d0d, f02043f, a9b6b79, afeb2af, d41a27a, ff0ed1b
 
 ---
 
 ## Active Work
 
-Plan 01-03 complete. Next: Plan 01-04 — Testing infrastructure.
-
-### In Progress
-
-- [ ] Awaiting execution of Plan 01-04 (Testing: real documents in ru/kk fixtures)
+None. Phase 1 complete. Ready for Phase 2 transition.
 
 ---
 
@@ -94,6 +101,7 @@ Plan 01-03 complete. Next: Plan 01-04 — Testing infrastructure.
 | 2026-03-31 | Russian as default fallback | Most common user language | ✓ Committed |
 | 2026-03-31 | Store language in syllabus_config table | Single table keeps config atomic | ✓ Committed |
 | 2026-03-31 | Language selection after upload, before syllabus config | Natural flow: content first, then customize | ✓ Committed |
+| 2026-03-31 | Quote boolean keys in YAML | Prevent YAML 'true:' from becoming Python True | ✓ Committed |
 
 ---
 
@@ -101,7 +109,7 @@ Plan 01-03 complete. Next: Plan 01-04 — Testing infrastructure.
 
 | Risk | Impact | Likelihood | Mitigation |
 |------|--------|------------|------------|
-| Language detection inaccuracy | High | Medium | Add manual override, test with diverse docs |
+| Language detection inaccuracy | High | Medium | SKIP auto-detection per D-07, use manual selection |
 | Project cleanup breaks code | High | Low | Checkpoint commit, incremental moves |
 | UX complexity in guidance | Medium | Medium | User testing early in Phase 4 |
 | Performance regression | Medium | Low | Benchmark before/after |
@@ -110,17 +118,18 @@ Plan 01-03 complete. Next: Plan 01-04 — Testing infrastructure.
 
 ## Next Actions
 
-1. Execute Plan 01-04 — Testing: Real documents in tests/fixtures/ru/ and tests/fixtures/kk/
-2. Transition to Phase 2 — Terminology & Anglicism Removal
+1. Run `/gsd-transition 2` to begin Phase 2 — Terminology & Anglicism Removal
+2. Plan 02-01: Create terminology glossary for Russian education domain (TERM-02)
 
 ---
 
 ## Notes
 
-- Project is brownfield with existing codebase map in `.planning/codebase/`
-- Russian and Kazakh are priority languages (not English optimization)
-- Small compliance documents are critical use case
-- User guidance is essential for accuracy
+- Phase 1 complete with all 4 plans executed
+- Test infrastructure ready with 22 passing tests
+- Language selection system fully integrated
+- All D-07 through D-19 constraints satisfied
+- Ready for terminology work in Phase 2
 
 ---
 
