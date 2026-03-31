@@ -62,7 +62,52 @@ def kk_document(fixtures_dir: Path) -> Path:
     raise FileNotFoundError(f"No test document found in {kk_dir}")
 
 
-# ── Mock fixtures (legacy, for backward compatibility) ─────────────────
+# ── Small document fixtures for CONT-01 through CONT-06 ───────────────
+
+
+@pytest.fixture(scope="session")
+def small_pdf_document(fixtures_dir: Path) -> Path:
+    """Return path to a small PDF document (<20 pages) for testing."""
+    # Look for small PDFs in fixtures
+    pdf_files = list(fixtures_dir.rglob("*.pdf"))
+    for pdf_file in pdf_files:
+        # Return the first PDF found (assumed to be small for testing)
+        return pdf_file
+    # If no small PDF, return Kazakh document as fallback
+    return kk_document(fixtures_dir)
+
+
+@pytest.fixture(scope="session")
+def small_docx_document(fixtures_dir: Path) -> Path:
+    """Return path to a small DOCX document (<10000 words) for testing."""
+    # Look for small DOCX files in fixtures
+    docx_files = list(fixtures_dir.rglob("*.docx"))
+    for docx_file in docx_files:
+        return docx_file
+    # If no small DOCX, return Russian document as fallback
+    return ru_document(fixtures_dir)
+
+
+@pytest.fixture
+def temp_chroma_dir():
+    """Provide a temporary directory for ChromaDB."""
+    with tempfile.TemporaryDirectory() as d:
+        yield Path(d)
+
+
+@pytest.fixture
+def small_doc_settings(temp_chroma_dir: Path):
+    """Settings configured for small document testing with low thresholds."""
+    from scorm_agents.config import Settings
+
+    # Override settings for faster testing
+    return Settings(
+        chroma_persist_dir=str(temp_chroma_dir),
+        small_doc_page_threshold=5,  # Lower threshold for testing
+        small_doc_word_threshold=1000,  # Lower threshold for testing
+        small_doc_chunk_tokens=500,  # Smaller chunks for testing
+        complete_preservation_mode="auto",
+    )─
 
 
 @pytest.fixture
