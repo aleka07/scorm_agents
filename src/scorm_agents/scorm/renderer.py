@@ -116,6 +116,7 @@ def create_renderer() -> Callable:
         total_lessons: int,
         prev_file: str | None,
         next_file: str | None,
+        language: str = "ru",
     ) -> str:
         """Render a single lesson SCO page.
 
@@ -129,6 +130,7 @@ def create_renderer() -> Callable:
             total_lessons: Total number of lessons in the course.
             prev_file: Filename of previous lesson (or None).
             next_file: Filename of next lesson (or None).
+            language: Language code ('ru' or 'kk'), defaults to 'ru'.
 
         Returns:
             Complete HTML string for the lesson SCO page.
@@ -136,6 +138,12 @@ def create_renderer() -> Callable:
         # Convert markdown content to HTML
         md.reset()
         content_html = md.convert(lesson_content.content)
+
+        # Apply smart justification to long paragraphs
+        justified_content = _apply_smart_justification(content_html)
+
+        # Prepare UI strings for localization
+        ui_strings = _prepare_ui_strings(language)
 
         # Prepare assessment data for the template
         has_assessment = bool(
@@ -162,7 +170,7 @@ def create_renderer() -> Callable:
             module_index=module_index,
             lesson_index=lesson_index,
             objectives=lesson_content.objectives,
-            content_html=content_html,
+            content_html=justified_content,
             has_assessment=has_assessment,
             assessment_data=assessment_data,
             answers_json=answers_json,
@@ -171,6 +179,7 @@ def create_renderer() -> Callable:
             global_lesson_number=global_lesson_number,
             prev_file=prev_file,
             next_file=next_file,
+            **ui_strings,
         )
 
     return render
