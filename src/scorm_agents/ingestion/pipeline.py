@@ -604,6 +604,10 @@ async def ingest_documents(
                 "doc_name": c.doc_name,
                 "chunk_index": c.chunk_index,
                 "headings": json.dumps(c.headings, ensure_ascii=False),
+                "chunking_strategy": doc_chunking_strategies.get(c.doc_id, "standard"),
+                "detected_as_small": doc_detection_results.get(
+                    c.doc_id, (False, "none", {})
+                )[0],
             }
             for c in all_chunks
         ],
