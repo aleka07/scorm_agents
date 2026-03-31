@@ -11,7 +11,7 @@ from typing import Any
 from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 
-from scorm_agents.bot.db import get_db, upsert_language_config
+from scorm_agents.bot.db import get_language_config, upsert_language_config
 from scorm_agents.bot.keyboards import language_selection_keyboard
 from scorm_agents.bot.states import LanguageStates, SyllabusConfigStates
 from scorm_agents.translations import get_text
