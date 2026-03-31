@@ -3,20 +3,20 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: milestone
 current_phase: 01
-status: unknown
-last_updated: "2026-03-31T06:27:55.442Z"
+status: active
+last_updated: "2026-03-31T15:30:00Z"
 progress:
   total_phases: 5
   completed_phases: 0
   total_plans: 4
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # State: SCORM Agents — Language & UX Enhancement
 
 **Milestone:** v1.1 Language & UX  
 **Current Phase:** 01
-**Last Updated:** 2025-03-31
+**Last Updated:** 2026-03-31
 
 ---
 
@@ -55,12 +55,20 @@ None. Ready to begin Phase 1.
 - [x] Planning documents created
 - [x] Requirements defined (38 v1 requirements)
 - [x] Roadmap created (5 phases)
+- [x] **Plan 01-02 complete** — Translation infrastructure for Russian and Kazakh
+  - Russian translation file (ru.yaml) with all required keys
+  - Kazakh translation file (kk.yaml) with matching structure
+  - Translation loader module with dot-notation access, caching, fallback
+  - Commits: ed996d1, 057e51c, 5e1776c
 
 ---
 
 ## Active Work
 
-None. Project ready to start.
+Plan 01-02 complete. Next: Plan 01-03 — Bot integration for language selection.
+
+### In Progress
+- [ ] Awaiting execution of Plan 01-03 (LanguageStates, keyboard, handlers, DB persistence)
 
 ---
 
@@ -71,6 +79,9 @@ None. Project ready to start.
 | 2025-03-31 | Initialize GSD planning | Project needs structured approach | ✓ Committed |
 | 2025-03-31 | Create checkpoint commit | Safety rollback point | ✓ Committed |
 | 2025-03-31 | 5-phase roadmap | Logical dependency grouping | ✓ Committed |
+| 2026-03-31 | Use YAML for translations | Supports comments for translators (D-15) | ✓ Committed |
+| 2026-03-31 | Cache translations at startup | Avoid I/O overhead on every message | ✓ Committed |
+| 2026-03-31 | Russian as default fallback | Most common user language | ✓ Committed |
 
 ---
 
@@ -87,9 +98,9 @@ None. Project ready to start.
 
 ## Next Actions
 
-1. Run `/gsd-plan-phase 1` to create detailed plan for Phase 1
-2. Begin implementation of project cleanup
-3. Implement language detection module
+1. Execute Plan 01-03 — Bot integration: LanguageStates FSM, selection keyboard, handlers, DB persistence
+2. Execute Plan 01-04 — Testing: Real documents in tests/fixtures/ru/ and tests/fixtures/kk/
+3. Transition to Phase 2 — Terminology & Anglicism Removal
 
 ---
 
