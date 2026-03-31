@@ -34,14 +34,21 @@ Users can convert their corporate documents into complete, culturally-appropriat
 - ✓ LANG-03: Create language detection and selection system — validated in Phase 01
 - ✓ LANG-04: Localize UI strings and bot messages (ru/kk) — validated in Phase 01
 - ✓ LANG-05: Error messages are localized — validated in Phase 01
+- ✓ TERM-02: Create terminology glossary for Russian education domain — validated in Phase 02
+- ✓ TERM-03: Create terminology glossary for Kazakh education domain — validated in Phase 02
+- ✓ TERM-04: Update assessment types to use localized terms — validated in Phase 02
+- ✓ TERM-01: Replace anglicisms with native terms (True/False → Верно/Неверно) — validated in Phase 02
+- ✓ TERM-05: Replace "Learner" with native equivalents — validated in Phase 02
+- ✓ TERM-06: Replace "Learning objectives" in prompts — validated in Phase 02
+- ✓ TERM-07: Create terminology glossary (Russian) — validated in Phase 02
+- ✓ TERM-08: Create terminology glossary (Kazakh) — validated in Phase 02
+- ✓ TERM-09: Assessment prompts use glossary terms — validated in Phase 02
+- ✓ TERM-10: Architect prompts use glossary terms — validated in Phase 02
+- ✓ TERM-11: Renderer uses localized terminology — validated in Phase 02
 
 ### Active
 
 - [ ] LANG-01: Add Russian language support for all generated content
-- [ ] TERM-01: Replace anglicisms with native terms (True/False → Верно/Неверно, Knowledge check → Проверка знаний, etc.)
-- [ ] TERM-02: Create terminology glossary for Russian education domain
-- [ ] TERM-03: Create terminology glossary for Kazakh education domain
-- [ ] TERM-04: Update assessment types to use localized terms
 - [ ] CONT-01: Implement small document detection logic
 - [ ] CONT-02: Ensure 100% content inclusion for documents under threshold (e.g., <10 pages or <5000 words)
 - [ ] CONT-03: Adjust chunking strategy for small documents (larger chunks, no overlap)
@@ -102,11 +109,11 @@ Users can convert their corporate documents into complete, culturally-appropriat
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Use native terminology instead of transliteration | Kazakh/Russian education uses established native terms, not anglicized loanwords | — Pending |
+| Use native terminology instead of transliteration | Kazakh/Russian education uses established native terms, not anglicized loanwords | ✓ Validated in Phase 02 — Terminology glossary integrated in all agent prompts and renderer |
 | Threshold-based small document handling | Complete preservation for docs <10 pages balances thoroughness with performance | — Pending |
 | Human-in-the-loop for course structure | Users need control over training content for compliance accuracy | — Pending |
-| Project cleanup before feature work | Technical debt slows development, clean slate enables faster iteration | — Pending |
-| Brownfield testing mandatory | Production has existing state (DB, configs) — test upgrade paths, not just fresh installs | Validated in Phase 01 — see LESSONS.md |
+| Project cleanup before feature work | Technical debt slows development, clean slate enables faster iteration | ✓ Validated in Phase 01 |
+| Brownfield testing mandatory | Production has existing state (DB, configs) — test upgrade paths, not just fresh installs | ✓ Validated in Phase 01 — see LESSONS.md |
 
 ## Evolution
 
@@ -126,5 +133,5 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-03-31 after Phase 01 completion*  
+*Last updated: 2026-03-31 after Phase 02 completion*  
 *See also: [LESSONS.md](./LESSONS.md) — Quality gates and retrospective*

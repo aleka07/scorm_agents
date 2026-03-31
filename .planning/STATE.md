@@ -44,7 +44,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 
 ## Current Blockers
 
-None. Phase 2 context is ready. Ready for planning.
+None. Phase 2 complete. All terminology requirements satisfied. Ready for Phase 3.
 
 ---
 
@@ -141,6 +141,8 @@ None. All Phase 02 plans complete. Ready for Phase 03.
 | 2026-03-31 | Store language in syllabus_config table | Single table keeps config atomic | ✓ Committed |
 | 2026-03-31 | Language selection after upload, before syllabus config | Natural flow: content first, then customize | ✓ Committed |
 | 2026-03-31 | Quote boolean keys in YAML | Prevent YAML 'true:' from becoming Python True | ✓ Committed |
+| 2026-03-31 | Language flows through pipeline state | Enables per-lesson localization with LangGraph Send API | ✓ Committed |
+| 2026-03-31 | Dynamic prompt construction with get_text() | Eliminates anglicisms at the source (agent prompts) | ✓ Committed |
 
 ---
 
@@ -157,19 +159,22 @@ None. All Phase 02 plans complete. Ready for Phase 03.
 
 ## Next Actions
 
-1. Execute Plan 02-02: Update agent prompts to use terminology glossary
-2. Plan 02-03: Update renderer to use localized terminology
+1. Plan Phase 03: Small Document Handling
+2. Implement document size detection and complete preservation mode
 
 ---
 
 ## Notes
 
 - Phase 1 complete with all 4 plans executed
-- Phase 2 Plan 01 complete: Terminology glossary in place for both languages
+- Phase 2 complete with all 3 plans executed
+- All TERM-01 through TERM-10 requirements satisfied
+- Language threading fully implemented from DB through agents
+- Terminology glossary integrated in all agent prompts
 - Test infrastructure ready with 22 passing tests
 - Language selection system fully integrated
-- All D-07 through D-19 constraints satisfied
-- 19 terminology keys per language ready for agent/renderer integration
+- All D-07 through D-11 constraints satisfied
+- 19 terminology keys per language in use across renderer and agents
 
 ---
 
