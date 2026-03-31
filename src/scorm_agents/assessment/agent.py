@@ -63,16 +63,18 @@ def _validate_assessment(assessment: LessonAssessment) -> list[str]:
     for i, mcq in enumerate(assessment.mcq):
         correct_count = sum(1 for o in mcq.options if o.is_correct)
         if correct_count != 1:
-            issues.append(f"MCQ #{i+1}: has {correct_count} correct answers (expected 1)")
+            issues.append(
+                f"MCQ #{i + 1}: has {correct_count} correct answers (expected 1)"
+            )
 
     # Check Matching: no duplicate left or right values
     for i, mq in enumerate(assessment.matching):
         lefts = [p.left for p in mq.pairs]
         rights = [p.right for p in mq.pairs]
         if len(lefts) != len(set(lefts)):
-            issues.append(f"Matching #{i+1}: duplicate left values")
+            issues.append(f"Matching #{i + 1}: duplicate left values")
         if len(rights) != len(set(rights)):
-            issues.append(f"Matching #{i+1}: duplicate right values")
+            issues.append(f"Matching #{i + 1}: duplicate right values")
 
     return issues
 
@@ -86,24 +88,32 @@ def _parse_assessment_json(data: dict, lesson_title: str) -> LessonAssessment:
         options = []
         for o in q.get("options", []):
             if isinstance(o, dict) and "text" in o:
-                options.append(MCQOption(text=o["text"], is_correct=bool(o.get("is_correct", False))))
+                options.append(
+                    MCQOption(
+                        text=o["text"], is_correct=bool(o.get("is_correct", False))
+                    )
+                )
         if options and "question" in q:
-            mcqs.append(MCQQuestion(
-                question=q["question"],
-                options=options,
-                explanation=q.get("explanation", ""),
-            ))
+            mcqs.append(
+                MCQQuestion(
+                    question=q["question"],
+                    options=options,
+                    explanation=q.get("explanation", ""),
+                )
+            )
 
     tfs = []
     for q in data.get("true_false", []):
         if not isinstance(q, dict):
             continue
         if "statement" in q and "is_true" in q:
-            tfs.append(TrueFalseQuestion(
-                statement=q["statement"],
-                is_true=bool(q["is_true"]),
-                explanation=q.get("explanation", ""),
-            ))
+            tfs.append(
+                TrueFalseQuestion(
+                    statement=q["statement"],
+                    is_true=bool(q["is_true"]),
+                    explanation=q.get("explanation", ""),
+                )
+            )
 
     matchings = []
     for q in data.get("matching", []):
@@ -114,10 +124,12 @@ def _parse_assessment_json(data: dict, lesson_title: str) -> LessonAssessment:
             if isinstance(p, dict) and "left" in p and "right" in p:
                 pairs.append(MatchingPair(left=p["left"], right=p["right"]))
         if pairs:
-            matchings.append(MatchingQuestion(
-                instruction=q.get("instruction", "Match the items."),
-                pairs=pairs,
-            ))
+            matchings.append(
+                MatchingQuestion(
+                    instruction=q.get("instruction", "Match the items."),
+                    pairs=pairs,
+                )
+            )
 
     return LessonAssessment(
         lesson_title=lesson_title,
@@ -130,6 +142,7 @@ def _parse_assessment_json(data: dict, lesson_title: str) -> LessonAssessment:
 async def generate_lesson_assessment(
     settings: Settings,
     lesson_content: LessonContent,
+    language: str = "ru",
     callbacks: list | None = None,
 ) -> LessonAssessment:
     """Generate grounded assessment questions for a single lesson.
@@ -138,6 +151,13 @@ async def generate_lesson_assessment(
     Questions are grounded in lesson content.
     Includes validation with one retry on structural errors.
     """
+    from scorm_agents.translations import get_text
+
+    # Get localized terminology for prompts
+    tf_label = get_text("terminology.true_false_statements", lang=language)
+    mcq_label = get_text("terminology.single_choice", lang=language)
+    matching_label = get_text("terminology.matching_question", lang=language)
+
     system_prompt = """You are an assessment designer. Create questions based ONLY on the provided lesson content. Every correct answer must be verifiable from the lesson text. Write in the SAME LANGUAGE as the lesson content.
 
 Output ONLY valid JSON matching the provided schema. No markdown fences, no explanations outside the JSON."""
@@ -150,9 +170,14 @@ Output ONLY valid JSON matching the provided schema. No markdown fences, no expl
 {lesson_content.content[:8000]}
 
 Generate:
-- 3-5 MCQ questions (4 options each, exactly ONE correct)
-- 2-3 True/False statements
-- 1 Matching question (4-6 pairs)
+- 3-5 {mcq_label} questions (4 options each, exactly ONE correct answer)
+- 2-3 {tf_label} (clear true/false statements about the content)
+- 1 {matching_label} (4-6 pairs of related concepts)
+
+Use the following terminology:
+- For true/false questions: Use "{get_text("assessment.true", lang=language)}" and "{get_text("assessment.false", lang=language)}" as answer labels
+- For multiple choice: Label options as A, B, C, D
+- For matching: Use letters (A, B, C...) for left column and numbers (1, 2, 3...) for right column
 
 Output format (JSON only):
 {ASSESSMENT_SCHEMA}"""
@@ -165,10 +190,17 @@ Output format (JSON only):
         return await llm.ainvoke(messages, config=config)
 
     for attempt in range(2):
-        response = await _invoke_assessment_llm([
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt if attempt == 0 else _retry_prompt(user_prompt, issues)},
-        ])
+        response = await _invoke_assessment_llm(
+            [
+                {"role": "system", "content": system_prompt},
+                {
+                    "role": "user",
+                    "content": user_prompt
+                    if attempt == 0
+                    else _retry_prompt(user_prompt, issues),
+                },
+            ]
+        )
 
         try:
             content = response.content.strip()
@@ -260,7 +292,9 @@ async def generate_course_assessment(
         for lesson in module.lessons:
             lesson_num += 1
             if on_progress:
-                on_progress(f"📝 Generating assessment {lesson_num}/{total_lessons}: {lesson.title}")
+                on_progress(
+                    f"📝 Generating assessment {lesson_num}/{total_lessons}: {lesson.title}"
+                )
 
             assessment = await generate_lesson_assessment(settings, lesson)
             assessments.append(assessment)
