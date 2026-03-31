@@ -54,6 +54,34 @@ def _prepare_ui_strings(language: str) -> dict[str, str]:
     }
 
 
+def _apply_smart_justification(html_content: str) -> str:
+    """Apply smart justification to long paragraphs in HTML content.
+
+    Paragraphs with 100+ characters get the 'long-paragraph' CSS class
+    for text-align: justify. Shorter paragraphs remain left-aligned.
+
+    Args:
+        html_content: HTML string containing lesson content
+
+    Returns:
+        HTML with long-paragraph classes added where appropriate
+    """
+    import re
+
+    # Pattern to match paragraph tags with their content
+    # This adds class to <p> tags that don't already have one
+    def add_class_if_long(match: re.Match) -> str:
+        content = match.group(1)
+        # Strip HTML tags for character counting
+        text_only = re.sub(r"<[^>]+>", "", content)
+        if len(text_only) >= 100:
+            return f'<p class="long-paragraph">{content}</p>'
+        return f"<p>{content}</p>"
+
+    # Replace <p>...</p> tags, preserving content
+    return re.sub(r"<p>(.*?)</p>", add_class_if_long, html_content, flags=re.DOTALL)
+
+
 def create_renderer() -> Callable:
     """Create and return a lesson HTML rendering function.
 
