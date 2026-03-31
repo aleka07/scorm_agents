@@ -25,6 +25,7 @@ from scorm_agents.bot.db import (
     increment_free_runs_used,
     update_course_status,
     update_job_status,
+    update_job_proposed_structure,
 )
 from scorm_agents.bot.job_tracker import JobTracker
 from scorm_agents.bot.keyboards import main_menu_keyboard
@@ -344,54 +345,83 @@ async def run_pipeline_job(
         )
         doc_ids = [f.stem for f in discover_documents(docs_path)]
 
-        # --- Stage 2: Architect (auto-approve, no interaction, with retry) ---
+        # --- Stage 2: Architect (with guidance/approval support) ---
         _check_cancel()
         from scorm_agents.architect.agent import run_architect
+        from scorm_agents.architect.schema import CourseStructure
         from scorm_agents.progress import ProgressEvent as PE
         from scorm_agents.progress import StageType as ST
 
         def _architect_msg_adapter(msg: str) -> None:
             reporter(PE(stage=ST.ARCHITECT, status="progress", message=msg))
 
-        max_retries = 3
-        structure = None
-
         # Load syllabus config for architect constraints
         syllabus_config = await get_syllabus_config(db, job.user_id)
 
-        for attempt in range(1, max_retries + 1):
-            try:
-                structure = await run_architect(
-                    settings,
-                    on_message=_architect_msg_adapter,
-                    doc_ids=doc_ids,
-                    callbacks=callbacks,
-                    course_hours=syllabus_config.course_hours
-                    if syllabus_config
-                    else None,
-                    num_sections=syllabus_config.num_sections
-                    if syllabus_config
-                    else None,
-                    language=syllabus_config.language if syllabus_config else "ru",
+        # Check if we have a pre-approved structure from guidance workflow
+        job = await get_job(db, job_id)  # Re-fetch to get latest data
+
+        if job.proposed_structure and job.structure_approved:
+            # Use pre-approved structure from guidance workflow
+            structure = CourseStructure.from_json(job.proposed_structure)
+            reporter(
+                PE(
+                    stage=ST.ARCHITECT,
+                    status="completed",
+                    message="Using approved structure",
+                    elapsed=0.0,
                 )
-                break  # success
-            except ValueError as e:
-                if attempt < max_retries:
-                    logger.warning(
-                        "Architect attempt %d/%d failed: %s — retrying",
-                        attempt,
-                        max_retries,
-                        e,
+            )
+        else:
+            # Call Architect with optional guidance
+            max_retries = 3
+            structure = None
+
+            for attempt in range(1, max_retries + 1):
+                try:
+                    structure = await run_architect(
+                        settings,
+                        on_message=_architect_msg_adapter,
+                        doc_ids=doc_ids,
+                        callbacks=callbacks,
+                        course_hours=syllabus_config.course_hours
+                        if syllabus_config
+                        else None,
+                        num_sections=syllabus_config.num_sections
+                        if syllabus_config
+                        else None,
+                        language=syllabus_config.language if syllabus_config else "ru",
+                        guidance=job.user_guidance
+                        if job.user_guidance
+                        else None,  # NEW parameter
                     )
-                    reporter(
-                        PE(
-                            stage=ST.ARCHITECT,
-                            status="progress",
-                            message=f"⚠️ Попытка {attempt}/{max_retries} — повтор...",
+                    break  # success
+                except ValueError as e:
+                    if attempt < max_retries:
+                        logger.warning(
+                            "Architect attempt %d/%d failed: %s — retrying",
+                            attempt,
+                            max_retries,
+                            e,
                         )
-                    )
-                else:
-                    raise  # final attempt, let it propagate
+                        reporter(
+                            PE(
+                                stage=ST.ARCHITECT,
+                                status="progress",
+                                message=f"⚠️ Попытка {attempt}/{max_retries} — повтор...",
+                            )
+                        )
+                    else:
+                        raise  # final attempt, let it propagate
+
+            # Store for potential approval (if guidance workflow not used)
+            if not job.structure_approved:
+                await update_job_proposed_structure(
+                    db,
+                    job_id,
+                    proposed_structure=structure.to_json(),
+                    structure_approved=True,  # Auto-approve if no UI workflow
+                )
 
         # Auto-detect title from structure
         if not job.title and structure.title:
