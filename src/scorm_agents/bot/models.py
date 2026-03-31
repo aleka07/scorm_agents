@@ -43,6 +43,11 @@ class Job(BaseModel):
     created_at: datetime
     started_at: datetime | None = None
     completed_at: datetime | None = None
+    # Guidance workflow fields
+    user_guidance: str | None = None  # Raw guidance text from user
+    proposed_structure: str | None = None  # JSON string of CourseStructure
+    structure_approved: bool = False  # True if user approved
+    structure_iteration: int = 0  # Modification round counter (0-3)
 
 
 class PendingUpload(BaseModel):
