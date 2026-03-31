@@ -4,7 +4,7 @@ milestone: v1.1
 milestone_name: milestone
 current_phase: 2
 status: unknown
-last_updated: "2026-03-31T06:35:54.342Z"
+last_updated: "2026-03-31T06:50:00Z"
 progress:
   total_phases: 5
   completed_phases: 1
@@ -80,6 +80,17 @@ None. Phase 1 is complete. Ready to transition to Phase 2.
   - 22 tests passing
   - Satisfies: TEST-01, TEST-02, TEST-06, TEST-08, ORG-07
   - Commits: bc1c9bf, 9569d0d, f02043f, a9b6b79, afeb2af, d41a27a, ff0ed1b
+
+### Quick Tasks — Completed
+
+- [x] **Quick Task 260331-gdc** — Create DB migrations
+  - SQLite migration system with version tracking
+  - Automatic migration on startup via `init_db()`
+  - Migration #1: Add `language` column to `syllabus_config`
+  - 13 new tests validating migration behavior
+  - All 38 bot tests passing (25 existing + 13 new)
+  - SUMMARY: `.planning/quick/260331-gdc-create-db-migrations/260331-gdc-SUMMARY.md`
+  - Commits: 5e6498c, 8eb4a0a, 59c6624
 
 ---
 
