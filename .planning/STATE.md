@@ -3,13 +3,40 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: milestone
 current_phase: 5
-status: unknown
-last_updated: "2026-03-31T17:45:00.000Z"
+status: in_progress
+last_updated: "2026-03-31T20:45:00.000Z"
 progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 16
-  completed_plans: 15
+  completed_plans: 16
+---
+
+# State: SCORM Agents — Language & UX Enhancement
+
+**Milestone:** v1.1 Language & UX  
+**Current Phase:** 5
+**Last Updated:** 2026-03-31
+**Status:** Plan 05-04 complete — Critical language bug fixed
+
+---
+
+## Phase 05 — Plan 05-04 Complete
+
+**Plan 05-04 executed:** Agent language respect fix (critical bug)
+- ✅ Architect Agent: SYSTEM_PROMPT updated to use TARGET LANGUAGE
+- ✅ Writer Agent: GENERATION_PROMPT updated, language parameter added
+- ✅ Assessment Agent: system prompt updated with target language
+- ✅ Summarizer: language parameter added to all functions, prompts templated
+- ✅ Test suite: 22 tests verifying language respect
+- All files modified successfully
+- 22 tests passing
+
+**Debug investigation resolved:** Language mismatch bug fixed
+- Root cause: Agents instructed to use "SAME LANGUAGE as source documents"
+- Fix: Updated all prompts to respect user-selected language (ru/kk)
+- Debug log: `.planning/debug/language-detection-bug.md`
+
 ---
 
 # State: SCORM Agents — Language & UX Enhancement

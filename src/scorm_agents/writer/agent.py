@@ -30,7 +30,7 @@ based EXCLUSIVELY on the provided source chunks.
 
 Rules:
 - Write in Markdown format starting with a level-1 heading
-- Write in the SAME LANGUAGE as the source material
+- Write in the TARGET LANGUAGE specified (translate/adapt from source if needed)
 - Base content ONLY on the provided chunks — do NOT invent facts
 - Cover all learning objectives
 - Do NOT cite or reference source numbers in the output
@@ -152,7 +152,9 @@ async def _retrieve_and_rerank(
             distances = results.get("distances", [[]])[0]
             metadatas = results.get("metadatas", [[]])[0]
             for doc_text, dist, meta in zip(documents, distances, metadatas):
-                if doc_text and (doc_text not in best_chunks or dist < best_chunks[doc_text][0]):
+                if doc_text and (
+                    doc_text not in best_chunks or dist < best_chunks[doc_text][0]
+                ):
                     headings_raw = (meta or {}).get("headings", "[]")
                     try:
                         headings = json.loads(headings_raw)
@@ -166,8 +168,16 @@ async def _retrieve_and_rerank(
 
         ranked = sorted(best_chunks.items(), key=lambda x: x[1][0])
         # Quality gate: filter chunks above distance threshold (ADR-P2)
-        ranked = [(text, (dist, hdgs, q)) for text, (dist, hdgs, q) in ranked if dist < settings.retrieval_similarity_threshold]
-        logger.info("After threshold filter (<%s): %d chunks remain", settings.retrieval_similarity_threshold, len(ranked))
+        ranked = [
+            (text, (dist, hdgs, q))
+            for text, (dist, hdgs, q) in ranked
+            if dist < settings.retrieval_similarity_threshold
+        ]
+        logger.info(
+            "After threshold filter (<%s): %d chunks remain",
+            settings.retrieval_similarity_threshold,
+            len(ranked),
+        )
         top_n = settings.retrieval_top_n
         formatted = []
         for text, (_dist, headings, query) in ranked[:top_n]:
@@ -188,6 +198,7 @@ async def write_lesson(
     doc_ids: list[str] | None = None,
     relevant_headings: list[str] | None = None,
     callbacks: list | None = None,
+    language: str = "ru",
 ) -> LessonContent:
     """Generate grounded content for a single lesson using a deterministic pipeline.
 
@@ -200,13 +211,20 @@ async def write_lesson(
     """
     # Step 1: Generate search queries (deterministic, no LLM)
     queries = _generate_queries(
-        lesson_title, objectives, module_title, course_title,
+        lesson_title,
+        objectives,
+        module_title,
+        course_title,
         relevant_headings=relevant_headings,
     )
 
     # Step 2: Retrieve + rank chunks
     formatted_chunks = await _retrieve_and_rerank(
-        settings, queries, lesson_title, doc_ids, callbacks=callbacks,
+        settings,
+        queries,
+        lesson_title,
+        doc_ids,
+        callbacks=callbacks,
     )
 
     if not formatted_chunks:
@@ -219,31 +237,38 @@ async def write_lesson(
 
     # Step 3: Generate lesson content
     llm = create_llm(settings, callbacks=callbacks)
-    chunks_text = "\n\n---\n\n".join(
-        text for text, _query in formatted_chunks
-    )
+    chunks_text = "\n\n---\n\n".join(text for text, _query in formatted_chunks)
 
-    objectives_text = "\n".join(f"- {o}" for o in objectives) if objectives else "- (none)"
+    objectives_text = (
+        "\n".join(f"- {o}" for o in objectives) if objectives else "- (none)"
+    )
+    lang_name = "Russian" if language == "ru" else "Kazakh"
     prompt = f"""{GENERATION_PROMPT}
 
 Lesson: {lesson_title}
 Module: {module_title}
 Course: {course_title}
+Target Language: {language} ({lang_name})
 Objectives:
 {objectives_text}
 
 Source material:
-{chunks_text}"""
+{chunks_text}
+
+IMPORTANT: Write the lesson content in {language} language ({lang_name}). Translate and adapt from the source material if it is in a different language. Use culturally-appropriate terminology and avoid anglicisms."""
 
     logger.info(
         "Invoking LLM for '%s' — prompt ~%d chars, %d chunks",
-        lesson_title, len(prompt), len(formatted_chunks),
+        lesson_title,
+        len(prompt),
+        len(formatted_chunks),
     )
     config = {"callbacks": callbacks} if callbacks else {}
     response = await llm.ainvoke(prompt, config=config)
     logger.info(
         "LLM response for '%s' — %d chars",
-        lesson_title, len(response.content),
+        lesson_title,
+        len(response.content),
     )
 
     return LessonContent(
@@ -259,6 +284,7 @@ async def write_course(
     structure: "CourseStructure",
     on_progress: Callable[[str], None] | None = None,
     doc_ids: list[str] | None = None,
+    language: str = "ru",
 ) -> CourseContent:
     """Generate content for all lessons in a course structure.
 
@@ -285,12 +311,16 @@ async def write_course(
         for lesson in module.lessons:
             lesson_num += 1
             if on_progress:
-                on_progress(f"✍️  Writing lesson {lesson_num}/{total_lessons}: {lesson.title}")
+                on_progress(
+                    f"✍️  Writing lesson {lesson_num}/{total_lessons}: {lesson.title}"
+                )
 
             objectives = [obj.text for obj in lesson.objectives]
 
             # Resolve per-lesson headings (silent fallback to None)
-            lesson_headings = lesson.relevant_headings if lesson.relevant_headings else None
+            lesson_headings = (
+                lesson.relevant_headings if lesson.relevant_headings else None
+            )
 
             content = await write_lesson(
                 settings=settings,
@@ -300,13 +330,16 @@ async def write_course(
                 course_title=structure.title,
                 doc_ids=doc_ids,
                 relevant_headings=lesson_headings,
+                language=language,
             )
             lesson_contents.append(content)
 
-        modules.append(ModuleContent(
-            title=module.title,
-            lessons=lesson_contents,
-        ))
+        modules.append(
+            ModuleContent(
+                title=module.title,
+                lessons=lesson_contents,
+            )
+        )
 
     return CourseContent(
         title=structure.title,

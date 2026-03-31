@@ -39,7 +39,9 @@ documents and design a structured course based on their content.
 - Structure the course logically — from fundamental to advanced topics.
 - Each lesson should cover a focused, self-contained topic.
 - Learning objectives must be specific and measurable (use action verbs).
-- Write ALL text in the SAME LANGUAGE as the source documents.
+- Write ALL text in the TARGET LANGUAGE specified by the user (ru for Russian, kk for Kazakh).
+- If source documents are in a different language, TRANSLATE and ADAPT the content to the target language.
+- Use proper terminology from the terminology glossary for the target language.
 - Aim for 3-8 lessons per module, 2-5 modules total (adjust to content).
 - Base everything on the actual document content — do not invent topics.
 
@@ -203,6 +205,15 @@ def _build_system_prompt(
             "Use this as a seed/recommendation, but adapt and improve based on document content. "
             "You are NOT required to follow this exactly — focus on creating the best educational structure."
         )
+
+    # Add target language instruction
+    lang_name = "Russian" if language == "ru" else "Kazakh"
+    prompt += (
+        f"\n\n## Target Language\n\n"
+        f"You MUST write ALL course content in **{language}** language ({lang_name}).\n"
+        f"If source documents are in a different language, translate and adapt the content.\n"
+        f"Use culturally-appropriate terminology and avoid anglicisms."
+    )
 
     return prompt
 

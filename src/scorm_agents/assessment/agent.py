@@ -6,53 +6,16 @@ import json
 import logging
 from typing import Callable
 
-from scorm_agents.errors import retry_async
-
 from scorm_agents.assessment.schema import (
+    ASSESSMENT_JSON_SCHEMA,
     CourseAssessment,
     LessonAssessment,
-    MatchingPair,
-    MatchingQuestion,
-    MCQOption,
-    MCQQuestion,
-    TrueFalseQuestion,
 )
 from scorm_agents.clients.llm import create_llm
 from scorm_agents.config import Settings
 from scorm_agents.writer.schema import LessonContent
 
 logger = logging.getLogger(__name__)
-
-ASSESSMENT_SCHEMA = """{
-  "mcq": [
-    {
-      "question": "Question text?",
-      "options": [
-        {"text": "Option A", "is_correct": false},
-        {"text": "Option B", "is_correct": true},
-        {"text": "Option C", "is_correct": false},
-        {"text": "Option D", "is_correct": false}
-      ],
-      "explanation": "Why B is correct, referencing the source."
-    }
-  ],
-  "true_false": [
-    {
-      "statement": "Statement text.",
-      "is_true": true,
-      "explanation": "Why this is true, referencing the source."
-    }
-  ],
-  "matching": [
-    {
-      "instruction": "Match the items on the left with the items on the right.",
-      "pairs": [
-        {"left": "Term 1", "right": "Definition 1"},
-        {"left": "Term 2", "right": "Definition 2"}
-      ]
-    }
-  ]
-}"""
 
 
 def _validate_assessment(assessment: LessonAssessment) -> list[str]:
@@ -79,66 +42,6 @@ def _validate_assessment(assessment: LessonAssessment) -> list[str]:
     return issues
 
 
-def _parse_assessment_json(data: dict, lesson_title: str) -> LessonAssessment:
-    """Parse raw JSON dict into a LessonAssessment."""
-    mcqs = []
-    for q in data.get("mcq", []):
-        if not isinstance(q, dict):
-            continue
-        options = []
-        for o in q.get("options", []):
-            if isinstance(o, dict) and "text" in o:
-                options.append(
-                    MCQOption(
-                        text=o["text"], is_correct=bool(o.get("is_correct", False))
-                    )
-                )
-        if options and "question" in q:
-            mcqs.append(
-                MCQQuestion(
-                    question=q["question"],
-                    options=options,
-                    explanation=q.get("explanation", ""),
-                )
-            )
-
-    tfs = []
-    for q in data.get("true_false", []):
-        if not isinstance(q, dict):
-            continue
-        if "statement" in q and "is_true" in q:
-            tfs.append(
-                TrueFalseQuestion(
-                    statement=q["statement"],
-                    is_true=bool(q["is_true"]),
-                    explanation=q.get("explanation", ""),
-                )
-            )
-
-    matchings = []
-    for q in data.get("matching", []):
-        if not isinstance(q, dict):
-            continue
-        pairs = []
-        for p in q.get("pairs", []):
-            if isinstance(p, dict) and "left" in p and "right" in p:
-                pairs.append(MatchingPair(left=p["left"], right=p["right"]))
-        if pairs:
-            matchings.append(
-                MatchingQuestion(
-                    instruction=q.get("instruction", "Match the items."),
-                    pairs=pairs,
-                )
-            )
-
-    return LessonAssessment(
-        lesson_title=lesson_title,
-        mcq=mcqs,
-        true_false=tfs,
-        matching=matchings,
-    )
-
-
 async def generate_lesson_assessment(
     settings: Settings,
     lesson_content: LessonContent,
@@ -149,7 +52,7 @@ async def generate_lesson_assessment(
 
     Returns a LessonAssessment with MCQ, True/False, and Matching questions.
     Questions are grounded in lesson content.
-    Includes validation with one retry on structural errors.
+    Uses vLLM guided_json for guaranteed valid JSON output.
     """
     from scorm_agents.translations import get_text
 
@@ -158,111 +61,62 @@ async def generate_lesson_assessment(
     mcq_label = get_text("terminology.single_choice", lang=language)
     matching_label = get_text("terminology.matching_question", lang=language)
 
-    system_prompt = """You are an assessment designer. Create questions based ONLY on the provided lesson content. Every correct answer must be verifiable from the lesson text. Write in the SAME LANGUAGE as the lesson content.
+    system_prompt = f"""You are an assessment designer. Create questions based ONLY on the provided lesson content. Every correct answer must be verifiable from the lesson text. Write ALL assessment content in the TARGET LANGUAGE: {language}. If the lesson content is in a different language, translate questions and answers appropriately while maintaining accuracy.
 
-Output ONLY valid JSON matching the provided schema. No markdown fences, no explanations outside the JSON."""
+Output valid JSON matching the schema."""
 
     user_prompt = f"""Create assessment questions for this lesson.
 
 **Lesson**: {lesson_content.title}
+
+**Target Language**: {language} ({"Russian" if language == "ru" else "Kazakh"})
 
 **Content**:
 {lesson_content.content[:8000]}
 
 Generate:
 - 3-5 {mcq_label} questions (4 options each, exactly ONE correct answer)
-- 2-3 {tf_label} (clear true/false statements about the content)
+- 2-3 {tf_label} (clear true/false statements about the content, with is_true as boolean true/false)
 - 1 {matching_label} (4-6 pairs of related concepts)
 
-Use the following terminology:
-- For true/false questions: Use "{get_text("assessment.true", lang=language)}" and "{get_text("assessment.false", lang=language)}" as answer labels
-- For multiple choice: Label options as A, B, C, D
-- For matching: Use letters (A, B, C...) for left column and numbers (1, 2, 3...) for right column
+IMPORTANT: Write all questions and answers in {language} language. If content is in different language, translate appropriately while maintaining accuracy. Output must match the JSON schema exactly:
+- true_false items must have "statement" (string) and "is_true" (boolean true/false), NOT translated strings
+- mcq options must have "is_correct" as boolean true/false
+- matching pairs must have "left" and "right" as strings"""
 
-Output format (JSON only):
-{ASSESSMENT_SCHEMA}"""
-
-    llm = create_llm(settings, callbacks=callbacks)
+    # Create LLM with guided_json for guaranteed schema-compliant output
+    llm = create_llm(
+        settings,
+        guided_json=ASSESSMENT_JSON_SCHEMA,
+        callbacks=callbacks,
+    )
     config = {"callbacks": callbacks} if callbacks else {}
 
-    @retry_async(max_retries=3, backoff=1.0)
-    async def _invoke_assessment_llm(messages: list[dict]) -> object:
-        return await llm.ainvoke(messages, config=config)
+    # Single invocation — vLLM guarantees valid JSON via guided_json
+    response = await llm.ainvoke(
+        [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        config=config,
+    )
 
-    for attempt in range(2):
-        response = await _invoke_assessment_llm(
-            [
-                {"role": "system", "content": system_prompt},
-                {
-                    "role": "user",
-                    "content": user_prompt
-                    if attempt == 0
-                    else _retry_prompt(user_prompt, issues),
-                },
-            ]
+    # Parse guaranteed-valid JSON
+    data = json.loads(response.content)
+    assessment = LessonAssessment.from_dict(
+        {"lesson_title": lesson_content.title, **data}
+    )
+
+    # Validate structure (logic errors only — JSON is guaranteed valid)
+    issues = _validate_assessment(assessment)
+    if issues:
+        logger.warning(
+            "Assessment validation issues for '%s': %s",
+            lesson_content.title,
+            issues,
         )
 
-        try:
-            content = response.content.strip()
-            # Strip markdown code fences if present
-            if content.startswith("```"):
-                lines = content.split("\n")
-                content = "\n".join(lines[1:])
-                if content.endswith("```"):
-                    content = content[:-3]
-                content = content.strip()
-
-            data = json.loads(content)
-            assessment = _parse_assessment_json(data, lesson_content.title)
-
-            # Validate
-            issues = _validate_assessment(assessment)
-            if not issues:
-                return assessment
-
-            if attempt == 0:
-                logger.warning(
-                    "Assessment validation issues for '%s' (retrying): %s",
-                    lesson_content.title,
-                    issues,
-                )
-                continue
-            else:
-                logger.warning(
-                    "Assessment validation issues for '%s' (keeping with issues): %s",
-                    lesson_content.title,
-                    issues,
-                )
-                return assessment
-
-        except (json.JSONDecodeError, KeyError, TypeError, AttributeError) as e:
-            logger.warning(
-                "Failed to parse assessment JSON for '%s' (attempt %d): %s",
-                lesson_content.title,
-                attempt + 1,
-                e,
-            )
-            issues = [f"JSON parse error: {e}"]
-            if attempt == 1:
-                # Return empty assessment on final failure
-                return LessonAssessment(lesson_title=lesson_content.title)
-
-    # Should not reach here, but just in case
-    return LessonAssessment(lesson_title=lesson_content.title)
-
-
-def _retry_prompt(original_prompt: str, issues: list[str]) -> str:
-    """Build a corrective retry prompt."""
-    issues_text = "\n".join(f"- {issue}" for issue in issues)
-    return f"""{original_prompt}
-
-IMPORTANT: Your previous attempt had the following issues:
-{issues_text}
-
-Please fix these issues. Ensure:
-- Each MCQ has EXACTLY one correct option (is_correct: true)
-- Matching questions have NO duplicate left or right values
-- Output is valid JSON"""
+    return assessment
 
 
 async def generate_course_assessment(

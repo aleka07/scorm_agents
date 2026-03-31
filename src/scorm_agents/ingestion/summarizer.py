@@ -43,7 +43,7 @@ SKIP_HEADINGS: set[str] = {
 # Prompts
 # ---------------------------------------------------------------------------
 
-MAP_SYSTEM_PROMPT = """\
+MAP_SYSTEM_PROMPT_TEMPLATE = """\
 Ты — аналитик образовательного контента. Тебе дан текст из одного раздела документа.
 
 Проанализируй текст и выведи JSON-объект с полями:
@@ -52,11 +52,11 @@ MAP_SYSTEM_PROMPT = """\
 - "key_facts": список (3-10 пунктов) ключевых фактов, формул, утверждений
 - "summary": краткое резюме раздела (2-4 предложения)
 
-Пиши на том же языке, что и исходный текст.
+Write the analysis in **{language}** language ({lang_name}). If the source text is in a different language, translate the analysis to the target language.
 Выводи ТОЛЬКО JSON-объект — без пояснений, без code fence.\
 """
 
-REDUCE_SYSTEM_PROMPT = """\
+REDUCE_SYSTEM_PROMPT_TEMPLATE = """\
 Ты — аналитик образовательного контента. Тебе даны сводки по каждому разделу документа.
 
 Синтезируй общий образовательный профиль документа. Выведи JSON-объект:
@@ -66,12 +66,12 @@ REDUCE_SYSTEM_PROMPT = """\
 - "extractable_skills": список (5-15) конкретных навыков/знаний, которые можно извлечь
 - "key_terms_glossary": список объектов {"term": "...", "definition": "..."} — сводный глоссарий
 
-Пиши на том же языке, что и исходные сводки.
+Write the profile in **{language}** language ({lang_name}). If the source summaries are in a different language, translate to the target language.
 Выводи ТОЛЬКО JSON-объект — без пояснений, без code fence.\
 """
 
 # Old prompt kept for potential fallback
-EDUCATIONAL_PROFILE_SYSTEM_PROMPT = """\
+EDUCATIONAL_PROFILE_SYSTEM_PROMPT_TEMPLATE = """\
 You are an educational content analyst. Your task is to analyze a document's \
 table of contents and chapter introductions to produce a structured educational profile.
 
@@ -82,7 +82,7 @@ Analyze the provided document structure and chapter previews. Output a JSON obje
 - "core_topics": List of main topics covered in the document (5-15 items)
 - "extractable_skills": List of concrete skills or knowledge items a learner can extract (5-15 items)
 
-Write ALL text in the SAME LANGUAGE as the source document.
+Write the summary in **{language}** language ({lang_name}). If the source document is in a different language, translate and summarize in the target language.
 
 Output ONLY the JSON object — no explanation, no code fences, just raw JSON."""
 
@@ -90,6 +90,7 @@ Output ONLY the JSON object — no explanation, no code fences, just raw JSON.""
 # ---------------------------------------------------------------------------
 # Data classes
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class HeadingSummary:
@@ -120,6 +121,7 @@ class EducationalProfile:
 # Chunk grouping
 # ---------------------------------------------------------------------------
 
+
 def _group_chunks_by_heading(
     chunks: list[DocumentChunk],
 ) -> dict[str, list[DocumentChunk]]:
@@ -142,11 +144,13 @@ def _group_chunks_by_heading(
 # Map phase
 # ---------------------------------------------------------------------------
 
+
 async def _summarize_heading_group(
     llm: ChatOpenAI,
     heading: str,
     chunks: list[DocumentChunk],
     callbacks: list | None = None,
+    language: str = "ru",
 ) -> HeadingSummary:
     """Summarize a single heading group via LLM call."""
     config = {"callbacks": callbacks} if callbacks else {}
@@ -159,9 +163,15 @@ async def _summarize_heading_group(
     if len(concatenated) > MAX_CHARS:
         concatenated = concatenated[:MAX_CHARS] + "\n\n[...текст обрезан...]"
 
+    # Build system prompt with target language
+    lang_name = "Russian" if language == "ru" else "Kazakh"
+    system_prompt = MAP_SYSTEM_PROMPT_TEMPLATE.format(
+        language=language, lang_name=lang_name
+    )
+
     user_msg = f"## Раздел: {heading}\n\n{concatenated}"
     messages = [
-        SystemMessage(content=MAP_SYSTEM_PROMPT),
+        SystemMessage(content=system_prompt),
         HumanMessage(content=user_msg),
     ]
 
@@ -183,14 +193,19 @@ async def _map_heading_summaries(
     groups: dict[str, list[DocumentChunk]],
     concurrency: int = 10,
     callbacks: list | None = None,
+    language: str = "ru",
 ) -> list[HeadingSummary]:
     """Run Map phase: parallel per-heading LLM summaries with bounded concurrency."""
     semaphore = asyncio.Semaphore(concurrency)
 
-    async def _bounded(heading: str, chunks: list[DocumentChunk]) -> HeadingSummary | None:
+    async def _bounded(
+        heading: str, chunks: list[DocumentChunk]
+    ) -> HeadingSummary | None:
         async with semaphore:
             try:
-                return await _summarize_heading_group(llm, heading, chunks, callbacks)
+                return await _summarize_heading_group(
+                    llm, heading, chunks, callbacks, language
+                )
             except Exception as exc:
                 logger.warning("Map failed for heading '%s': %s", heading, exc)
                 return None
@@ -205,11 +220,13 @@ async def _map_heading_summaries(
 # Reduce phase
 # ---------------------------------------------------------------------------
 
+
 async def _reduce_to_profile(
     llm: ChatOpenAI,
     doc_name: str,
     heading_summaries: list[HeadingSummary],
     callbacks: list | None = None,
+    language: str = "ru",
 ) -> dict:
     """Reduce heading summaries into a global educational profile."""
     config = {"callbacks": callbacks} if callbacks else {}
@@ -218,15 +235,17 @@ async def _reduce_to_profile(
     parts = [f"# Документ: {doc_name}\n"]
     for hs in heading_summaries:
         topics_str = ", ".join(hs.key_topics) if hs.key_topics else "—"
-        parts.append(
-            f"## Раздел: {hs.heading}\n"
-            f"Темы: {topics_str}\n"
-            f"{hs.summary}\n"
-        )
+        parts.append(f"## Раздел: {hs.heading}\nТемы: {topics_str}\n{hs.summary}\n")
+
+    # Build system prompt with target language
+    lang_name = "Russian" if language == "ru" else "Kazakh"
+    system_prompt = REDUCE_SYSTEM_PROMPT_TEMPLATE.format(
+        language=language, lang_name=lang_name
+    )
 
     user_msg = "\n".join(parts)
     messages = [
-        SystemMessage(content=REDUCE_SYSTEM_PROMPT),
+        SystemMessage(content=system_prompt),
         HumanMessage(content=user_msg),
     ]
 
@@ -237,6 +256,7 @@ async def _reduce_to_profile(
 # ---------------------------------------------------------------------------
 # Main entry point (rewritten)
 # ---------------------------------------------------------------------------
+
 
 async def summarize_document(
     llm: ChatOpenAI,
@@ -249,6 +269,7 @@ async def summarize_document(
     concurrency: int = 10,
     callbacks: list | None = None,
     skip_headings: set[str] | None = None,
+    language: str = "ru",
 ) -> EducationalProfile:
     """Produce an EducationalProfile via single-shot Hybrid B+C summarization.
 
@@ -285,12 +306,20 @@ async def summarize_document(
 
     logger.info(
         "Hybrid B+C summarization for %s: %d TOC entries, %d chapters",
-        doc_name, len(toc_entries), len(chapters),
+        doc_name,
+        len(toc_entries),
+        len(chapters),
+    )
+
+    # Build system prompt with target language
+    lang_name = "Russian" if language == "ru" else "Kazakh"
+    system_prompt = EDUCATIONAL_PROFILE_SYSTEM_PROMPT_TEMPLATE.format(
+        language=language, lang_name=lang_name
     )
 
     # 4. Single LLM call
     messages = [
-        SystemMessage(content=EDUCATIONAL_PROFILE_SYSTEM_PROMPT),
+        SystemMessage(content=system_prompt),
         HumanMessage(content=user_prompt),
     ]
     response = await llm.ainvoke(messages, config=config)
@@ -307,8 +336,7 @@ async def summarize_document(
 
     # Build native_toc as JSON-serializable list
     native_toc = [
-        {"level": e.level, "title": e.title, "page": e.page}
-        for e in toc_entries
+        {"level": e.level, "title": e.title, "page": e.page} for e in toc_entries
     ]
 
     profile = EducationalProfile(
@@ -335,6 +363,7 @@ async def summarize_document(
 # ---------------------------------------------------------------------------
 # Helper functions (kept for compatibility)
 # ---------------------------------------------------------------------------
+
 
 def _format_toc(entries: list[TocEntry]) -> str:
     """Format TocEntry list as indented markdown list."""
