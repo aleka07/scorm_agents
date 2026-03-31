@@ -6,6 +6,7 @@ from collections import OrderedDict
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
@@ -46,6 +47,79 @@ class HeadingClassification(BaseModel):
         default_factory=list,
         description="Headings that do NOT contain educational content",
     )
+
+
+def detect_document_size(
+    result,
+    extracted_text: str,
+    settings: Settings,
+) -> tuple[bool, Literal["page_count", "word_count", "none"], dict]:
+    """Detect if document is small using hybrid approach.
+
+    Returns:
+        Tuple of (is_small, detection_method, metadata_dict)
+    """
+    # Method 1: Page count from Docling metadata (for PDFs)
+    pages = None
+    if hasattr(result, "input") and hasattr(result.input, "page_count"):
+        pages = result.input.page_count
+    elif hasattr(result, "document") and hasattr(result.document, "pages"):
+        pages = len(result.document.pages)
+
+    # Method 2: Word count from extracted text (universal fallback)
+    words = len(extracted_text.split())
+
+    # Detection logic: OR condition (D-05)
+    is_small = False
+    method: Literal["page_count", "word_count", "none"] = "none"
+
+    if pages is not None and pages < settings.small_doc_page_threshold:
+        is_small = True
+        method = "page_count"
+    elif words < settings.small_doc_word_threshold:
+        is_small = True
+        method = "word_count"
+
+    metadata = {
+        "pages": pages,
+        "words": words,
+        "page_threshold": settings.small_doc_page_threshold,
+        "word_threshold": settings.small_doc_word_threshold,
+    }
+
+    return is_small, method, metadata
+
+
+def select_chunking_strategy(
+    settings: Settings,
+    is_small: bool,
+) -> tuple[int, bool, bool]:
+    """Select chunking parameters based on preservation mode.
+
+    Returns:
+        Tuple of (max_tokens, merge_peers, use_heading_filter)
+    """
+    mode = settings.complete_preservation_mode
+
+    if mode == "always":
+        use_preservation = True
+    elif mode == "never":
+        use_preservation = False
+    else:  # auto
+        use_preservation = is_small
+
+    if use_preservation:
+        return (
+            settings.small_doc_chunk_tokens,  # 1000
+            False,  # merge_peers
+            False,  # use_heading_filter
+        )
+    else:
+        return (
+            settings.chunk_max_tokens,  # 512
+            settings.chunk_merge_peers,  # True
+            True,  # use_heading_filter
+        )
 
 
 @dataclass
@@ -95,9 +169,7 @@ def _chapters_from_chunks(chunks: list[DocumentChunk]) -> list[Chapter]:
     ]
 
 
-def _save_chunks(
-    chunks: list[DocumentChunk], doc_id: str, chunks_dir: Path
-) -> None:
+def _save_chunks(chunks: list[DocumentChunk], doc_id: str, chunks_dir: Path) -> None:
     """Save chunks as JSON for inspection (5.2d)."""
     chunks_dir.mkdir(parents=True, exist_ok=True)
     chunks_file = chunks_dir / f"{doc_id}_chunks.json"
@@ -122,9 +194,7 @@ async def _classify_headings(
     Falls back to hardcoded SKIP_HEADINGS only on any error.
     """
     # Extract unique top-level headings
-    unique_headings = sorted(
-        {c.headings[0] for c in chunks if c.headings}
-    )
+    unique_headings = sorted({c.headings[0] for c in chunks if c.headings})
     if not unique_headings:
         return set(SKIP_HEADINGS)
 
@@ -157,8 +227,12 @@ async def _classify_headings(
 
     # Merge with hardcoded SKIP_HEADINGS (case-sensitive from LLM, lowercase from hardcoded)
     merged = llm_skip | set(SKIP_HEADINGS)
-    logger.info("Heading classifier: skip %d headings (LLM: %d, hardcoded: %d)",
-                len(merged), len(llm_skip), len(SKIP_HEADINGS))
+    logger.info(
+        "Heading classifier: skip %d headings (LLM: %d, hardcoded: %d)",
+        len(merged),
+        len(llm_skip),
+        len(SKIP_HEADINGS),
+    )
     return merged
 
 
@@ -211,7 +285,10 @@ async def ingest_documents(
     if skipped:
         tracker.update(f"Skipped {skipped} already-ingested documents")
     if not new_files:
-        tracker.complete("All documents already ingested — nothing to do", detail={"total_docs": len(files), "total_chunks": store.count()})
+        tracker.complete(
+            "All documents already ingested — nothing to do",
+            detail={"total_docs": len(files), "total_chunks": store.count()},
+        )
         # Load existing summaries for return value
         existing_summaries = _load_existing_summaries(summaries_dir, files)
         return IngestionResult(
@@ -223,7 +300,9 @@ async def ingest_documents(
     # 3. Convert new documents + extract chapter data
     all_chunks: list[DocumentChunk] = []
     # doc_id -> (doc_name, toc_entries, chapters, per_doc_chunks)
-    doc_extractions: dict[str, tuple[str, list[TocEntry], list[Chapter], list[DocumentChunk]]] = {}
+    doc_extractions: dict[
+        str, tuple[str, list[TocEntry], list[Chapter], list[DocumentChunk]]
+    ] = {}
 
     # Decide: remote (GPU) or local (CPU) conversion
     use_remote = False
@@ -238,13 +317,21 @@ async def ingest_documents(
             if healthy:
                 use_remote = True
                 tracker.update("🚀 Using GPU-accelerated Docling Serve")
-                logger.info("Docling Serve healthy at %s — using remote conversion", settings.docling_serve_url)
+                logger.info(
+                    "Docling Serve healthy at %s — using remote conversion",
+                    settings.docling_serve_url,
+                )
             else:
                 tracker.update("⚠️ Docling Serve unhealthy — falling back to local")
-                logger.warning("Docling Serve at %s not healthy, falling back to local", settings.docling_serve_url)
+                logger.warning(
+                    "Docling Serve at %s not healthy, falling back to local",
+                    settings.docling_serve_url,
+                )
         except Exception as exc:
             tracker.update("⚠️ Docling Serve unreachable — falling back to local")
-            logger.warning("Docling Serve check failed: %s — falling back to local", exc)
+            logger.warning(
+                "Docling Serve check failed: %s — falling back to local", exc
+            )
 
     if use_remote:
         # GPU-accelerated path (natively async, no to_thread needed)
@@ -256,7 +343,9 @@ async def ingest_documents(
             for file_path in new_files:
                 doc_name = file_path.name
                 doc_id = file_path.stem
-                tracker.update(f"📄 Converting (GPU): {doc_name}", detail={"doc_name": doc_name})
+                tracker.update(
+                    f"📄 Converting (GPU): {doc_name}", detail={"doc_name": doc_name}
+                )
                 result = await client.convert_and_chunk(
                     file_path,
                     max_tokens=settings.chunk_max_tokens,
@@ -268,12 +357,17 @@ async def ingest_documents(
                     doc_id,
                     Path(settings.output_dir).parent / "data" / "chunks",
                 )
-                tracker.update(f"  → {len(result.chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(result.chunks)})
+                tracker.update(
+                    f"  → {len(result.chunks)} chunks",
+                    detail={"doc_name": doc_name, "chunks": len(result.chunks)},
+                )
 
                 # Extract TOC and chapters from DoclingDocument (ADR-025, ADR-026)
                 if result.docling_document:
                     markdown = export_markdown_from_docling_doc(result.docling_document)
-                    toc_entries = extract_native_toc(result.docling_document, chunks=result.chunks)
+                    toc_entries = extract_native_toc(
+                        result.docling_document, chunks=result.chunks
+                    )
                     chapters = _chapters_from_chunks(result.chunks)
                 else:
                     # Fallback: no DoclingDocument, use chunk text
@@ -281,7 +375,12 @@ async def ingest_documents(
                     full_text = "\n\n".join(c.text for c in result.chunks)
                     chapters = _chapters_from_chunks(result.chunks)
 
-                doc_extractions[doc_id] = (doc_name, toc_entries, chapters, result.chunks)
+                doc_extractions[doc_id] = (
+                    doc_name,
+                    toc_entries,
+                    chapters,
+                    result.chunks,
+                )
 
             # Clear GPU cache to prevent OOM (ADR-043)
             await client.clear_converters()
@@ -305,7 +404,10 @@ async def ingest_documents(
                 doc_id,
                 Path(settings.output_dir).parent / "data" / "chunks",
             )
-            tracker.update(f"  → {len(chunks)} chunks", detail={"doc_name": doc_name, "chunks": len(chunks)})
+            tracker.update(
+                f"  → {len(chunks)} chunks",
+                detail={"doc_name": doc_name, "chunks": len(chunks)},
+            )
 
             # Extract TOC and chapters from local DoclingDocument
             try:
@@ -315,7 +417,9 @@ async def ingest_documents(
 
             # Extract TOC from local DoclingDocument object
             try:
-                toc_entries = extract_native_toc(result.document.model_dump(), chunks=chunks)
+                toc_entries = extract_native_toc(
+                    result.document.model_dump(), chunks=chunks
+                )
             except Exception as exc:
                 logger.warning("Failed to extract TOC from local doc: %s", exc)
                 toc_entries = extract_native_toc(None, chunks=chunks)
@@ -328,21 +432,31 @@ async def ingest_documents(
     llm = create_llm(settings, callbacks=callbacks)
     tracker.update("🔍 Classifying headings to filter non-educational chunks...")
     doc_skip_headings: dict[str, set[str]] = {}
-    for doc_id, (doc_name, toc_entries, chapters, doc_chunks) in doc_extractions.items():
+    for doc_id, (
+        doc_name,
+        toc_entries,
+        chapters,
+        doc_chunks,
+    ) in doc_extractions.items():
         skip = await _classify_headings(llm, doc_chunks, callbacks)
         doc_skip_headings[doc_id] = skip
         if skip:
             before = len(doc_chunks)
             doc_chunks = [
-                c for c in doc_chunks
-                if not (c.headings and (
-                    c.headings[0] in skip or c.headings[0].strip().lower() in skip
-                ))
+                c
+                for c in doc_chunks
+                if not (
+                    c.headings
+                    and (c.headings[0] in skip or c.headings[0].strip().lower() in skip)
+                )
             ]
             doc_extractions[doc_id] = (doc_name, toc_entries, chapters, doc_chunks)
             logger.info(
                 "Filtered %d/%d chunks for %s (skip headings: %s)",
-                before - len(doc_chunks), before, doc_name, skip,
+                before - len(doc_chunks),
+                before,
+                doc_name,
+                skip,
             )
     # Rebuild all_chunks after filtering
     all_chunks = []
@@ -376,13 +490,23 @@ async def ingest_documents(
     tracker.update("📝 Generating educational profiles...")
     summary_tasks = [
         summarize_document(
-            llm, doc_id, doc_name, toc_entries, chapters,
-            doc_chunks, summaries_dir,
+            llm,
+            doc_id,
+            doc_name,
+            toc_entries,
+            chapters,
+            doc_chunks,
+            summaries_dir,
             concurrency=settings.summarize_concurrency,
             callbacks=callbacks,
             skip_headings=doc_skip_headings.get(doc_id),
         )
-        for doc_id, (doc_name, toc_entries, chapters, doc_chunks) in doc_extractions.items()
+        for doc_id, (
+            doc_name,
+            toc_entries,
+            chapters,
+            doc_chunks,
+        ) in doc_extractions.items()
     ]
     await asyncio.gather(*summary_tasks)
 
@@ -398,9 +522,6 @@ async def ingest_documents(
         total_chunks=store.count(),
         summaries=all_summaries,
     )
-
-
-
 
 
 def _load_existing_summaries(
