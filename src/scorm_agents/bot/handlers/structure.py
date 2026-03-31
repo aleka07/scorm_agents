@@ -191,8 +191,8 @@ async def cb_guidance_no(
     except Exception:
         await callback.message.answer(text)  # type: ignore[union-attr]
 
-    # Store empty guidance (None) in state
-    await state.update_data(user_guidance=None)
+    # Store empty guidance (None) and auto_approve flag in state
+    await state.update_data(user_guidance=None, auto_approve=True)
 
     # Proceed to create job
     await _create_and_enqueue_job_from_state(
@@ -213,10 +213,13 @@ async def on_guidance_text(
     message: types.Message,
     state: FSMContext,
 ) -> None:
-    """Handle free-text guidance input from user."""
+    """Handle free-text guidance input from user.
+
+    Creates job with 'pending_structure' status, calls Architect with guidance,
+    stores proposed structure, and shows for review.
+    """
     db = message.bot.__dict__.get("_dp_db")  # type: ignore[union-attr]
-    queue = message.bot.__dict__.get("_dp_queue")  # type: ignore[union-attr]
-    if not db or not queue:
+    if not db:
         await message.answer("❌ Сервис недоступен.")
         return
 
@@ -237,17 +240,109 @@ async def on_guidance_text(
 
     # Show confirmation
     confirmation = get_text("bot.guidance_received", lang)
-    await message.answer(confirmation)
+    processing_msg = await message.answer(confirmation)
 
-    # Proceed to create job
-    await _create_and_enqueue_job_from_state(
+    # Create job with 'pending_structure' status
+    job = await _create_job_from_state(
         message,
         state,
         db,
-        queue,
-        message.from_user.id,
+        message.from_user.id,  # type: ignore[union-attr]
         message.bot,  # type: ignore[union-attr]
+        status="pending_structure",
     )
+
+    if not job:
+        return  # Error already handled in _create_job_from_state
+
+    # Get syllabus config
+    syllabus_config = await get_syllabus_config(db, message.from_user.id)  # type: ignore[union-attr]
+
+    # Get settings for Architect call
+    from scorm_agents.config import get_settings
+
+    settings = get_settings()
+
+    # Call Architect with timeout handling
+    try:
+        # Show "Generating..." message per D-28
+        generating_text = get_text("bot.structure_generating", lang)
+        await processing_msg.edit_text(generating_text)
+
+        # Get doc_ids
+        from scorm_agents.ingestion.converter import discover_documents
+
+        docs_path = Path(job.docs_dir)
+        doc_ids = [f.stem for f in discover_documents(docs_path)]
+
+        # Import Architect agent
+        from scorm_agents.architect.agent import run_architect
+
+        # Call Architect with timeout
+        timeout_seconds = getattr(settings, "structure_timeout", 60)
+
+        try:
+            structure = await asyncio.wait_for(
+                run_architect(
+                    settings,
+                    doc_ids=doc_ids,
+                    course_hours=syllabus_config.course_hours
+                    if syllabus_config
+                    else None,
+                    num_sections=syllabus_config.num_sections
+                    if syllabus_config
+                    else None,
+                    language=lang,
+                    guidance=text_content,
+                ),
+                timeout=timeout_seconds,
+            )
+        except asyncio.TimeoutError:
+            # Show "Still working..." per D-29
+            timeout_text = get_text("bot.structure_timeout", lang)
+            await processing_msg.edit_text(timeout_text)
+            # Continue waiting without timeout
+            structure = await run_architect(
+                settings,
+                doc_ids=doc_ids,
+                course_hours=syllabus_config.course_hours if syllabus_config else None,
+                num_sections=syllabus_config.num_sections if syllabus_config else None,
+                language=lang,
+                guidance=text_content,
+            )
+
+        # Store proposed structure (not yet approved)
+        from scorm_agents.architect.schema import CourseStructure
+
+        structure_json = structure.to_json()
+        await update_job_proposed_structure(
+            db,
+            job.id,
+            proposed_structure=structure_json,
+            structure_approved=False,
+            structure_iteration=0,
+        )
+
+        # Update state with structure for review
+        await state.update_data(
+            current_structure=structure_json,
+            structure_job_id=job.id,
+            structure_iteration=0,
+        )
+
+        # Transition to reviewing state
+        await state.set_state(StructureGuidanceStates.reviewing)
+
+        # Show proposed structure for review
+        await show_proposed_structure(message, structure, job.id, 0, lang)
+
+    except Exception as e:
+        logger.exception("Failed to generate structure: %s", e)
+        await processing_msg.edit_text(
+            f"❌ {'Ошибка генерации структуры. Попробуйте ещё раз или пропустите этот шаг.' if lang == 'ru' else 'Құрылымды жасау қатесі. Қайталап көріңіз немесе осы қадамды өткізіңіз.'}"
+        )
+        # Allow user to continue without guidance
+        await state.clear()
 
 
 # ── Guidance document upload handler ─────────────────────────────────
@@ -335,6 +430,134 @@ async def on_guidance_document(
 # ── Job creation helper ───────────────────────────────────────────────
 
 
+async def _call_architect_with_timeout(
+    message: types.Message,
+    settings: Any,
+    job_id: int,
+    guidance: str | None,
+    syllabus_config: Any,
+) -> Any:  # CourseStructure
+    """Call Architect with timeout handling per D-29."""
+    from scorm_agents.architect.agent import run_architect
+    from scorm_agents.ingestion.converter import discover_documents
+    from scorm_agents.bot.db import get_job
+    from scorm_agents.config import get_settings
+
+    # Get job to find docs_dir
+    job = await get_job(message.bot.__dict__.get("_dp_db"), job_id)
+    if not job:
+        raise ValueError("Job not found")
+
+    # Get doc_ids from the job's docs_dir
+    docs_path = Path(job.docs_dir)
+    doc_ids = [f.stem for f in discover_documents(docs_path)]
+
+    # Show "Generating..." message per D-28
+    lang = syllabus_config.language if syllabus_config else "ru"
+    generating_text = get_text("bot.structure_generating", lang)
+    await message.edit_text(generating_text)
+
+    # Call Architect with timeout
+    settings_core = get_settings()
+    timeout_seconds = getattr(settings_core, "structure_timeout", 60)
+
+    try:
+        structure = await asyncio.wait_for(
+            run_architect(
+                settings_core,
+                doc_ids=doc_ids,
+                course_hours=syllabus_config.course_hours if syllabus_config else None,
+                num_sections=syllabus_config.num_sections if syllabus_config else None,
+                language=lang,
+                guidance=guidance,
+            ),
+            timeout=timeout_seconds,
+        )
+    except asyncio.TimeoutError:
+        # Show "Still working..." per D-29
+        timeout_text = get_text("bot.structure_timeout", lang)
+        await message.edit_text(timeout_text)
+        # Continue waiting without timeout
+        structure = await run_architect(
+            settings_core,
+            doc_ids=doc_ids,
+            course_hours=syllabus_config.course_hours if syllabus_config else None,
+            num_sections=syllabus_config.num_sections if syllabus_config else None,
+            language=lang,
+            guidance=guidance,
+        )
+
+    return structure
+
+
+async def _create_job_from_state(
+    message: types.Message,
+    state: FSMContext,
+    db: Any,
+    user_id: int,
+    bot: Bot,
+    status: str = "pending_structure",
+) -> Any:  # Job
+    """Create job from pending uploads with specified status (does not enqueue)."""
+    uploads = await get_pending_uploads(db, user_id)
+    user = await get_or_create_user(db, user_id, "User")
+    if not uploads:
+        await message.answer("⚠️ Нет загруженных файлов. Начните сначала: /start")
+        await state.clear()
+        return None
+
+    # Get state data
+    state_data = await state.get_data()
+    user_guidance = state_data.get("user_guidance")
+
+    # Get upload directory
+    settings = get_bot_settings()
+    import os
+
+    upload_dir = os.path.join(settings.upload_dir, str(user_id))
+    os.makedirs(upload_dir, exist_ok=True)
+
+    # Clean upload dir
+    tracked_paths = {u.file_path for u in uploads}
+    if os.path.exists(upload_dir):
+        for entry in os.listdir(upload_dir):
+            full_path = os.path.join(upload_dir, entry)
+            if full_path not in tracked_paths:
+                try:
+                    if os.path.isdir(full_path):
+                        import shutil
+
+                        shutil.rmtree(full_path)
+                    else:
+                        os.unlink(full_path)
+                    logger.info("Cleaned stale upload: %s", full_path)
+                except OSError:
+                    pass
+
+    file_names = [u.file_name for u in uploads]
+    title = file_names[0].rsplit(".", 1)[0] if len(file_names) == 1 else None
+
+    # Create job with specified status
+    job = await create_job(db, user.id, upload_dir, title=title)
+
+    # Update job status if not default
+    if status != "queued":
+        from scorm_agents.bot.db import update_job_status
+
+        await update_job_status(db, job.id, status)
+
+    # Store guidance if provided
+    if user_guidance:
+        await update_job_proposed_structure(
+            db, job.id, user_guidance=user_guidance, structure_iteration=0
+        )
+
+    # Clear pending uploads
+    await clear_pending_uploads(db, user_id)
+
+    return job
+
+
 async def _create_and_enqueue_job_from_state(
     message: types.Message,
     state: FSMContext,
@@ -397,6 +620,7 @@ async def _create_and_enqueue_job_from_state(
     await clear_pending_uploads(db, user_id)
 
     # Enqueue
+    await queue.enqueue(job.id)
     await queue.enqueue(job.id)
     pending = await get_queued_jobs_count(db)
 
@@ -484,7 +708,7 @@ async def cb_approve_structure(
     callback: types.CallbackQuery,
     state: FSMContext,
 ) -> None:
-    """Handle approve button — finalize structure and create job."""
+    """Handle approve button — finalize structure and enqueue job."""
     db = callback.bot.__dict__.get("_dp_db")
     queue = callback.bot.__dict__.get("_dp_queue")
     if not db or not queue:
@@ -498,25 +722,30 @@ async def cb_approve_structure(
     job_id = state_data.get("structure_job_id")
 
     if job_id:
-        # Mark as approved in database
+        # Mark as approved in database and update status to queued
         await update_job_proposed_structure(db, int(job_id), structure_approved=True)
+        from scorm_agents.bot.db import update_job_status
+
+        await update_job_status(db, int(job_id), "queued")
+
+        # Enqueue the job for processing
+        await queue.enqueue(int(job_id))
+        pending = await get_queued_jobs_count(db)
 
     # Clear FSM state
     await state.clear()
 
-    # Show approval message
+    # Show approval message with queue position
     text = get_text("bot.structure_approved", lang)
+    if pending > 1:
+        text += f"\n\n📊 Позиция в очереди: <b>{pending}</b>"
+    elif job_id:
+        text += "\n\n🚀 Ваш курс первый в очереди — начинаю генерацию!"
+
     try:
         await callback.message.edit_text(text)  # type: ignore[union-attr]
     except TelegramBadRequest:
         await callback.message.answer(text)  # type: ignore[union-attr]
-
-    # TODO: Start course generation (deferred to 04-04)
-    # For now, show main menu
-    await callback.message.answer(  # type: ignore[union-attr]
-        get_text("bot.completed", lang),
-        reply_markup=main_menu_keyboard(),
-    )
 
     await safe_callback_answer(callback)
 
