@@ -220,30 +220,18 @@ src/scorm_agents/
 ├── errors.py              # Error hierarchy & retry utilities
 ├── pipeline.py            # LangGraph pipeline (parallel lessons)
 ├── architect/             # Course structure design agent
-│   ├── agent.py           # ReAct agent with document tools
-│   ├── schema.py          # CourseStructure schema
-│   └── tools.py           # Document retrieval tools
 ├── assessment/            # Assessment generation
-│   ├── agent.py           # MCQ/TF/Matching generator
-│   └── schema.py          # Assessment schemas
 ├── clients/               # API client wrappers
-│   ├── embeddings.py      # Embedding client
-│   ├── llm.py             # LLM client
-│   └── reranker.py        # Reranker client
 ├── ingestion/             # Document processing pipeline
-│   ├── pipeline.py        # Orchestration
-│   ├── converter.py       # Docling conversion
-│   ├── chunker.py         # Hierarchical chunking
-│   ├── store.py           # ChromaDB vector store
-│   └── summarizer.py      # Adaptive summarization
 ├── scorm/                 # SCORM packaging
-│   ├── packager.py        # ZIP packaging
-│   ├── renderer.py        # HTML template rendering
-│   └── templates/         # Jinja2 templates
 └── writer/                # Content generation
-    ├── agent.py           # Multi-query RAG writer
-    └── schema.py          # Content schemas
+
+archive/                   # Archived non-essential files
+├── 1_clean.json          # Legacy JSON files
+├── 2_clean.json
+├── Docling_test/         # Experimental document processing
+└── dotdirs/              # Hidden directories (.agent, .gemini)
+
+.planning/                 # Project planning documents (GSD workflow)
+
 ```
-
-
-cd /home/gx10-5/projects/scorm_agents && uv run python -m scorm_agents.bot.main
