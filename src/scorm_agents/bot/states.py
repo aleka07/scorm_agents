@@ -21,8 +21,17 @@ class UploadStates(StatesGroup):
     collecting = State()  # user is uploading files, waiting for more or "done"
 
 
+class LanguageStates(StatesGroup):
+    """Language selection flow states.
+
+    Flow: UploadStates.collecting → LanguageStates.selecting → SyllabusConfigStates.asking_hours
+    """
+
+    selecting = State()  # User choosing between Russian/Kazakh
+
+
 class SyllabusConfigStates(StatesGroup):
     """Syllabus configuration flow states."""
 
-    asking_hours = State()     # waiting for course duration
+    asking_hours = State()  # waiting for course duration
     asking_sections = State()  # waiting for section count
