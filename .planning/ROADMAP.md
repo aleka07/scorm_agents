@@ -115,6 +115,18 @@
 ## Phase 5: Integration & Polish
 **Goal:** Integrate all features, end-to-end testing, documentation
 **Requirements:** None (integration phase)
+**Plans:** 4 plans in 2 waves
+**Status:** 📝 PLANNED
+
+**Plan List:**
+- [ ] 05-04-PLAN.md — Agent language respect fix: Update prompts to respect user-selected language (ru/kk) instead of source document language
+- [ ] 05-01-PLAN.md — E2E integration testing: Russian/Kazakh documents with full feature integration (D-01 to D-04)
+- [ ] 05-02-PLAN.md — Documentation updates: README.md, .env.example, known limitations (D-09 to D-12)
+- [ ] 05-03-PLAN.md — Quality gates and final validation: test suite, translations, migrations, release readiness (D-13 to D-20)
+
+**Wave Structure:**
+- Wave 1: 05-04, 05-01, 05-02 (Language fix + E2E testing + Documentation in parallel)
+- Wave 2: 05-03 (Quality gates, depends on Wave 1)
 
 **Success Criteria:**
 1. All v1 features work together seamlessly
@@ -122,10 +134,6 @@
 3. Documentation is updated (README, usage guides)
 4. Performance benchmarks meet targets
 5. Ready for user testing
-
-**Key Risks:**
-- Integration issues between components
-- Performance regression
 
 ---
 
@@ -174,4 +182,4 @@ Week 3: Phase 4 (Guidance) + Phase 5 (Integration)
 
 ---
 
-*Last updated: 2026-03-31 after Plan 04-04 completion — Phase 04 complete, ready for Phase 05*
+*Last updated: 2026-03-31 after Plan 05-04 creation — Critical language bug fix added to Phase 5*

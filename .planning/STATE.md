@@ -4,11 +4,11 @@ milestone: v1.1
 milestone_name: milestone
 current_phase: 5
 status: unknown
-last_updated: "2026-03-31T11:58:30.795Z"
+last_updated: "2026-03-31T17:45:00.000Z"
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 15
+  total_plans: 16
   completed_plans: 15
 ---
 
@@ -17,6 +17,19 @@ progress:
 **Milestone:** v1.1 Language & UX  
 **Current Phase:** 5
 **Last Updated:** 2026-03-31
+**Status:** Plan 05-04 created — Critical language bug fix ready for execution
+
+---
+
+## Phase 05 — New Plan Added
+
+**Plan 05-04 created:** Agent language respect fix (critical bug)
+- Files modified: architect/agent.py, writer/agent.py, assessment/agent.py, ingestion/summarizer.py, tests/test_agent_language_respect.py
+- Wave: 1 (prerequisite for E2E testing)
+- Status: Ready for execution
+- See: `.planning/phases/05-integration-polish/05-04-PLAN.md`
+
+---
 
 ---
 
