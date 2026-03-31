@@ -17,6 +17,43 @@ from scorm_agents.writer.schema import LessonContent
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 
+def _prepare_ui_strings(language: str) -> dict[str, str]:
+    """Prepare all UI strings for template rendering.
+
+    Translates terminology and UI labels to the target language.
+
+    Args:
+        language: Language code ('ru' or 'kk')
+
+    Returns:
+        Dictionary of translated UI strings for template
+    """
+    from scorm_agents.translations import get_text
+
+    return {
+        # Headings
+        "learning_objectives_heading": get_text(
+            "terminology.learning_objectives", lang=language
+        ),
+        "knowledge_check_heading": get_text(
+            "terminology.knowledge_check", lang=language
+        ),
+        # Navigation
+        "nav_previous": get_text("terminology.previous_lesson", lang=language),
+        "nav_next": get_text("terminology.next_lesson", lang=language),
+        # Assessment type badges
+        "mcq_badge": get_text("terminology.single_choice", lang=language),
+        "true_false_badge": get_text("terminology.true_false", lang=language),
+        "matching_badge": get_text("terminology.matching", lang=language),
+        # Assessment UI
+        "check_answers_btn": get_text("terminology.check_answers", lang=language),
+        "correct_label": get_text("terminology.correct", lang=language),
+        "incorrect_label": get_text("terminology.incorrect", lang=language),
+        "score_label": get_text("terminology.score", lang=language),
+        "select_placeholder": get_text("terminology.select_option", lang=language),
+    }
+
+
 def create_renderer() -> Callable:
     """Create and return a lesson HTML rendering function.
 
@@ -80,7 +117,9 @@ def create_renderer() -> Callable:
         )
 
         assessment_data = _prepare_assessment_data(lesson_assessment)
-        answers_json = json.dumps(_build_answer_key(lesson_assessment), ensure_ascii=False)
+        answers_json = json.dumps(
+            _build_answer_key(lesson_assessment), ensure_ascii=False
+        )
 
         # Compute global lesson number (1-based for display)
         # We compute it from module_index and lesson_index linearly
@@ -158,27 +197,33 @@ def _prepare_assessment_data(assessment: LessonAssessment) -> dict:
     """
     mcq_list = []
     for q in assessment.mcq:
-        mcq_list.append({
-            "question": q.question,
-            "options": [{"text": o.text} for o in q.options],
-        })
+        mcq_list.append(
+            {
+                "question": q.question,
+                "options": [{"text": o.text} for o in q.options],
+            }
+        )
 
     tf_list = []
     for q in assessment.true_false:
-        tf_list.append({
-            "statement": q.statement,
-        })
+        tf_list.append(
+            {
+                "statement": q.statement,
+            }
+        )
 
     matching_list = []
     for q in assessment.matching:
         rights = [p.right for p in q.pairs]
         shuffled = list(rights)
         random.shuffle(shuffled)
-        matching_list.append({
-            "instruction": q.instruction,
-            "pairs": [{"left": p.left, "right": p.right} for p in q.pairs],
-            "shuffled_rights": shuffled,
-        })
+        matching_list.append(
+            {
+                "instruction": q.instruction,
+                "pairs": [{"left": p.left, "right": p.right} for p in q.pairs],
+                "shuffled_rights": shuffled,
+            }
+        )
 
     return {
         "mcq": mcq_list,
@@ -196,27 +241,31 @@ def _build_answer_key(assessment: LessonAssessment) -> list[dict]:
     answers = []
 
     for q in assessment.mcq:
-        correct_idx = next(
-            (i for i, o in enumerate(q.options) if o.is_correct), 0
+        correct_idx = next((i for i, o in enumerate(q.options) if o.is_correct), 0)
+        answers.append(
+            {
+                "type": "mcq",
+                "correct": correct_idx,
+                "explanation": q.explanation,
+            }
         )
-        answers.append({
-            "type": "mcq",
-            "correct": correct_idx,
-            "explanation": q.explanation,
-        })
 
     for q in assessment.true_false:
-        answers.append({
-            "type": "tf",
-            "correct": "true" if q.is_true else "false",
-            "explanation": q.explanation,
-        })
+        answers.append(
+            {
+                "type": "tf",
+                "correct": "true" if q.is_true else "false",
+                "explanation": q.explanation,
+            }
+        )
 
     for q in assessment.matching:
-        answers.append({
-            "type": "matching",
-            "correct": [p.right for p in q.pairs],
-            "explanation": "",
-        })
+        answers.append(
+            {
+                "type": "matching",
+                "correct": [p.right for p in q.pairs],
+                "explanation": "",
+            }
+        )
 
     return answers
