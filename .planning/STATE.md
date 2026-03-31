@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: milestone
 current_phase: 04
-status: unknown
-last_updated: "2026-03-31T11:46:24.940Z"
+status: in_progress
+last_updated: "2026-03-31T12:00:00.000Z"
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 15
-  completed_plans: 12
+  completed_plans: 13
 ---
 
 # State: SCORM Agents — Language & UX Enhancement
@@ -37,7 +37,7 @@ See: `.planning/PROJECT.md` (updated 2025-03-31)
 | 1 | Cleanup & Language Detection | ✅ Complete | 2026-03-31 | 2026-03-31 |
 | 2 | Terminology & Anglicism Removal | ✅ Complete | 2026-03-31 | 2026-03-31 |
 | 3 | Small Document Handling | 🔄 In Progress | 2026-03-31 | — |
-| 4 | User Guidance Integration | 🔒 Blocked | — | — |
+| 4 | User Guidance Integration | 🔄 In Progress | 2026-03-31 | — |
 | 5 | Integration & Polish | 🔒 Blocked | — | — |
 
 ---
@@ -132,18 +132,18 @@ None. Plan 03-01 complete. Phase 3 in progress. Ready for Plan 03-02.
 
 ## Active Work
 
-### Phase 03 — Plan 03-01 Complete
+### Phase 04 — Plan 04-02 Complete
 
-- [x] **Plan 03-01** — Configuration and Detection Infrastructure
-  - Settings class extended with 4 new fields for small document handling
-  - `detect_document_size()` function with hybrid page/word detection
-  - `select_chunking_strategy()` function for auto/always/never modes
-  - Environment variable documentation in .env.example
-  - Satisfies: CONT-01, CONT-04, CONT-05
-  - SUMMARY: `.planning/phases/03-small-document-handling/03-01-SUMMARY.md`
-  - Commits: d181eba, 14cce00, cbfe4ec
+- [x] **Plan 04-02** — FSM States and Guidance Collection
+  - StructureGuidanceStates FSM group with collecting, reviewing, modifying states
+  - Guidance collection handlers: cb_guidance_yes, cb_guidance_no, on_guidance_text, on_guidance_document
+  - Translation strings in Russian and Kazakh (7 keys each)
+  - Upload.py integration: cb_config_sections redirects to guidance flow
+  - Satisfies: GUID-01, GUID-02
+  - SUMMARY: `.planning/phases/04-user-guidance-integration/04-02-SUMMARY.md`
+  - Commits: 237a5db, 7fc9b8a, 8c92f4a, f046135
 
-**Next:** Plan 03-02 — Pipeline Integration
+**Next:** Plan 04-03 — Structure Review and Modification Interface
 
 ---
 
@@ -164,6 +164,8 @@ None. Plan 03-01 complete. Phase 3 in progress. Ready for Plan 03-02.
 | 2026-03-31 | Dynamic prompt construction with get_text() | Eliminates anglicisms at the source (agent prompts) | ✓ Committed |
 | 2026-03-31 | OR condition for small document detection (D-05) | Document is small if EITHER page count OR word count threshold met | ✓ Committed |
 | 2026-03-31 | Function return tuples for destructuring | Clean integration into pipeline code without intermediate variables | ✓ Committed |
+| 2026-03-31 | StructureGuidanceStates FSM with 3 states | Collecting → Reviewing → Modifying → Approved flow for human-in-the-loop | ✓ Committed |
+| 2026-03-31 | Guidance collection as optional step | User can skip guidance; AI decides structure autonomously if no input | ✓ Committed |
 
 ---
 
@@ -200,6 +202,10 @@ None. Plan 03-01 complete. Phase 3 in progress. Ready for Plan 03-02.
 - Language selection system fully integrated
 - All D-07 through D-11 constraints satisfied
 - 19 terminology keys per language in use across renderer and agents
+- **Plan 04-02 Complete**: FSM states for guidance collection implemented
+- StructureGuidanceStates with collecting/reviewing/modifying ready for 04-03
+- Guidance collection handlers support text and file upload
+- Integration with upload.py redirects to guidance after sections selection
 
 ---
 
