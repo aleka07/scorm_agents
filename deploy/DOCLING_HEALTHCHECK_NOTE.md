@@ -56,3 +56,10 @@ crontab -e
 # Verify it's gone
 crontab -l
 ```
+
+
+
+## Drop ChromaDB and summaries
+```bash
+rm -rf data/chroma data/summaries data/chunks
+```

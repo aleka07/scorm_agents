@@ -209,7 +209,7 @@ def create_architect_tools(
 
         Args:
             query: Natural language search query.
-            doc_id: Optional — restrict search to a single document.
+            doc_id: Restrict search to a single document.
 
         Returns JSON list of matching chunks with text, doc_name, and headings.
         """
@@ -225,16 +225,21 @@ def create_architect_tools(
 
         raw = store.query(
             query_embeddings=[query_embedding],
-            n_results=20,
+            n_results=10,
             where=where,
+            include=["documents", "metadatas", "distances"],
         )
 
         results = []
         docs = raw.get("documents", [[]])[0]
         metas = raw.get("metadatas", [[]])[0]
-        for text, meta in zip(docs, metas):
+        distances = raw.get("distances", [[]])[0]
+        threshold = settings.retrieval_similarity_threshold
+        for text, meta, dist in zip(docs, metas, distances):
+            if dist >= threshold:
+                continue  # skip low-quality chunks
             results.append({
-                "text": text[:1000],  # truncate for LLM context
+                "text": text,
                 "doc_name": meta.get("doc_name", ""),
                 "headings": meta.get("headings", ""),
             })

@@ -78,7 +78,11 @@ def distribute_lessons(state: PipelineState) -> list[Send]:
                         "lesson_index": li,
                         "course_title": structure.title,
                         "doc_ids": lesson_doc_ids,
-                        "callbacks": state.get("callbacks"),
+                        # NOTE: callbacks=None — shared Langfuse handler causes
+                        # OpenTelemetry context deadlock when used from parallel
+                        # LangGraph Send coroutines (each runs in a different
+                        # asyncio context, but OTel contextvars are shared).
+                        "callbacks": None,
                     },
                 )
             )
@@ -89,9 +93,17 @@ def distribute_lessons(state: PipelineState) -> list[Send]:
 
 async def process_lesson(state: LessonState) -> dict:
     """Process a single lesson: write content + generate assessment."""
-    logger.info("Processing lesson: %s", state["lesson_title"])
+    lesson_tag = f"[M{state['module_index']}L{state['lesson_index']}]"
+    logger.info("%s Processing lesson: %s", lesson_tag, state["lesson_title"])
+
+    # Create a per-lesson Langfuse handler to avoid OpenTelemetry context
+    # deadlock that occurs when sharing a single handler across parallel coroutines.
+    from scorm_agents.tracing import get_langfuse_handler
+    handler = get_langfuse_handler(state["settings"])
+    callbacks = [handler] if handler else None
 
     # Write lesson content via multi-query RAG
+    logger.info("%s Starting content generation (write_lesson)...", lesson_tag)
     content = await write_lesson(
         settings=state["settings"],
         lesson_title=state["lesson_title"],
@@ -99,15 +111,28 @@ async def process_lesson(state: LessonState) -> dict:
         module_title=state["module_title"],
         course_title=state["course_title"],
         doc_ids=state["doc_ids"],
-        callbacks=state.get("callbacks"),
+        callbacks=callbacks,
     )
+    logger.info("%s Content generated (%d chars)", lesson_tag, len(content.content))
 
     # Generate assessment from written content
+    logger.info("%s Starting assessment generation...", lesson_tag)
     assessment = await generate_lesson_assessment(
         settings=state["settings"],
         lesson_content=content,
-        callbacks=state.get("callbacks"),
+        callbacks=callbacks,
     )
+    logger.info("%s Assessment generated", lesson_tag)
+
+    # Flush per-lesson Langfuse handler so traces are sent before coroutine ends
+    if handler:
+        try:
+            client = getattr(handler, "_langfuse_client", None)
+            if client:
+                client.flush()
+                logger.info("%s Langfuse traces flushed", lesson_tag)
+        except Exception:
+            logger.debug("%s Failed to flush Langfuse", lesson_tag, exc_info=True)
 
     return {
         "lesson_results": [

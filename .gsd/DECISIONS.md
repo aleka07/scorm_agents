@@ -461,3 +461,29 @@ Also: `get_document_toc` falls back to `chapters` map when `native_toc` is empty
 **Decision**: Replace `create_react_agent` with a deterministic 3-step pipeline: (1) `_generate_queries()` → 3-5 search queries via LLM, (2) `_retrieve_and_rerank()` → multi-query retrieval + cosine ranking → top-10 chunks, (3) `LLM.ainvoke()` → lesson generation from chunks. Delete `writer/tools.py` entirely. Remove `writer_recursion_limit` and `writer_max_chapters_per_doc` from Settings.
 **Rationale**: Exactly 2 LLM calls per lesson (query generation + content writing) vs 5-15. Deterministic behavior, no recursion errors. The existing helper functions are already tested and proven.
 
+### ADR-058: Deterministic Query Generation — No LLM Call
+**Date**: 2026-03-20
+**Status**: Accepted
+**Context**: `_generate_queries()` previously used an LLM call to generate search queries from lesson title and objectives. This added latency and unpredictability.
+**Decision**: Generate queries deterministically: `[lesson_title] + [each objective] + [title + heading]` combinations. No LLM call.
+**Rationale**: Objectives are already specific enough for embedding-based search. Saves one LLM call per lesson.
+
+---
+
+## Production Hotfix Decisions (2026-03-20)
+
+### ADR-059: Per-Lesson Langfuse Handlers for Parallel Processing
+**Date**: 2026-03-20
+**Status**: Accepted (critical fix)
+**Context**: LangGraph Send API runs 9+ `process_lesson` coroutines in parallel. A single shared Langfuse `CallbackHandler` was passed to all via state. The handler uses OpenTelemetry `contextvars` internally — when multiple coroutines call `attach`/`detach` on the same handler simultaneously, a deadlock occurs. vLLM showed 0 active requests while the bot was "stuck" because `llm.ainvoke()` never actually fired — it deadlocked during callback setup. The `opentelemetry.context` errors (`ValueError: Token was created in a different Context`) were the symptom.
+**Decision**: Pass `callbacks=None` from `distribute_lessons` to Send nodes. Each `process_lesson` creates its own fresh `CallbackHandler` via `get_langfuse_handler(settings)` and flushes it at lesson completion.
+**Rationale**: Each coroutine gets its own OpenTelemetry context — no cross-coroutine contention. Tracing is preserved (separate trace per lesson). Slight overhead of 9 handler instances is negligible vs. total deadlock.
+
+### ADR-060: Architect search_documents Quality Alignment
+**Date**: 2026-03-20
+**Status**: Accepted
+**Context**: Architect's `search_documents` tool returned 20 chunks with no quality filtering and text truncated to 1000 chars. The Writer agent's `_retrieve_and_rerank()` had distance threshold filtering, deduplication, and top-N selection. This asymmetry meant the Architect received lower-quality retrieval results than the Writer.
+**Decision**: Align `search_documents` to match Writer quality: (1) `n_results=10` (was 20), (2) distance threshold filter (`< settings.retrieval_similarity_threshold`), (3) full chunk text (removed `text[:1000]` truncation), (4) include `distances` in ChromaDB query.
+**Rationale**: Architect makes course structure decisions based on retrieved content. Low-quality retrieval leads to poor course designs. Full text avoids losing context from arbitrary truncation.
+
+

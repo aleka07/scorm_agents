@@ -33,7 +33,15 @@ Rules:
 - Write in the SAME LANGUAGE as the source material
 - Base content ONLY on the provided chunks — do NOT invent facts
 - Cover all learning objectives
-- Cite sources inline as [Source N]
+- Do NOT cite or reference source numbers in the output
+
+Writing style:
+- Write in clear, flowing prose using complete paragraphs and sentences
+- Use standard paragraph breaks for organization
+- Reserve markdown primarily for headings (##, ###) and `inline code` or code blocks
+- Use less **bold** or *italic* formatting
+- Use bullet points or numbered lists for presenting discrete items
+- Your goal is readable, flowing text that guides the reader naturally through ideas
 """
 
 
@@ -212,8 +220,7 @@ async def write_lesson(
     # Step 3: Generate lesson content
     llm = create_llm(settings, callbacks=callbacks)
     chunks_text = "\n\n---\n\n".join(
-        f"[Source {i + 1}] (retrieved by: \"{query}\")\n{text}"
-        for i, (text, query) in enumerate(formatted_chunks)
+        text for text, _query in formatted_chunks
     )
 
     objectives_text = "\n".join(f"- {o}" for o in objectives) if objectives else "- (none)"
@@ -228,8 +235,16 @@ Objectives:
 Source material:
 {chunks_text}"""
 
+    logger.info(
+        "Invoking LLM for '%s' — prompt ~%d chars, %d chunks",
+        lesson_title, len(prompt), len(formatted_chunks),
+    )
     config = {"callbacks": callbacks} if callbacks else {}
     response = await llm.ainvoke(prompt, config=config)
+    logger.info(
+        "LLM response for '%s' — %d chars",
+        lesson_title, len(response.content),
+    )
 
     return LessonContent(
         title=lesson_title,

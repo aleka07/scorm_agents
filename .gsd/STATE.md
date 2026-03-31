@@ -1,7 +1,7 @@
 # STATE.md — Project Memory
 
-> **Last Updated**: 2026-03-20T17:12
-> **Current Phase**: 8 — Complete
+> **Last Updated**: 2026-03-20T18:44
+> **Current Phase**: 8 — Complete (hotfixes applied)
 > **Status**: Verified
 
 ## Current Position
@@ -83,9 +83,16 @@ SCORM_LANGFUSE_ENABLED=true
 ## Environment Notes
 - Always use `uv` for virtual environments and running commands
 
+## Production Hotfixes (2026-03-20 18:00)
+- **FIXED**: LangGraph Send API deadlock — shared Langfuse CallbackHandler caused OpenTelemetry context deadlock across 9 parallel coroutines → per-lesson handler creation (ADR-059) ✅
+- **FIXED**: Writer GENERATION_PROMPT — removed `[Source N]` citations, added prose-style writing rules ✅
+- **FIXED**: Architect `search_documents` — reduced `n_results` from 20 to 10, added distance threshold filter, removed 1000-char text truncation ✅
+- **ADDED**: Per-lesson logging in pipeline (`[M0L0]` tags) for content generation and assessment tracking ✅
+
 ## Last Session Summary
-Phase 8 executed: heading classifier, formula enrichment, max_tokens 16384. 5 tests pass, 271 existing pass.
+Production hotfixes: Langfuse parallel deadlock fix, writer prose style, architect search quality improvements. Pipeline now completes successfully (~5 min for 11 lessons).
 
 ## Next Steps
-1. Re-ingest documents to verify heading filter + formula enrichment in practice
-2. Plan next milestone or phase
+1. Consider making `doc_id` required in `search_documents` tool schema
+2. Investigate search latency (~3.5s per embed_queries call)
+3. Plan next milestone or phase
