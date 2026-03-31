@@ -159,6 +159,7 @@ def _build_system_prompt(
     course_hours: float | None = None,
     num_sections: int | None = None,
     language: str = "ru",
+    guidance: str | None = None,
 ) -> str:
     """Build localized system prompt with terminology substitution.
 
@@ -167,6 +168,7 @@ def _build_system_prompt(
         course_hours: Optional target duration in hours.
         num_sections: Optional target number of modules/sections.
         language: Language code for terminology ('ru' or 'kk').
+        guidance: Optional user guidance for course structure.
 
     Returns:
         The localized system prompt string.
@@ -192,6 +194,16 @@ def _build_system_prompt(
     )
     prompt = prompt.replace("Learner will be able to", learner_able)
 
+    # Add guidance section if provided
+    if guidance:
+        prompt += (
+            "\n\n## User Structure Guidance\n\n"
+            "The user has provided the following structure guidance:\n"
+            f"{guidance}\n\n"
+            "Use this as a seed/recommendation, but adapt and improve based on document content. "
+            "You are NOT required to follow this exactly — focus on creating the best educational structure."
+        )
+
     return prompt
 
 
@@ -204,6 +216,7 @@ async def run_architect(
     course_hours: float | None = None,
     num_sections: int | None = None,
     language: str = "ru",
+    guidance: str | None = None,
 ) -> CourseStructure:
     """Run the Architect Agent to explore documents and propose a course structure.
 
@@ -216,6 +229,8 @@ async def run_architect(
         goals: Optional user-defined learning goals to inject into the prompt.
         course_hours: Optional target duration in hours.
         num_sections: Optional target number of modules/sections.
+        language: Language code for terminology substitution.
+        guidance: Optional user guidance for course structure.
 
     Returns:
         Proposed CourseStructure.
@@ -227,7 +242,11 @@ async def run_architect(
     tools = create_architect_tools(settings, doc_ids=doc_ids)
 
     localized_prompt = _build_system_prompt(
-        goals, course_hours=course_hours, num_sections=num_sections, language=language
+        goals,
+        course_hours=course_hours,
+        num_sections=num_sections,
+        language=language,
+        guidance=guidance,
     )
 
     agent = create_react_agent(
