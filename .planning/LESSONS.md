@@ -102,8 +102,32 @@ Before marking phase complete:
 
 ---
 
+## Maintenance Protocol
+
+### After Any Break → Fix Cycle
+
+Whenever production breaks and requires a fix:
+
+1. **Fix the immediate issue** (quick mode or direct fix)
+2. **Document in this file:**
+   - What broke and why
+   - Why it wasn't caught earlier  
+   - The fix applied
+   - How to prevent recurrence
+3. **Add/update quality gates** to prevent same class of issues
+4. **Commit with reference:** `docs(lessons): add [issue] retrospective`
+
+### Regular Review
+
+**Monthly:** Skim for patterns (3+ similar issues = automate)  
+**Phase end:** Full review — what gates worked? What failed?  
+**Milestone:** Archive old lessons, keep active gates
+
+---
+
 ## Notes
 
 - This file evolves — add new lessons from each phase
 - When patterns emerge 3+ times, consider CONVENTIONS.md update
 - Quality gates can be automated in gsd-tools over time
+- **Key principle:** Every fix is a lesson — document it here
