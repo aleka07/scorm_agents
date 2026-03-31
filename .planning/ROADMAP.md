@@ -3,13 +3,14 @@
 **Milestone:** v1.1 Language & UX  
 **Target Completion:** 2025-04-14  
 **Phases:** 5  
-**Total Requirements:** 38
+**Total Requirements:** 46  
+**Testing Principle:** NO MOCK TESTS — Real tests only
 
 ---
 
 ## Phase 1: Project Cleanup & Language Detection
 **Goal:** Clean project structure and implement automatic language detection
-**Requirements:** LANG-01 to LANG-05, ORG-01 to ORG-08 (13 total)
+**Requirements:** LANG-01 to LANG-05, ORG-01 to ORG-08, TEST-01 to TEST-08 (21 total)
 
 **Success Criteria:**
 1. Project structure is clean with all non-essential files moved to archive/
@@ -17,6 +18,7 @@
 3. User can override auto-detected language
 4. All UI messages have Russian and Kazakh versions
 5. Tests pass for language detection module
+6. **REAL TESTS ONLY**: No mocks — all tests use real documents and vLLM endpoint
 
 **Key Risks:**
 - Language detection accuracy for short documents
@@ -96,12 +98,12 @@
 
 | Phase | Requirements | Count |
 |-------|-------------|-------|
-| 1 | LANG-01-05, ORG-01-08 | 13 |
+| 1 | LANG-01-05, ORG-01-08, TEST-01-08 | 21 |
 | 2 | TERM-01-11 | 11 |
 | 3 | CONT-01-06 | 6 |
 | 4 | GUID-01-08 | 8 |
 | 5 | Integration | 0 |
-| **Total** | | **38** |
+| **Total** | | **46** |
 
 ---
 
@@ -126,12 +128,14 @@ Week 3: Phase 4 (Guidance) + Phase 5 (Integration)
 
 ## Definition of Done (Milestone)
 
-- [ ] All 38 v1 requirements implemented
+- [ ] All 46 v1 requirements implemented
 - [ ] All success criteria for each phase met
-- [ ] End-to-end tests pass
+- [ ] **End-to-end tests use REAL data and REAL LLM calls** — NO mocks
 - [ ] Documentation updated
 - [ ] Code review completed
 - [ ] User acceptance testing successful
+
+**Testing Principle:** MOCK TESTS ARE FORBIDDEN. Every test must verify actual functionality with real documents, real database, real embeddings, and real vLLM calls. Tests must prove features work in production.
 
 ---
 

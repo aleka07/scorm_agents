@@ -78,6 +78,17 @@
 - **CONT-08**: Content importance scoring
 - **CONT-09**: Highlight critical sections that must be included
 
+### Testing & Quality
+
+- [ ] **TEST-01**: All tests use REAL documents (not mocks) — sample PDF/DOCX files in `tests/fixtures/`
+- [ ] **TEST-02**: Language detection tested with real Russian and Kazakh documents
+- [ ] **TEST-03**: Terminology verified by generating real SCORM packages and checking output
+- [ ] **TEST-04**: Small document handling tested with real 3-5 page compliance documents
+- [ ] **TEST-05**: End-to-end tests generate real courses and verify in Chamilo LMS
+- [ ] **TEST-06**: NO mock LLM calls — all tests use actual vLLM endpoint
+- [ ] **TEST-07**: Performance tests measure real generation times
+- [ ] **TEST-08**: Integration tests use real ChromaDB, real Docling, real file system
+
 ## Out of Scope
 
 | Feature | Reason |

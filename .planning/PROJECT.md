@@ -90,6 +90,7 @@ Users can convert their corporate documents into complete, culturally-appropriat
 - **Dependencies:** LangGraph, Docling, ChromaDB versions must remain stable
 - **Performance:** Language detection/processing should not increase generation time by >20%
 - **Data Privacy:** All processing stays on-premise (vLLM local), no external translation APIs
+- **Testing:** NO MOCK TESTS — only real end-to-end tests that verify actual functionality with real documents and real LLM calls. Tests must prove features work in production conditions.
 
 ## Key Decisions
 
