@@ -233,6 +233,13 @@ body {
 .lesson-content p {
   margin-bottom: var(--space-md);
   line-height: var(--leading-relaxed);
+  text-align: left;
+}
+
+/* Smart justification: long paragraphs justify, short stay left */
+.lesson-content p.long-paragraph {
+  text-align: justify;
+  text-justify: inter-word;
 }
 
 .lesson-content ul,
