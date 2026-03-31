@@ -104,12 +104,71 @@ async def _migration_001_add_language_column(db: aiosqlite.Connection) -> None:
     logger.info("Migration #1: Added language column to syllabus_config")
 
 
+async def _migration_002_add_guidance_columns(db: aiosqlite.Connection) -> None:
+    """Migration #2: Add guidance-related columns to jobs table.
+
+    This migration adds four columns to support the user guidance workflow:
+    - user_guidance: Raw guidance text from user
+    - proposed_structure: JSON string of CourseStructure from Architect Agent
+    - structure_approved: Boolean flag for approval status
+    - structure_iteration: Counter for modification rounds
+    """
+    # Check and add user_guidance column (idempotent)
+    cursor = await db.execute(
+        "SELECT name FROM pragma_table_info('jobs') WHERE name='user_guidance'"
+    )
+    if await cursor.fetchone():
+        logger.info("Migration #2: user_guidance column already exists, skipping")
+    else:
+        await db.execute("ALTER TABLE jobs ADD COLUMN user_guidance TEXT")
+        await db.commit()
+        logger.info("Migration #2: Added user_guidance column to jobs")
+
+    # Check and add proposed_structure column (idempotent)
+    cursor = await db.execute(
+        "SELECT name FROM pragma_table_info('jobs') WHERE name='proposed_structure'"
+    )
+    if await cursor.fetchone():
+        logger.info("Migration #2: proposed_structure column already exists, skipping")
+    else:
+        await db.execute("ALTER TABLE jobs ADD COLUMN proposed_structure TEXT")
+        await db.commit()
+        logger.info("Migration #2: Added proposed_structure column to jobs")
+
+    # Check and add structure_approved column (idempotent)
+    cursor = await db.execute(
+        "SELECT name FROM pragma_table_info('jobs') WHERE name='structure_approved'"
+    )
+    if await cursor.fetchone():
+        logger.info("Migration #2: structure_approved column already exists, skipping")
+    else:
+        await db.execute(
+            "ALTER TABLE jobs ADD COLUMN structure_approved BOOLEAN NOT NULL DEFAULT 0"
+        )
+        await db.commit()
+        logger.info("Migration #2: Added structure_approved column to jobs")
+
+    # Check and add structure_iteration column (idempotent)
+    cursor = await db.execute(
+        "SELECT name FROM pragma_table_info('jobs') WHERE name='structure_iteration'"
+    )
+    if await cursor.fetchone():
+        logger.info("Migration #2: structure_iteration column already exists, skipping")
+    else:
+        await db.execute(
+            "ALTER TABLE jobs ADD COLUMN structure_iteration INTEGER NOT NULL DEFAULT 0"
+        )
+        await db.commit()
+        logger.info("Migration #2: Added structure_iteration column to jobs")
+
+
 # ── Migration Registry ────────────────────────────────────────────────
 
 
 # Ordered list of migrations: (version, name, async_function)
 MIGRATIONS: list[tuple[int, str, MigrationFunc]] = [
     (1, "add_language_column", _migration_001_add_language_column),
+    (2, "add_guidance_columns", _migration_002_add_guidance_columns),
 ]
 
 
