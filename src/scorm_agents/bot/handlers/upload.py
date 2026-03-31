@@ -18,6 +18,7 @@ from scorm_agents.bot.db import (
     delete_pending_upload,
     delete_syllabus_config,
     get_free_runs_used,
+    get_language_config,
     get_pending_uploads,
     get_queued_jobs_count,
     get_syllabus_config,
@@ -26,7 +27,12 @@ from scorm_agents.bot.db import (
     upsert_syllabus_config,
 )
 from scorm_agents.bot.keyboards import language_selection_keyboard, main_menu_keyboard
-from scorm_agents.bot.states import LanguageStates, SyllabusConfigStates, UploadStates
+from scorm_agents.bot.states import (
+    LanguageStates,
+    StructureGuidanceStates,
+    SyllabusConfigStates,
+    UploadStates,
+)
 from scorm_agents.bot.utils import safe_callback_answer
 from scorm_agents.translations import get_text
 
@@ -327,7 +333,26 @@ def _sections_keyboard() -> types.InlineKeyboardMarkup:
             ],
             [
                 types.InlineKeyboardButton(
-                    text="🏠 Меню", callback_data="config_cancel"
+                    text="🏠 Меню",
+                    callback_data="config_cancel",
+                ),
+            ],
+        ]
+    )
+
+
+def _guidance_prompt_keyboard(lang: str) -> types.InlineKeyboardMarkup:
+    """Keyboard for guidance prompt with Yes/No options."""
+    return types.InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                types.InlineKeyboardButton(
+                    text=get_text("bot.guidance_yes", lang),
+                    callback_data="guidance_yes",
+                ),
+                types.InlineKeyboardButton(
+                    text=get_text("bot.guidance_no", lang),
+                    callback_data="guidance_no",
                 ),
             ],
         ]
@@ -602,11 +627,17 @@ async def _create_and_enqueue_job(
     SyllabusConfigStates.asking_sections,
     F.data.startswith("config_sections_"),
 )
-async def cb_config_sections(callback: types.CallbackQuery, state: FSMContext) -> None:
-    """Handle sections quick-pick button."""
+async def cb_config_sections(
+    callback: types.CallbackQuery,
+    state: FSMContext,
+) -> None:
+    """Handle sections selection and redirect to guidance collection flow.
+
+    Per D-04: Structure guidance is OPTIONAL step after syllabus config.
+    This redirects to guidance collection instead of immediately creating job.
+    """
     db = callback.bot.__dict__.get("_dp_db")
-    queue = callback.bot.__dict__.get("_dp_queue")
-    if not db or not queue:
+    if not db:
         await safe_callback_answer(callback)
         return
 
@@ -616,9 +647,32 @@ async def cb_config_sections(callback: types.CallbackQuery, state: FSMContext) -
         await safe_callback_answer(callback, "❌ Некорректное значение")
         return
 
-    await _handle_sections_selected(
-        callback, state, db, callback.from_user.id, num_sections, queue
-    )
+    # Store num_sections in FSM state for later use (per Task 4)
+    await state.update_data(num_sections=num_sections)
+
+    # Store syllabus config in DB
+    config = await get_syllabus_config(db, callback.from_user.id)
+    course_hours = config.course_hours if config else 2.0
+    await upsert_syllabus_config(db, callback.from_user.id, course_hours, num_sections)
+
+    # Get language for translations
+    lang = await get_language_config(db, callback.from_user.id)
+
+    # Set state to StructureGuidanceStates.collecting (per D-04, D-21)
+    await state.set_state(StructureGuidanceStates.collecting)
+
+    # Show guidance prompt with Yes/No keyboard (per D-05)
+    text = get_text("bot.guidance_prompt", lang)
+    kb = _guidance_prompt_keyboard(lang)
+
+    try:
+        await callback.message.edit_text(text, reply_markup=kb)  # type: ignore[union-attr]
+    except TelegramBadRequest as e:
+        if "message is not modified" not in str(e):
+            await callback.message.answer(text, reply_markup=kb)  # type: ignore[union-attr]
+    except Exception:
+        await callback.message.answer(text, reply_markup=kb)  # type: ignore[union-attr]
+
     await safe_callback_answer(callback)
 
 
