@@ -26,8 +26,8 @@ ui:
   back: "Назад"
 
 assessment:
-  true: "Верно"
-  false: "Неверно"
+  "true": "Верно"
+  "false": "Неверно"
   matching: "Сопоставление"
   single_choice: "Выбор одного варианта"
   multiple_choice: "Множественный выбор"

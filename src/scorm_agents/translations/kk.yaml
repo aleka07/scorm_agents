@@ -26,8 +26,8 @@ ui:
   back: "Артқа"
 
 assessment:
-  true: "Дұрыс"
-  false: "Қате"
+  "true": "Дұрыс"
+  "false": "Қате"
   matching: "Сәйкестендіру"
   single_choice: "Бір нұсқаны таңдау"
   multiple_choice: "Көп нұсқаны таңдау"
