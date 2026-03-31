@@ -780,5 +780,6 @@ async def cb_cancel_structure(
     await safe_callback_answer(callback)
 
 
-# Import needed for the entry point decorator
-from scorm_agents.bot.handlers.upload import upload_router
+# Import needed for the entry point decorator (must be at bottom to avoid circular import)
+# NOTE: This import is handled in upload.py where cb_sections_with_guidance is registered
+# to avoid circular dependency between structure.py and upload.py
