@@ -144,4 +144,12 @@ None. Phase 1 complete. Ready for Phase 2 transition.
 
 ---
 
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Status | Directory |
+|---|-------------|------|--------|--------|-----------|
+| 260331-gdc | create-db-migrations | 2026-03-31 | 6951c27 | Verified | [260331-gdc-create-db-migrations](./quick/260331-gdc-create-db-migrations/) |
+
+---
+
 *State tracking for GSD workflow*
