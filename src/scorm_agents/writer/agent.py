@@ -275,7 +275,7 @@ IMPORTANT: Write the lesson content in {language} language ({lang_name}). Transl
         title=lesson_title,
         objectives=objectives,
         content=response.content,
-        source_chunks=[],
+        source_chunks=[text for text, _query in formatted_chunks],
     )
 
 
