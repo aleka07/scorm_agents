@@ -1,15 +1,14 @@
 ---
-status: investigating
+status: resolved
 trigger: "KeyError: 'instruction' in assessment/schema.py:81 during course generation"
 created: "2026-04-01"
 updated: "2026-04-01"
 ---
 
 ## Current Focus
-hypothesis: LLM is generating matching questions without the 'instruction' field that the schema requires
-test: Examine schema.py agent.py to understand expected structure and prompt mismatch
-expecting: Find why instruction field is missing despite being in JSON schema
-next_action: Compare prompt instructions with JSON schema requirements
+status: ✅ RESOLVED
+fix: Updated assessment prompt to include 'instruction' field requirement
+commit: 1876aea
 
 ## Symptoms
 expected: Course generation should complete successfully with assessment creation
@@ -40,31 +39,28 @@ errors: |
   evidence: JSON schema clearly marks instruction as required (line 208)
   status: ELIMINATED
 
-## Root Cause Analysis
+## Root Cause
+JSON schema requires `instruction` field for matching questions, but the prompt didn't tell the LLM to include it. The LLM generated matching questions with only `pairs`, causing KeyError during parsing.
 
-**The Problem:**
-1. JSON schema requires `instruction` field for matching questions (required array)
-2. Prompt does NOT tell LLM to include an `instruction` field
-3. LLM generates matching questions with only `pairs`, missing `instruction`
-4. Parser crashes with KeyError when trying to access data["instruction"]
+## Resolution Applied
 
-**Why This Happens:**
-- The prompt at lines 77-80 describes matching questions as "1 matching question (4-6 pairs)"
-- But never mentions that each matching question needs an "instruction" field explaining what to match
-- The LLM only outputs the pairs, not understanding it needs to provide instructions
+**Fix:** Updated `src/scorm_agents/assessment/agent.py` lines 77-87
 
-## Resolution Options
-
-**Option 1: Fix the Prompt (Recommended)**
-Update the prompt to explicitly require the instruction field:
+**Before:**
 ```
-- 1 matching question with:
-  - "instruction": brief description of what to match (e.g., "Match the terms with their definitions")
+- 1 {matching_label} (4-6 pairs of related concepts)
+```
+
+**After:**
+```
+- 1 {matching_label} with:
+  - "instruction": brief description of what to match (e.g., "Match terms with their definitions")
   - "pairs": 4-6 pairs of related concepts with "left" and "right" values
 ```
 
-**Option 2: Make Field Optional**
-Change schema to make instruction optional with default empty string, but this loses the instructional context for matching questions.
+Also updated IMPORTANT section to clarify matching must have `instruction` field.
 
-## Recommended Fix
-Apply Option 1 - update the prompt in assessment/agent.py to explicitly mention the instruction field requirement.
+## Verification
+- [x] Prompt now explicitly describes instruction field requirement
+- [x] JSON schema requirement matches prompt description  
+- [x] Fix committed as 1876aea
