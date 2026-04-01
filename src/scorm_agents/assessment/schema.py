@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import asdict, dataclass, field
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -26,12 +29,28 @@ class MCQQuestion:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict) -> MCQQuestion:
-        return cls(
-            question=data["question"],
-            options=[MCQOption(**o) for o in data.get("options", [])],
-            explanation=data.get("explanation", ""),
-        )
+    def from_dict(cls, data: dict) -> MCQQuestion | None:
+        """Create MCQQuestion from dict, returning None if data is malformed."""
+        if not isinstance(data, dict):
+            logger.warning(
+                "MCQQuestion.from_dict received non-dict data: %r (type: %s)",
+                data,
+                type(data).__name__,
+            )
+            return None
+        try:
+            return cls(
+                question=data["question"],
+                options=[MCQOption(**o) for o in data.get("options", [])],
+                explanation=data.get("explanation", ""),
+            )
+        except (KeyError, TypeError) as e:
+            logger.warning(
+                "MCQQuestion.from_dict failed to parse data: %r, error: %s",
+                data,
+                e,
+            )
+            return None
 
 
 @dataclass
@@ -46,12 +65,28 @@ class TrueFalseQuestion:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict) -> TrueFalseQuestion:
-        return cls(
-            statement=data["statement"],
-            is_true=data["is_true"],
-            explanation=data.get("explanation", ""),
-        )
+    def from_dict(cls, data: dict) -> TrueFalseQuestion | None:
+        """Create TrueFalseQuestion from dict, returning None if data is malformed."""
+        if not isinstance(data, dict):
+            logger.warning(
+                "TrueFalseQuestion.from_dict received non-dict data: %r (type: %s)",
+                data,
+                type(data).__name__,
+            )
+            return None
+        try:
+            return cls(
+                statement=data["statement"],
+                is_true=data["is_true"],
+                explanation=data.get("explanation", ""),
+            )
+        except (KeyError, TypeError) as e:
+            logger.warning(
+                "TrueFalseQuestion.from_dict failed to parse data: %r, error: %s",
+                data,
+                e,
+            )
+            return None
 
 
 @dataclass
@@ -76,11 +111,27 @@ class MatchingQuestion:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> MatchingQuestion:
-        return cls(
-            instruction=data["instruction"],
-            pairs=[MatchingPair(**p) for p in data.get("pairs", [])],
-        )
+    def from_dict(cls, data: dict) -> MatchingQuestion | None:
+        """Create MatchingQuestion from dict, returning None if data is malformed."""
+        if not isinstance(data, dict):
+            logger.warning(
+                "MatchingQuestion.from_dict received non-dict data: %r (type: %s)",
+                data,
+                type(data).__name__,
+            )
+            return None
+        try:
+            return cls(
+                instruction=data["instruction"],
+                pairs=[MatchingPair(**p) for p in data.get("pairs", [])],
+            )
+        except (KeyError, TypeError) as e:
+            logger.warning(
+                "MatchingQuestion.from_dict failed to parse data: %r, error: %s",
+                data,
+                e,
+            )
+            return None
 
 
 @dataclass
@@ -102,11 +153,50 @@ class LessonAssessment:
 
     @classmethod
     def from_dict(cls, data: dict) -> LessonAssessment:
+        """Create LessonAssessment from dict, filtering out malformed questions."""
+        # Parse questions, filtering out any that return None (malformed)
+        mcq_results = [MCQQuestion.from_dict(q) for q in data.get("mcq", [])]
+        mcq = [q for q in mcq_results if q is not None]
+
+        tf_results = [
+            TrueFalseQuestion.from_dict(q) for q in data.get("true_false", [])
+        ]
+        true_false = [q for q in tf_results if q is not None]
+
+        matching_results = [
+            MatchingQuestion.from_dict(q) for q in data.get("matching", [])
+        ]
+        matching = [q for q in matching_results if q is not None]
+
+        # Log if any questions were filtered out
+        total_mcq = len(data.get("mcq", []))
+        total_tf = len(data.get("true_false", []))
+        total_matching = len(data.get("matching", []))
+
+        if len(mcq) < total_mcq:
+            logger.warning(
+                "Filtered out %d malformed MCQ questions from %d total",
+                total_mcq - len(mcq),
+                total_mcq,
+            )
+        if len(true_false) < total_tf:
+            logger.warning(
+                "Filtered out %d malformed True/False questions from %d total",
+                total_tf - len(true_false),
+                total_tf,
+            )
+        if len(matching) < total_matching:
+            logger.warning(
+                "Filtered out %d malformed Matching questions from %d total",
+                total_matching - len(matching),
+                total_matching,
+            )
+
         return cls(
             lesson_title=data["lesson_title"],
-            mcq=[MCQQuestion.from_dict(q) for q in data.get("mcq", [])],
-            true_false=[TrueFalseQuestion.from_dict(q) for q in data.get("true_false", [])],
-            matching=[MatchingQuestion.from_dict(q) for q in data.get("matching", [])],
+            mcq=mcq,
+            true_false=true_false,
+            matching=matching,
         )
 
 
@@ -129,8 +219,7 @@ class CourseAssessment:
     def from_dict(cls, data: dict) -> CourseAssessment:
         return cls(
             assessments=[
-                LessonAssessment.from_dict(a)
-                for a in data.get("assessments", [])
+                LessonAssessment.from_dict(a) for a in data.get("assessments", [])
             ],
         )
 
@@ -138,3 +227,77 @@ class CourseAssessment:
     def from_json(cls, data: str) -> CourseAssessment:
         """Deserialize from a JSON string."""
         return cls.from_dict(json.loads(data))
+
+
+# JSON Schema for vLLM guided_json structured output
+ASSESSMENT_JSON_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "mcq": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string"},
+                    "options": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "text": {"type": "string"},
+                                "is_correct": {"type": "boolean"},
+                            },
+                            "required": ["text", "is_correct"],
+                        },
+                        "minItems": 2,
+                        "maxItems": 4,
+                    },
+                    "explanation": {"type": "string"},
+                },
+                "required": ["question", "options"],
+            },
+            "minItems": 3,
+            "maxItems": 5,
+        },
+        "true_false": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "statement": {"type": "string"},
+                    "is_true": {"type": "boolean"},
+                    "explanation": {"type": "string"},
+                },
+                "required": ["statement", "is_true"],
+            },
+            "minItems": 2,
+            "maxItems": 3,
+        },
+        "matching": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "instruction": {"type": "string"},
+                    "pairs": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "left": {"type": "string"},
+                                "right": {"type": "string"},
+                            },
+                            "required": ["left", "right"],
+                        },
+                        "minItems": 4,
+                        "maxItems": 6,
+                    },
+                },
+                "required": ["instruction", "pairs"],
+            },
+            "minItems": 1,
+            "maxItems": 1,
+        },
+    },
+    "required": ["mcq", "true_false", "matching"],
+}
