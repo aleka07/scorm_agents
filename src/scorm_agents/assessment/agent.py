@@ -77,12 +77,14 @@ Output valid JSON matching the schema."""
 Generate:
 - 3-5 {mcq_label} questions (4 options each, exactly ONE correct answer)
 - 2-3 {tf_label} (clear true/false statements about the content, with is_true as boolean true/false)
-- 1 {matching_label} (4-6 pairs of related concepts)
+- 1 {matching_label} with:
+  - "instruction": brief description of what to match (e.g., "Match terms with their definitions")
+  - "pairs": 4-6 pairs of related concepts with "left" and "right" values
 
 IMPORTANT: Write all questions and answers in {language} language. If content is in different language, translate appropriately while maintaining accuracy. Output must match the JSON schema exactly:
 - true_false items must have "statement" (string) and "is_true" (boolean true/false), NOT translated strings
 - mcq options must have "is_correct" as boolean true/false
-- matching pairs must have "left" and "right" as strings"""
+- matching must have "instruction" (string describing the matching task) and "pairs" with "left" and "right" as strings"""
 
     # Create LLM with guided_json for guaranteed schema-compliant output
     llm = create_llm(
