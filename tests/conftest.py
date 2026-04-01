@@ -96,6 +96,15 @@ def temp_chroma_dir():
 
 
 @pytest.fixture
+def temp_upload_dir():
+    """Provide a temporary directory simulating user upload directory."""
+    with tempfile.TemporaryDirectory() as d:
+        user_dir = Path(d) / "12345"
+        user_dir.mkdir(parents=True, exist_ok=True)
+        yield str(user_dir)
+
+
+@pytest.fixture
 def small_doc_settings(temp_chroma_dir: Path):
     """Settings configured for small document testing with low thresholds."""
     from scorm_agents.config import Settings
