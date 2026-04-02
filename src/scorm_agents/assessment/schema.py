@@ -300,4 +300,82 @@ ASSESSMENT_JSON_SCHEMA = {
         },
     },
     "required": ["mcq", "true_false", "matching"],
+    "additionalProperties": False,
+}
+
+# OpenAI-standard response_format for structured output
+# Wraps the schema in the required envelope with strict mode
+ASSESSMENT_RESPONSE_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "assessment",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "mcq": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "question": {"type": "string"},
+                            "options": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "text": {"type": "string"},
+                                        "is_correct": {"type": "boolean"},
+                                    },
+                                    "required": ["text", "is_correct"],
+                                    "additionalProperties": False,
+                                },
+                            },
+                            "explanation": {"type": "string"},
+                        },
+                        "required": ["question", "options", "explanation"],
+                        "additionalProperties": False,
+                    },
+                },
+                "true_false": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "statement": {"type": "string"},
+                            "is_true": {"type": "boolean"},
+                            "explanation": {"type": "string"},
+                        },
+                        "required": ["statement", "is_true", "explanation"],
+                        "additionalProperties": False,
+                    },
+                },
+                "matching": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "instruction": {"type": "string"},
+                            "pairs": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "left": {"type": "string"},
+                                        "right": {"type": "string"},
+                                    },
+                                    "required": ["left", "right"],
+                                    "additionalProperties": False,
+                                },
+                            },
+                        },
+                        "required": ["instruction", "pairs"],
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["mcq", "true_false", "matching"],
+            "additionalProperties": False,
+        },
+    },
 }

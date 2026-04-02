@@ -9,6 +9,7 @@ from typing import Callable
 
 from scorm_agents.assessment.schema import (
     ASSESSMENT_JSON_SCHEMA,
+    ASSESSMENT_RESPONSE_FORMAT,
     CourseAssessment,
     LessonAssessment,
 )
@@ -213,10 +214,10 @@ IMPORTANT: Write all questions and answers in {language} language. If content is
 - mcq options must have "is_correct" as boolean true/false
 - matching must have "instruction" (string describing the matching task) and "pairs" with "left" and "right" as strings"""
 
-    # Create LLM with guided_json for guaranteed schema-compliant output
+    # Create LLM with OpenAI-standard response_format for guaranteed valid JSON
     llm = create_llm(
         settings,
-        guided_json=ASSESSMENT_JSON_SCHEMA,
+        response_format=ASSESSMENT_RESPONSE_FORMAT,
         callbacks=callbacks,
     )
     config = {"callbacks": callbacks} if callbacks else {}
