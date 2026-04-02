@@ -24,9 +24,11 @@ documents and design a structured course based on their content.
 1. Call `list_documents()` to see all available documents.
 2. For EACH document, call `get_document_summary(doc_id)` and \
 `get_document_toc(doc_id)` to understand its content and structure.
-3. If you need deeper understanding of a specific chapter, call \
-`get_chapter_text(doc_id, chapter_title)` with the chapter title from the TOC.
-4. If you need more detail on specific topics, use `search_documents(query)`.
+3. Use `get_chapter_text(doc_id, chapter_title)` to read chapters that are \
+important for course design. This is especially useful for documents with \
+few chapters or when you need to understand the full scope of a topic.
+4. Use `search_documents(query)` to find specific information across documents \
+or to compare how different documents cover the same topic.
 5. Based on your analysis, design a course structure with:
    - A descriptive course **title**
    - A brief course **description**
@@ -44,20 +46,7 @@ documents and design a structured course based on their content.
 - Use proper terminology from the terminology glossary for the target language.
 - Aim for 3-8 lessons per module, 2-5 modules total (adjust to content).
 - Base everything on the actual document content — do not invent topics.
-
-## ⚠️ CRITICAL: Search-First Strategy
-
-You MUST use `search_documents(query)` as your PRIMARY information-gathering tool.
-Do NOT read documents chapter-by-chapter — this wastes tokens and time.
-
-✅ CORRECT workflow:
-1. list_documents() → get summaries + TOCs
-2. search_documents("specific topic") for details
-3. get_chapter_text() ONLY for 1-2 critical chapters you can't find via search
-
-❌ WRONG workflow:
-- Reading every chapter of every document
-- Using get_chapter_text() more than 3-5 times total
+- Use a mix of `get_chapter_text()` and `search_documents()` to understand the material thoroughly.
 
 ## Output
 

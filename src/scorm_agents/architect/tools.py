@@ -134,8 +134,8 @@ def create_architect_tools(
     def get_chapter_text(doc_id: str, chapter_title: str) -> str:
         """Read the full text of a specific chapter from a document.
 
-        Use this when search_documents() doesn't return enough detail
-        on a topic and you need the complete chapter context.
+        Use this to read chapter content for course design. Especially useful
+        for documents with few chapters or to understand the full scope of a topic.
 
         Args:
             doc_id: Document identifier from list_documents().
@@ -202,10 +202,10 @@ def create_architect_tools(
 
     @tool
     async def search_documents(query: str, doc_id: str | None = None) -> str:
-        """🔍 PRIMARY TOOL for information gathering — use this FIRST.
+        """Semantic search across ingested documents.
 
-        Fast, focused semantic search across ingested documents. Returns the
-        most relevant content chunks. Always prefer this over get_chapter_text().
+        Returns the most relevant content chunks for a given query.
+        Useful for finding specific topics or comparing coverage across documents.
 
         Args:
             query: Natural language search query.
@@ -231,18 +231,24 @@ def create_architect_tools(
         )
 
         results = []
+        all_results = []  # pre-filter for fallback
         docs = raw.get("documents", [[]])[0]
         metas = raw.get("metadatas", [[]])[0]
         distances = raw.get("distances", [[]])[0]
         threshold = settings.retrieval_similarity_threshold
         for text, meta, dist in zip(docs, metas, distances):
-            if dist >= threshold:
-                continue  # skip low-quality chunks
-            results.append({
+            entry = {
                 "text": text,
                 "doc_name": meta.get("doc_name", ""),
                 "headings": meta.get("headings", ""),
-            })
+            }
+            all_results.append(entry)
+            if dist < threshold:
+                results.append(entry)
+
+        # Fallback: if threshold filtered everything, return top-5 without filter
+        if not results and all_results:
+            results = all_results[:5]
 
         return json.dumps(results, ensure_ascii=False, indent=2)
 

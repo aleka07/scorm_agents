@@ -168,6 +168,7 @@ async def _retrieve_and_rerank(
 
         ranked = sorted(best_chunks.items(), key=lambda x: x[1][0])
         # Quality gate: filter chunks above distance threshold (ADR-P2)
+        pre_filter_ranked = ranked  # keep for fallback
         ranked = [
             (text, (dist, hdgs, q))
             for text, (dist, hdgs, q) in ranked
@@ -178,6 +179,13 @@ async def _retrieve_and_rerank(
             settings.retrieval_similarity_threshold,
             len(ranked),
         )
+        # Fallback: if threshold filtered everything, use top-N without threshold
+        if not ranked and pre_filter_ranked:
+            ranked = pre_filter_ranked
+            logger.warning(
+                "Quality gate filtered ALL %d chunks — falling back to top-N without threshold",
+                len(pre_filter_ranked),
+            )
         top_n = settings.retrieval_top_n
         formatted = []
         for text, (_dist, headings, query) in ranked[:top_n]:
@@ -209,6 +217,36 @@ async def write_lesson(
 
     Exactly 1 LLM call per lesson (content generation only).
     """
+    # Step 0: Small doc bypass — skip retrieval for small documents
+    if settings.small_doc_bypass_retrieval:
+        store = VectorStore(settings)
+        all_pairs = store.get_all_chunks(doc_ids)
+        if all_pairs:
+            all_small = all(meta.get("detected_as_small") for _, meta in all_pairs)
+            if all_small:
+                logger.info(
+                    "Small doc bypass: returning all %d chunks for doc_ids=%s",
+                    len(all_pairs),
+                    doc_ids,
+                )
+                formatted_chunks = []
+                for text, meta in all_pairs:
+                    headings_raw = meta.get("headings", "[]")
+                    try:
+                        headings = json.loads(headings_raw)
+                    except (json.JSONDecodeError, TypeError):
+                        headings = []
+                    if headings:
+                        heading_ctx = " > ".join(headings)
+                        formatted_chunks.append((f"[Контекст: {heading_ctx}]\n{text}", "bypass"))
+                    else:
+                        formatted_chunks.append((text, "bypass"))
+                # Skip to Step 3 (generation)
+                return await _generate_from_chunks(
+                    settings, formatted_chunks, lesson_title,
+                    objectives, module_title, course_title, language, callbacks,
+                )
+
     # Step 1: Generate search queries (deterministic, no LLM)
     queries = _generate_queries(
         lesson_title,
@@ -236,6 +274,23 @@ async def write_lesson(
         )
 
     # Step 3: Generate lesson content
+    return await _generate_from_chunks(
+        settings, formatted_chunks, lesson_title,
+        objectives, module_title, course_title, language, callbacks,
+    )
+
+
+async def _generate_from_chunks(
+    settings: Settings,
+    formatted_chunks: list[tuple[str, str]],
+    lesson_title: str,
+    objectives: list[str],
+    module_title: str,
+    course_title: str,
+    language: str = "ru",
+    callbacks: list | None = None,
+) -> LessonContent:
+    """Generate lesson content from pre-collected chunks (shared by normal + bypass paths)."""
     llm = create_llm(settings, callbacks=callbacks)
     chunks_text = "\n\n---\n\n".join(text for text, _query in formatted_chunks)
 

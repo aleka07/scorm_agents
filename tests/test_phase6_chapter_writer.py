@@ -6,8 +6,10 @@ Tests:
   - TestDeterministicQueries: _generate_queries from title+objectives (2 tests)
   - TestQueryAttribution: write_lesson includes "retrieved by:" (1 test)
   - TestWriterPipelineUpdated: exactly 1 LLM call per lesson (1 test)
+  - TestQualityGateFallback: threshold fallback when all chunks filtered (1 test)
+  - TestSmallDocBypass: skip retrieval for small docs (2 tests)
 
-Total: 8 tests
+Total: 11 tests
 """
 
 import unittest
@@ -159,13 +161,19 @@ class TestQueryAttribution(unittest.TestCase):
     """write_lesson includes query attribution in generation prompt."""
 
     @pytest.mark.asyncio
+    @patch("scorm_agents.writer.agent.VectorStore")
     @patch("scorm_agents.writer.agent._retrieve_and_rerank")
     @patch("scorm_agents.writer.agent.create_llm")
     async def test_write_lesson_includes_query_attribution(
-        self, mock_llm_fn, mock_retrieve
+        self, mock_llm_fn, mock_retrieve, mock_store_cls
     ):
         """Generation prompt contains 'retrieved by:' for each source."""
         from scorm_agents.writer.agent import write_lesson
+
+        # Small doc bypass: return empty so it falls through
+        mock_store = MagicMock()
+        mock_store.get_all_chunks.return_value = []
+        mock_store_cls.return_value = mock_store
 
         # _retrieve_and_rerank now returns list[tuple[str, str]]
         mock_retrieve.return_value = [
@@ -199,13 +207,19 @@ class TestWriterPipelineUpdated(unittest.TestCase):
     """write_lesson makes exactly 1 LLM call (generation only, ADR-058)."""
 
     @pytest.mark.asyncio
+    @patch("scorm_agents.writer.agent.VectorStore")
     @patch("scorm_agents.writer.agent._retrieve_and_rerank")
     @patch("scorm_agents.writer.agent.create_llm")
     async def test_write_lesson_no_llm_for_queries(
-        self, mock_llm_fn, mock_retrieve
+        self, mock_llm_fn, mock_retrieve, mock_store_cls
     ):
         """LLM called exactly ONCE (only generation, not queries)."""
         from scorm_agents.writer.agent import write_lesson
+
+        # Small doc bypass: return empty so it falls through
+        mock_store = MagicMock()
+        mock_store.get_all_chunks.return_value = []
+        mock_store_cls.return_value = mock_store
 
         mock_retrieve.return_value = [("Chunk text", "query1")]
 
@@ -225,3 +239,123 @@ class TestWriterPipelineUpdated(unittest.TestCase):
         mock_llm_fn.assert_called_once()
         # LLM invoked exactly once (generation)
         mock_llm.ainvoke.assert_called_once()
+
+
+# ────────────────────────────────────────────────────────────────────
+# 6. TestQualityGateFallback
+# ────────────────────────────────────────────────────────────────────
+
+class TestQualityGateFallback(unittest.TestCase):
+    """Quality gate fallback when threshold filters all chunks."""
+
+    @pytest.mark.asyncio
+    @patch("scorm_agents.writer.agent.VectorStore")
+    @patch("scorm_agents.writer.agent.embed_queries")
+    @patch("scorm_agents.writer.agent.create_embeddings")
+    async def test_cosine_path_fallback_when_all_filtered(
+        self, mock_create_emb, mock_embed_queries, mock_store_cls
+    ):
+        """If all chunks exceed threshold, fallback returns top-N without filter."""
+        from scorm_agents.writer.agent import _retrieve_and_rerank
+
+        mock_embed_queries.return_value = [[0.1] * 10]
+
+        # Store returns chunks with high distance (above 0.45 threshold)
+        mock_store = MagicMock()
+        mock_store.query.return_value = {
+            "documents": [["High distance chunk A", "High distance chunk B"]],
+            "distances": [[0.8, 0.9]],  # both above 0.45
+            "metadatas": [
+                [
+                    {"headings": "[]"},
+                    {"headings": "[]"},
+                ]
+            ],
+        }
+        mock_store_cls.return_value = mock_store
+
+        settings = Settings(
+            reranker_enabled=False,
+            retrieval_similarity_threshold=0.45,
+            retrieval_top_n=5,
+        )
+        result = await _retrieve_and_rerank(
+            settings, ["test query"], "Test Lesson", None
+        )
+
+        # Should NOT be empty — fallback should return chunks
+        assert len(result) > 0
+        assert "High distance chunk A" in result[0][0]
+
+
+# ────────────────────────────────────────────────────────────────────
+# 7. TestSmallDocBypass
+# ────────────────────────────────────────────────────────────────────
+
+class TestSmallDocBypass(unittest.TestCase):
+    """Small doc bypass: skip retrieval and use all chunks."""
+
+    @pytest.mark.asyncio
+    @patch("scorm_agents.writer.agent.create_llm")
+    @patch("scorm_agents.writer.agent.VectorStore")
+    async def test_small_doc_bypass_returns_all_chunks(
+        self, mock_store_cls, mock_llm_fn
+    ):
+        """For small docs, write_lesson skips retrieval and passes all chunks to LLM."""
+        from scorm_agents.writer.agent import write_lesson
+
+        # Store returns chunks marked as small
+        mock_store = MagicMock()
+        mock_store.get_all_chunks.return_value = [
+            ("Chunk 1 about topic X", {"detected_as_small": True, "headings": "[]", "chunk_index": 0}),
+            ("Chunk 2 about topic Y", {"detected_as_small": True, "headings": "[]", "chunk_index": 1}),
+        ]
+        mock_store_cls.return_value = mock_store
+
+        mock_llm = AsyncMock()
+        mock_llm.ainvoke.return_value = MagicMock(content="# Lesson\n\nGenerated content")
+        mock_llm_fn.return_value = mock_llm
+
+        result = await write_lesson(
+            settings=Settings(small_doc_bypass_retrieval=True),
+            lesson_title="Test",
+            objectives=["Obj 1"],
+            module_title="Mod 1",
+            course_title="Course 1",
+        )
+
+        # Should have content (not "No relevant content found")
+        assert "No relevant content found" not in result.content
+        # LLM was called (generation happened)
+        mock_llm.ainvoke.assert_called_once()
+        # Prompt should contain both chunks
+        prompt = mock_llm.ainvoke.call_args[0][0]
+        assert "Chunk 1 about topic X" in prompt
+        assert "Chunk 2 about topic Y" in prompt
+
+    @pytest.mark.asyncio
+    @patch("scorm_agents.writer.agent._retrieve_and_rerank")
+    @patch("scorm_agents.writer.agent.VectorStore")
+    @patch("scorm_agents.writer.agent.create_llm")
+    async def test_small_doc_bypass_disabled(
+        self, mock_llm_fn, mock_store_cls, mock_retrieve
+    ):
+        """When bypass disabled, normal retrieval path is used."""
+        from scorm_agents.writer.agent import write_lesson
+
+        mock_retrieve.return_value = [("Retrieved chunk", "query")]
+
+        mock_llm = AsyncMock()
+        mock_llm.ainvoke.return_value = MagicMock(content="# Lesson\n\nContent")
+        mock_llm_fn.return_value = mock_llm
+
+        await write_lesson(
+            settings=Settings(small_doc_bypass_retrieval=False),
+            lesson_title="Test",
+            objectives=["Obj 1"],
+            module_title="Mod 1",
+            course_title="Course 1",
+        )
+
+        # _retrieve_and_rerank should have been called (not bypassed)
+        mock_retrieve.assert_called_once()

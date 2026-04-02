@@ -93,6 +93,26 @@ class VectorStore:
                 doc_ids.add(meta["doc_id"])
         return sorted(doc_ids)
 
+    def get_all_chunks(
+        self, doc_ids: list[str] | None = None
+    ) -> list[tuple[str, dict]]:
+        """Get all chunks (text + metadata) for given doc_ids.
+
+        Returns list of (document_text, metadata_dict) tuples, sorted by chunk_index.
+        If doc_ids is None, returns all chunks in the store.
+        """
+        kwargs: dict = {"include": ["documents", "metadatas"]}
+        if doc_ids:
+            if len(doc_ids) == 1:
+                kwargs["where"] = {"doc_id": doc_ids[0]}
+            else:
+                kwargs["where"] = {"doc_id": {"$in": doc_ids}}
+        results = self.collection.get(**kwargs)
+        # Zip and sort by chunk_index
+        pairs = list(zip(results["documents"], results["metadatas"]))
+        pairs.sort(key=lambda p: p[1].get("chunk_index", 0))
+        return pairs
+
     def count(self) -> int:
         """Return the number of chunks in the collection."""
         return self.collection.count()

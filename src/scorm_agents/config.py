@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     small_doc_page_threshold: int = 20
     small_doc_word_threshold: int = 10000
     small_doc_chunk_tokens: int = 1000
+    small_doc_bypass_retrieval: bool = True  # Skip vector search for small docs, pass all chunks to LLM
 
     # Summarization (Map-Reduce)
     summarize_concurrency: int = 10  # parallel heading-group LLM calls
