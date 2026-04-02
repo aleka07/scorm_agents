@@ -87,6 +87,48 @@ def _parse_json_response(content: str) -> dict:
     json_str = re.sub(r"//.*?$", "", json_str, flags=re.MULTILINE)
     json_str = re.sub(r"/\*.*?\*/", "", json_str, flags=re.DOTALL)
 
+    # Fix invalid \' escape sequences (not valid in JSON, only \" is)
+    # Replace \' with plain ' — must be done BEFORE other quote processing
+    json_str = json_str.replace("\\'", "'")
+
+    # Fix unescaped double quotes inside JSON string values.
+    # LLMs often produce: "text": "Он служит "лицом системы", превращая..."
+    # Strategy: walk through the string tracking whether we're inside a JSON
+    # string value, and replace inner unescaped " with ' (single quote).
+    fixed_chars: list[str] = []
+    in_string = False
+    i = 0
+    depth = 0  # track nesting after ':'  to detect value strings
+    while i < len(json_str):
+        ch = json_str[i]
+        if ch == "\\" and in_string and i + 1 < len(json_str):
+            # Escaped character — keep as-is
+            fixed_chars.append(ch)
+            fixed_chars.append(json_str[i + 1])
+            i += 2
+            continue
+        if ch == '"':
+            if not in_string:
+                in_string = True
+                fixed_chars.append(ch)
+            else:
+                # We're inside a string and hit ". Is this the closing quote?
+                # Look ahead: closing quote should be followed by
+                # whitespace/comma/colon/bracket/brace or EOF.
+                rest = json_str[i + 1:i + 20].lstrip()
+                if not rest or rest[0] in ',:}]\n\r':
+                    # Legitimate closing quote
+                    in_string = False
+                    fixed_chars.append(ch)
+                else:
+                    # Unescaped quote inside string value — replace with '
+                    fixed_chars.append("'")
+            i += 1
+            continue
+        fixed_chars.append(ch)
+        i += 1
+    json_str = "".join(fixed_chars)
+
     # Replace single quotes with double quotes (carefully)
     # Only replace single quotes that appear to be used as JSON string delimiters
     # This is a heuristic: single quotes around word characters
