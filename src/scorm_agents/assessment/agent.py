@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Callable
 
 from scorm_agents.assessment.schema import (
@@ -16,6 +17,132 @@ from scorm_agents.config import Settings
 from scorm_agents.writer.schema import LessonContent
 
 logger = logging.getLogger(__name__)
+
+MAX_ASSESSMENT_RETRIES = 1  # retry once on JSON parse failure
+
+
+def _repair_brackets(json_str: str) -> str:
+    """Fix bracket mismatches: } where ] expected and vice versa.
+
+    Uses a stack to track expected closing brackets and swaps
+    mismatched ones. Handles strings correctly (skips content inside quotes).
+    """
+    result = list(json_str)
+    stack: list[tuple[str, int]] = []  # (expected_close, position)
+    in_string = False
+    escape = False
+
+    for i, ch in enumerate(result):
+        if escape:
+            escape = False
+            continue
+        if ch == '\\':
+            if in_string:
+                escape = True
+            continue
+        if ch == '"':
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+
+        if ch == '{':
+            stack.append(('}'  , i))
+        elif ch == '[':
+            stack.append((']', i))
+        elif ch in ('}', ']'):
+            if stack:
+                expected, _ = stack[-1]
+                if ch != expected:
+                    result[i] = expected
+                    logger.debug(
+                        "Bracket repair: swapped %r → %r at position %d", ch, expected, i
+                    )
+                stack.pop()
+
+    return ''.join(result)
+
+
+def _parse_json_response(content: str) -> dict:
+    """Parse JSON from LLM response with comprehensive preprocessing.
+
+    Handles markdown code blocks, trailing commas, control characters,
+    single quotes, comments, and other common LLM formatting issues.
+    """
+    # Try to extract from ```json code block
+    match = re.search(r"```json\s*\n(.*?)\n?\s*```", content, re.DOTALL)
+    if match:
+        json_str = match.group(1)
+    else:
+        # Try to find raw JSON object/array
+        # Look for outermost braces or brackets
+        match = re.search(r"(\{[\s\S]*\}|\[[\s\S]*\])", content)
+        if match:
+            json_str = match.group(0)
+        else:
+            json_str = content
+
+    # Remove JSON comments (// and /* */)
+    json_str = re.sub(r"//.*?$", "", json_str, flags=re.MULTILINE)
+    json_str = re.sub(r"/\*.*?\*/", "", json_str, flags=re.DOTALL)
+
+    # Replace single quotes with double quotes (carefully)
+    # Only replace single quotes that appear to be used as JSON string delimiters
+    # This is a heuristic: single quotes around word characters
+    json_str = re.sub(r"'([^']*?)'(?=\s*[:}\],])", r'"\1"', json_str)
+
+    # Multi-pass trailing comma removal to handle nested structures
+    # Keep applying until no more changes
+    for _ in range(5):  # Max 5 passes for deeply nested structures
+        new_str = re.sub(r",(\s*[}\]])", r"\1", json_str)
+        if new_str == json_str:
+            break
+        json_str = new_str
+
+    # Handle NaN and Infinity values - replace with null
+    json_str = re.sub(r":\s*NaN\b", ": null", json_str)
+    json_str = re.sub(r":\s*Infinity\b", ": null", json_str)
+    json_str = re.sub(r":\s*-Infinity\b", ": null", json_str)
+
+    # Sanitize control characters that are invalid in JSON strings
+    # Allow valid whitespace (space, tab, newline, carriage return)
+    # Remove other control characters (0x00-0x1F except 0x09, 0x0A, 0x0D)
+    def sanitize_control_chars(match: re.Match) -> str:
+        char = match.group(0)
+        code = ord(char)
+        if code in (0x09, 0x0A, 0x0D):  # Tab, LF, CR are valid
+            return char
+        elif code < 0x20:  # Other control characters are invalid
+            return ""
+        return char
+
+    json_str = re.sub(r"[\x00-\x1F]", sanitize_control_chars, json_str)
+
+    # Bracket mismatch repair: fix } where ] expected and vice versa
+    json_str = _repair_brackets(json_str)
+
+    # Log the preprocessed content for debugging (truncated if very long)
+    if len(json_str) > 500:
+        logger.debug(
+            "Preprocessed JSON (truncated): %s...%s", json_str[:250], json_str[-250:]
+        )
+    else:
+        logger.debug("Preprocessed JSON: %s", json_str)
+
+    try:
+        return json.loads(json_str)
+    except json.JSONDecodeError as e:
+        logger.error("Failed to parse JSON from LLM response: %s", e)
+        logger.error(
+            "Error location: line %s, column %s, char %s", e.lineno, e.colno, e.pos
+        )
+        # Log the problematic section around the error
+        if hasattr(e, "pos") and e.pos is not None:
+            start = max(0, e.pos - 200)
+            end = min(len(json_str), e.pos + 200)
+            logger.error("Content around error: %r", json_str[start:end])
+        logger.debug("Raw content: %r", content)
+        raise
 
 
 def _validate_assessment(assessment: LessonAssessment) -> list[str]:
@@ -103,8 +230,30 @@ IMPORTANT: Write all questions and answers in {language} language. If content is
         config=config,
     )
 
-    # Parse guaranteed-valid JSON
-    data = json.loads(response.content)
+    # Parse guaranteed-valid JSON (with preprocessing for robustness)
+    # Retry once on JSON parse failure with fresh LLM call
+    for attempt in range(MAX_ASSESSMENT_RETRIES + 1):
+        try:
+            data = _parse_json_response(response.content)
+            break
+        except json.JSONDecodeError:
+            if attempt < MAX_ASSESSMENT_RETRIES:
+                logger.warning(
+                    "Assessment JSON parse failed for '%s' — retrying (attempt %d/%d)",
+                    lesson_content.title,
+                    attempt + 1,
+                    MAX_ASSESSMENT_RETRIES,
+                )
+                response = await llm.ainvoke(
+                    [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    config=config,
+                )
+            else:
+                raise
+
     assessment = LessonAssessment.from_dict(
         {"lesson_title": lesson_content.title, **data}
     )
