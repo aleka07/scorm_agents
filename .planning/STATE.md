@@ -2,24 +2,24 @@
 gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Question Bank & Assessment SCOs
-current_phase: 6
-current_plan: Not started
-status: planning
-last_updated: "2026-04-03T08:59:10.230Z"
+current_phase: 06
+current_plan: 2
+status: executing
+last_updated: "2026-04-03T09:20:52.944Z"
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 4
-  completed_plans: 4
+  total_plans: 7
+  completed_plans: 5
 ---
 
 # State: SCORM Agents — v1.3 Question Bank & Assessment SCOs
 
 **Milestone:** v1.3 Question Bank & Assessment SCOs
-**Current Phase:** 6
-**Current Plan:** Not started
-**Last Updated:** 2026-04-03T13:45:00Z
-**Status:** Ready to plan
+**Current Phase:** 06
+**Current Plan:** 2
+**Last Updated:** 2026-04-03T14:00:00Z
+**Status:** Executing Phase 06 (Plan 06-01 Complete)
 
 ---
 
@@ -36,7 +36,7 @@ progress:
 5. ⏳ mastery_score=80% for all assessments
 6. ⏳ Random question selection from bank
 7. ⏳ Updated manifest structure with SCO hierarchy
-8. ⏳ Navigation removal from lesson templates
+8. ✅ Navigation removal from lesson templates (06-01)
 
 ---
 
@@ -44,8 +44,8 @@ progress:
 
 | Phase | Name | Status | Started | Completed |
 |-------|------|--------|---------|-----------|
-| 5 | Question Bank Infrastructure | 🔄 In Progress | 2026-04-03 | — |
-| 6 | SCO Types & Templates | 📝 Planned | — | — |
+| 5 | Question Bank Infrastructure | ✅ Complete | 2026-04-03 | 2026-04-03 |
+| 6 | SCO Types & Templates | 🔄 In Progress | 2026-04-03 | — |
 | 7 | Manifest & Assessment Integration | 📝 Planned | — | — |
 | 8 | Testing & Validation | 📝 Planned | — | — |
 
@@ -53,11 +53,36 @@ progress:
 
 ## Current Blockers
 
-None. Plan 05-02 complete. Ready to begin Plan 05-03 (Pipeline Integration).
+None. Plan 06-01 complete. Ready for Plan 06-02 (Test Template) or 06-03 (Quality Scoring).
 
 ---
 
 ## Completed Work
+
+### Plan 06-01: Remove Navigation from Lesson Template (Completed 2026-04-03)
+
+**Summary:** Converted lesson.html.j2 to content-only LessonSCO template with no internal navigation, relying exclusively on LMS-provided navigation per SCO-01, TMPL-01, and TMPL-03 requirements.
+
+**Files Modified:**
+
+- `src/scorm_agents/scorm/templates/lesson.html.j2` — Removed navigation bar (17 lines deleted)
+- `src/scorm_agents/scorm/renderer.py` — Removed prev/next params and _compute_global_lesson_number (60 lines deleted)
+- `src/scorm_agents/scorm/static/style.css` — Removed nav CSS rules (48 lines deleted)
+
+**Commits:**
+
+- `087250c` — feat(06-01): remove navigation from lesson.html.j2 template
+- `b430d86` — feat(06-01): remove navigation parameters from renderer.py
+- `0739f09` — feat(06-01): remove navigation CSS styles from style.css
+
+**Requirements Covered:** SCO-01 (complete), TMPL-01 (complete), TMPL-03 (complete)
+
+**Verification:**
+
+- ✅ Navigation references: 0 matches in all three files
+- ✅ SCORM API calls preserved: init, setStatus, finish all present
+- ✅ Python syntax validated (py_compile passed)
+- ✅ CSS braces balanced (96 open / 96 close)
 
 ### Plan 05-02: 3-Pass Question Generation & Storage (Completed 2026-04-03)
 
@@ -136,14 +161,16 @@ None. Plan 05-02 complete. Ready to begin Plan 05-03 (Pipeline Integration).
 - ✅ Plan 05-00 Complete: Wave 0 test stubs established
 - ✅ Plan 05-01 Complete: Question Bank database infrastructure
 - ✅ Plan 05-02 Complete: 3-pass question generation & batch storage
-- ⏳ **NEXT:** Plan 05-03: Pipeline integration and sequencing
+- ✅ Plan 06-01 Complete: Navigation removal from lesson templates
+- ⏳ **NEXT:** Plan 06-02: Test template creation (ModuleTestSCO)
 
 ## Next Actions
 
 1. ✅ **COMPLETED:** Plan 05-00 Wave 0 test stubs
 2. ✅ **COMPLETED:** Plan 05-01 Database infrastructure
 3. ✅ **COMPLETED:** Plan 05-02 3-pass question generation
-4. ⏳ **NEXT:** Execute Plan 05-03: Pipeline integration and sequencing
+4. ✅ **COMPLETED:** Plan 06-01 Navigation removal from lessons
+5. ⏳ **NEXT:** Execute Plan 06-02: Test template creation
 
 ---
 
@@ -159,7 +186,7 @@ None. Plan 05-02 complete. Ready to begin Plan 05-03 (Pipeline Integration).
 | 2026-04-03 | 3-pass question generation | Ensures coverage and variety | 📝 Planned |
 | 2026-04-03 | SQLite for Question Bank | Existing infrastructure, no new deps | ✅ Implemented (05-01) |
 | 2026-04-03 | mastery_score=80% | Standard corporate training threshold | 📝 Planned |
-| 2026-04-03 | Remove lesson navigation | LMS provides navigation, reduces complexity | 📝 Planned |
+| 2026-04-03 | Remove lesson navigation | LMS provides navigation, reduces complexity | ✅ Implemented (06-01) |
 | 2026-04-03 | Nyquist validation enabled | Wave 0 test stubs before implementation | ✅ Implemented |
 | 2026-04-03 | SCHEMA_STATEMENTS list vs SQL string | Better error handling and ordering control | ✅ Implemented (05-01) |
 
