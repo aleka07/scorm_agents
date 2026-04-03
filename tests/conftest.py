@@ -242,3 +242,57 @@ async def create_registered_user(
     """Helper: create a user with phone already set (bypasses registration)."""
     await get_or_create_user(db, user_id, full_name)
     await update_user_phone(db, user_id, phone)
+
+
+# ── Question Bank fixtures for Phase 5 ─────────────────────────────────
+# Created in Wave 0 (05-00), used in Waves 1-3
+
+
+@pytest_asyncio.fixture
+async def question_bank_db(tmp_path):
+    """
+    Provide temporary question bank database for tests.
+
+    Creates isolated database in tmp_path with:
+    - WAL mode enabled
+    - Full schema initialized
+    - Migrations applied
+
+    Yields: aiosqlite.Connection
+    Cleanup: Automatically closed after test
+
+    Usage:
+        async def test_something(question_bank_db):
+            await save_question(question_bank_db, question)
+    """
+    pass  # Implementation in Wave 1 (05-01-03)
+
+
+@pytest.fixture
+def sample_lesson_content():
+    """
+    Provide sample lesson content for generation tests.
+
+    Returns: LessonContent dataclass with realistic content
+    """
+    pass  # Implementation in Wave 2 (05-02-03)
+
+
+@pytest.fixture
+def simple_course_structure():
+    """
+    Provide simple course structure for pipeline tests (1 module, 2 lessons).
+
+    Returns: CourseStructure with minimal test data
+    """
+    pass  # Implementation in Wave 3 (05-03-03)
+
+
+@pytest.fixture
+def multi_module_course():
+    """
+    Provide multi-module course for pipeline tests (2 modules, 2 lessons each).
+
+    Returns: CourseStructure with multiple modules
+    """
+    pass  # Implementation in Wave 3 (05-03-03)
