@@ -29,8 +29,8 @@
 | Phase | Name | Plans | Status | Requirements |
 |-------|------|-------|--------|--------------|
 | 5 | Question Bank Infrastructure | 3 | 📝 Planned | QBANK-01, QBANK-02, QBANK-03, PIPE-01, PIPE-02 |
-| 6 | SCO Types & Templates | 3 | 📝 Planned | SCO-01, SCO-02, SCO-06, TMPL-01, TMPL-03, PIPE-03 |
-| 7 | Manifest & Assessment Integration | 3 | 📝 Planned | SCO-03, SCO-04, SCO-05, TMPL-02, QBANK-04, QBANK-05 |
+| 6 | SCO Types & Templates | 3/3 | Complete   | 2026-04-03 |
+| 7 | Manifest & Assessment Integration | 3 | 📋 Planned | SCO-03, SCO-04, SCO-05, TMPL-02, QBANK-04, QBANK-05 |
 | 8 | Testing & Validation | 2 | 📝 Planned | TEST-09, TEST-10, TEST-11 |
 
 ---

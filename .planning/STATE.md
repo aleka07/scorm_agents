@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Question Bank & Assessment SCOs
 current_phase: 06
-current_plan: 2
+current_plan: 3
 status: executing
-last_updated: "2026-04-03T09:20:52.944Z"
+last_updated: "2026-04-03T09:24:00Z"
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 7
-  completed_plans: 5
+  total_plans: 9
+  completed_plans: 7
 ---
 
 # State: SCORM Agents — v1.3 Question Bank & Assessment SCOs
@@ -53,11 +53,42 @@ progress:
 
 ## Current Blockers
 
-None. Plan 06-01 complete. Ready for Plan 06-02 (Test Template) or 06-03 (Quality Scoring).
+None. Plan 06-03 complete. Ready for Plan 06-02 (Test Template) or Phase 7 (Manifest & Assessment Integration).
 
 ---
 
 ## Completed Work
+
+### Plan 06-03: Question Quality Scoring Integration (Completed 2026-04-03)
+
+**Summary:** Implemented LLM-based quality scoring (1-5 scale) during 3rd pass of question generation, storing scores in Question Bank per PIPE-03 requirement. Quality scores are informational only, not used for filtering per D-14.
+
+**Files Created:**
+
+- `tests/assessment/test_quality_score.py` — 13 tests for quality score functionality (189 lines)
+
+**Files Modified:**
+
+- `src/scorm_agents/assessment/schema.py` — quality_score field in dataclasses and JSON schema (+45/-3)
+- `src/scorm_agents/assessment/generator.py` — Quality rating prompt, parsing, and storage (+153/-103)
+
+**Commits:**
+
+- `5511085` — test(06-03): add quality_score support to assessment schema per PIPE-03
+- `5d354d6` — feat(06-03): add quality rating prompt to 3rd pass generation per D-12, D-13
+- `61f0d45` — feat(06-03): parse and store quality scores from LLM responses per PIPE-03
+
+**Requirements Covered:** PIPE-03 (complete), D-12 (complete), D-13 (complete), D-14 (complete), D-15 (complete)
+
+**Verification:**
+
+- ✅ 13 quality score tests pass
+- ✅ All 35 assessment + question bank tests pass
+- ✅ ASSESSMENT_RESPONSE_FORMAT includes quality_score (1.0-5.0 range)
+- ✅ QUALITY_RATING_PROMPT includes 1-5 scale with criteria (5 = Excellent, etc.)
+- ✅ Pass 3 includes quality rating in prompt
+- ✅ quality_score parsed from LLM responses and stored in Question.quality_score
+- ✅ Passes 1-2 use default 3.0, Pass 3 uses actual LLM-rated scores
 
 ### Plan 06-01: Remove Navigation from Lesson Template (Completed 2026-04-03)
 
@@ -162,6 +193,7 @@ None. Plan 06-01 complete. Ready for Plan 06-02 (Test Template) or 06-03 (Qualit
 - ✅ Plan 05-01 Complete: Question Bank database infrastructure
 - ✅ Plan 05-02 Complete: 3-pass question generation & batch storage
 - ✅ Plan 06-01 Complete: Navigation removal from lesson templates
+- ✅ Plan 06-03 Complete: Question quality scoring integration
 - ⏳ **NEXT:** Plan 06-02: Test template creation (ModuleTestSCO)
 
 ## Next Actions
@@ -170,7 +202,8 @@ None. Plan 06-01 complete. Ready for Plan 06-02 (Test Template) or 06-03 (Qualit
 2. ✅ **COMPLETED:** Plan 05-01 Database infrastructure
 3. ✅ **COMPLETED:** Plan 05-02 3-pass question generation
 4. ✅ **COMPLETED:** Plan 06-01 Navigation removal from lessons
-5. ⏳ **NEXT:** Execute Plan 06-02: Test template creation
+5. ✅ **COMPLETED:** Plan 06-03 Quality scoring integration
+6. ⏳ **NEXT:** Execute Plan 06-02: Test template creation
 
 ---
 
