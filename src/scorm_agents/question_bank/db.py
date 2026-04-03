@@ -375,3 +375,65 @@ async def delete_question(db: aiosqlite.Connection, question_id: str) -> bool:
     if deleted:
         logger.debug(f"Deleted question {question_id}")
     return deleted
+
+
+async def get_mcq_options(
+    db: aiosqlite.Connection, question_id: str
+) -> list["MCQOption"]:
+    """Get all MCQ options for a specific question.
+
+    Args:
+        db: Database connection.
+        question_id: ID of the question to get options for.
+
+    Returns:
+        List of MCQOption objects ordered by display_order.
+    """
+    from scorm_agents.question_bank.schema import MCQOption
+
+    cursor = await db.execute(SELECT_MCQ_OPTIONS_BY_QUESTION, (question_id,))
+    rows = await cursor.fetchall()
+
+    options = []
+    for row in rows:
+        options.append(
+            MCQOption(
+                option_id=row["option_id"],
+                question_id=row["question_id"],
+                option_text=row["option_text"],
+                is_correct=bool(row["is_correct"]),
+                display_order=row["display_order"],
+            )
+        )
+    return options
+
+
+async def get_matching_pairs(
+    db: aiosqlite.Connection, question_id: str
+) -> list["MatchingPair"]:
+    """Get all matching pairs for a specific question.
+
+    Args:
+        db: Database connection.
+        question_id: ID of the question to get pairs for.
+
+    Returns:
+        List of MatchingPair objects ordered by display_order.
+    """
+    from scorm_agents.question_bank.schema import MatchingPair
+
+    cursor = await db.execute(SELECT_MATCHING_PAIRS_BY_QUESTION, (question_id,))
+    rows = await cursor.fetchall()
+
+    pairs = []
+    for row in rows:
+        pairs.append(
+            MatchingPair(
+                pair_id=row["pair_id"],
+                question_id=row["question_id"],
+                left_text=row["left_text"],
+                right_text=row["right_text"],
+                display_order=row["display_order"],
+            )
+        )
+    return pairs

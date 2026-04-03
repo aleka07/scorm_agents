@@ -5,6 +5,8 @@ from __future__ import annotations
 from scorm_agents.question_bank.db import (
     delete_question,
     get_db_path,
+    get_matching_pairs,
+    get_mcq_options,
     get_question_count_by_lesson,
     get_question_count_by_module,
     get_questions_by_lesson,
@@ -47,6 +49,8 @@ __all__ = [
     "save_matching_pairs",
     "get_questions_by_lesson",
     "get_questions_by_module",
+    "get_mcq_options",
+    "get_matching_pairs",
     "increment_usage_counter",
     "delete_question",
     "get_question_count_by_lesson",
