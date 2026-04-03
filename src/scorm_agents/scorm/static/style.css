@@ -745,3 +745,213 @@ body {
     break-inside: avoid;
   }
 }
+/* ── Assessment Test Styles ────────────────────────────────────────────── */
+
+.test-container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+.test-header {
+  text-align: center;
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.test-header h1 {
+  font-size: 1.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.module-title {
+  font-size: 1.1rem;
+  color: #666;
+  margin-bottom: 0.5rem;
+}
+
+.test-info {
+  font-size: 0.9rem;
+  color: #888;
+}
+
+/* Question Cards */
+.question-card {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.question-number {
+  font-size: 1.1rem;
+  color: #333;
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #eee;
+}
+
+.question-text {
+  font-size: 1.1rem;
+  line-height: 1.6;
+  margin-bottom: 1rem;
+}
+
+/* MCQ Options */
+.mcq-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.option-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.option-label:hover {
+  background-color: #f5f5f5;
+}
+
+.option-label input[type="radio"] {
+  margin-top: 0.25rem;
+}
+
+.option-text {
+  flex: 1;
+}
+
+/* True/False Buttons */
+.tf-options {
+  display: flex;
+  gap: 1rem;
+}
+
+.tf-btn {
+  flex: 1;
+  padding: 1rem 2rem;
+  font-size: 1rem;
+  border: 2px solid #ddd;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tf-btn:hover {
+  background: #f5f5f5;
+}
+
+.tf-btn.selected {
+  background: #007acc;
+  color: #fff;
+  border-color: #007acc;
+}
+
+/* Matching Pairs */
+.matching-pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.matching-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: #f9f9f9;
+  border-radius: 4px;
+}
+
+.matching-left {
+  flex: 1;
+  font-weight: 500;
+}
+
+.matching-arrow {
+  color: #888;
+}
+
+.matching-row select {
+  flex: 1;
+  padding: 0.5rem;
+  font-size: 1rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+/* Submit Button */
+.submit-row {
+  text-align: center;
+  margin: 2rem 0;
+}
+
+.btn-submit {
+  padding: 1rem 3rem;
+  font-size: 1.1rem;
+  background: #007acc;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-submit:hover {
+  background: #005fa3;
+}
+
+.btn-submit:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+
+/* Results Section */
+.results-section {
+  text-align: center;
+  padding: 2rem;
+  background: #f9f9f9;
+  border-radius: 8px;
+  margin-top: 2rem;
+}
+
+.results-section h2 {
+  font-size: 1.75rem;
+  margin-bottom: 1rem;
+}
+
+.pass-fail-message {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.pass-fail-message.passed {
+  color: #2e7d32;
+}
+
+.pass-fail-message.failed {
+  color: #c62828;
+}
+
+.correct-count {
+  font-size: 1.1rem;
+  color: #666;
+  margin-bottom: 2rem;
+}
+
+.review-section {
+  text-align: left;
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid #ddd;
+}
