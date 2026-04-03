@@ -3,22 +3,22 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Question Bank & Assessment SCOs
 current_phase: 07
-current_plan: 02
+current_plan: 03
 status: executing
-last_updated: "2026-04-03T14:55:00Z"
+last_updated: "2026-04-03T15:45:00Z"
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 12
-  completed_plans: 10
+  completed_plans: 11
 ---
 
 # State: SCORM Agents — v1.3 Question Bank & Assessment SCOs
 
 **Milestone:** v1.3 Question Bank & Assessment SCOs
 **Current Phase:** 07
-**Current Plan:** 02 (Completed)
-**Last Updated:** 2026-04-03T14:55:00Z
+**Current Plan:** 03 (Completed)
+**Last Updated:** 2026-04-03T15:45:00Z
 **Status:** Executing Phase 07
 
 ---
@@ -34,9 +34,9 @@ progress:
 3. ✅ Batch storage operations with metadata — Phase 5 Wave 2 complete
 4. ✅ Random question selection from bank (stratified sampling) — Phase 7 complete
 5. ✅ Deduplication logic for test generation (exact-match) — Phase 7 complete
-6. ⏳ Separate SCO types: content-only lessons, module tests, final test
-7. ⏳ mastery_score=80% for all assessments
-8. ⏳ Updated manifest structure with SCO hierarchy
+6. ✅ Separate SCO types: content-only lessons, module tests, final test
+7. ✅ mastery_score=80% for all assessments
+8. ✅ Updated manifest structure with SCO hierarchy
 9. ✅ Navigation removal from lesson templates (06-01)
 
 ---
@@ -125,7 +125,47 @@ None. Plan 07-02 complete. Question selection algorithm ready for integration wi
 - ✅ quality_score parsed from LLM responses and stored in Question.quality_score
 - ✅ Passes 1-2 use default 3.0, Pass 3 uses actual LLM-rated scores
 
-### Plan 06-01: Remove Navigation from Lesson Template (Completed 2026-04-03)
+### Plan 07-03: Assessment Template & Packager Integration (Completed 2026-04-03)
+
+**Summary:** Created assessment template (test.html.j2) with single-page layout and integrated test assembly into SCORM packager. Module tests (10 questions each) and final test (20 questions) are rendered and included in the ZIP package with proper manifest entries per SCO-03 and TMPL-02.
+
+**Files Created:**
+
+- `src/scorm_agents/scorm/templates/test.html.j2` — Assessment SCO HTML template (571 lines)
+- `tests/scorm/test_templates.py` — Template rendering tests (561 lines, 9 tests)
+- `tests/scorm/test_packager_integration.py` — Packager integration tests (441 lines, 3 tests)
+
+**Files Modified:**
+
+- `src/scorm_agents/scorm/renderer.py` — render_test() and helper functions (+285 lines)
+- `src/scorm_agents/scorm/packager.py` — Test assembly logic, async with db param (+110/-18)
+- `src/scorm_agents/question_bank/db.py` — get_mcq_options, get_matching_pairs (+84 lines)
+- `src/scorm_agents/question_bank/__init__.py` — Export new functions (+4 lines)
+- `tests/scorm/test_assessment_template.py` — Deleted (outdated tests)
+
+**Commits:**
+
+- `2321249` — feat(07-03): create test.html.j2 assessment template with single-page layout
+- `4561a07` — feat(07-03): add render_test() function to renderer.py with database integration
+- `bb44e50` — feat(07-03): update packager.py with test assembly logic
+- `cd4b340` — test(07-03): add assessment template and packager integration tests
+
+**Requirements Covered:** SCO-03 (complete), TMPL-02 (complete), SCO-06 (complete)
+
+**Verification:**
+
+- ✅ test.html.j2 exists with single-page assessment layout
+- ✅ render_test() function exists and queries database for MCQ options/matching pairs
+- ✅ package_course() is async with db parameter
+- ✅ packager calls select_module_questions for each module (10 questions)
+- ✅ packager calls select_final_questions for final test (20 questions)
+- ✅ packager calls render_test to generate test HTML files
+- ✅ Generated ZIP contains m{mi}_test.html and final_test.html
+- ✅ Manifest includes test items with masteryscore=80
+- ✅ All template tests pass (9/9)
+- ✅ All packager integration tests pass (3/3)
+- ✅ All manifest tests still pass (13/13)
+- ✅ Total 25 tests pass in tests/scorm/
 
 **Summary:** Converted lesson.html.j2 to content-only LessonSCO template with no internal navigation, relying exclusively on LMS-provided navigation per SCO-01, TMPL-01, and TMPL-03 requirements.
 
@@ -230,7 +270,7 @@ None. Plan 07-02 complete. Question selection algorithm ready for integration wi
 - ✅ Plan 06-01 Complete: Navigation removal from lesson templates
 - ✅ Plan 06-03 Complete: Question quality scoring integration
 - ✅ Plan 07-02 Complete: Question selection algorithm with stratified sampling
-- ⏳ **NEXT:** Plan 06-02: Test template creation (ModuleTestSCO)
+- ✅ **CURRENT:** Plan 07-03 Complete: Assessment template and packager integration
 
 ## Next Actions
 
@@ -240,7 +280,8 @@ None. Plan 07-02 complete. Question selection algorithm ready for integration wi
 4. ✅ **COMPLETED:** Plan 06-01 Navigation removal from lessons
 5. ✅ **COMPLETED:** Plan 06-03 Quality scoring integration
 6. ✅ **COMPLETED:** Plan 07-02 Question selection algorithm
-7. ⏳ **NEXT:** Execute Plan 06-02: Test template creation
+7. ✅ **COMPLETED:** Plan 07-03 Assessment template and packager integration
+8. ⏳ **NEXT:** Plan 08-01: End-to-end testing with real question bank population
 
 ---
 
@@ -254,11 +295,11 @@ None. Plan 07-02 complete. Question selection algorithm ready for integration wi
 | 2026-04-03 | Proportional final test quotas | quota_per_module = (lessons_in_module / total_lessons) × total_questions per D-05, D-06, D-07 | ✅ Implemented (07-02) |
 | 2026-04-03 | Iterative 3-pass (not parallel) | Context accumulation requires sequential generation per D-06 | ✅ Implemented (05-02) |
 | 2026-04-03 | Quality score placeholder (3.0) | LLM-rated scoring in Phase 6 per PIPE-03 | ✅ Implemented (05-02) |
-| 2026-04-03 | Initialize v1.3 milestone | User request for Question Bank and separate SCOs | 📝 Planned |
-| 2026-04-03 | Separate SCOs for assessments | Enables independent LMS tracking, SCORM best practice | 📝 Planned |
-| 2026-04-03 | 3-pass question generation | Ensures coverage and variety | 📝 Planned |
+| 2026-04-03 | Initialize v1.3 milestone | User request for Question Bank and separate SCOs | ✅ Implemented |
+| 2026-04-03 | Separate SCOs for assessments | Enables independent LMS tracking, SCORM best practice | ✅ Implemented (07-03) |
+| 2026-04-03 | 3-pass question generation | Ensures coverage and variety | ✅ Implemented |
 | 2026-04-03 | SQLite for Question Bank | Existing infrastructure, no new deps | ✅ Implemented (05-01) |
-| 2026-04-03 | mastery_score=80% | Standard corporate training threshold | 📝 Planned |
+| 2026-04-03 | mastery_score=80% | Standard corporate training threshold | ✅ Implemented (07-03) |
 | 2026-04-03 | Remove lesson navigation | LMS provides navigation, reduces complexity | ✅ Implemented (06-01) |
 | 2026-04-03 | Nyquist validation enabled | Wave 0 test stubs before implementation | ✅ Implemented |
 | 2026-04-03 | SCHEMA_STATEMENTS list vs SQL string | Better error handling and ordering control | ✅ Implemented (05-01) |
