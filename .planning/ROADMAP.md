@@ -1,13 +1,14 @@
 # Roadmap: SCORM Agents
 
-**Current Milestone:** v1.2 Language & UX ✅ SHIPPED 2026-04-03  
-**Next Milestone:** v1.3 (TBD)
+**Current Milestone:** v1.3 Question Bank & Assessment SCOs 🚧 IN PROGRESS
+**Previous Milestone:** v1.2 Language & UX ✅ SHIPPED 2026-04-03
 
 ---
 
 ## Milestones
 
 - ✅ **v1.2 Language & UX** — Phases 1-4 shipped 2026-04-03 ([archive](./milestones/v1.2-ROADMAP.md))
+- 🚧 **v1.3 Question Bank & Assessment SCOs** — Phases 5-8 planned
 
 ---
 
@@ -23,10 +24,132 @@
 
 </details>
 
-### 🚧 Next Milestone (Planned)
+### 🚧 v1.3 Question Bank & Assessment SCOs (Phases 5-8)
 
-Phases for next milestone to be defined via `/gsd-new-milestone`.
+| Phase | Name | Plans | Status | Requirements |
+|-------|------|-------|--------|--------------|
+| 5 | Question Bank Infrastructure | 3 | 📝 Planned | QBANK-01, QBANK-02, QBANK-03, PIPE-01, PIPE-02 |
+| 6 | SCO Types & Templates | 3 | 📝 Planned | SCO-01, SCO-02, SCO-06, TMPL-01, TMPL-03, PIPE-03 |
+| 7 | Manifest & Assessment Integration | 3 | 📝 Planned | SCO-03, SCO-04, SCO-05, TMPL-02, QBANK-04, QBANK-05 |
+| 8 | Testing & Validation | 2 | 📝 Planned | TEST-09, TEST-10, TEST-11 |
 
 ---
 
-*Roadmap archived after v1.2 completion — see .planning/milestones/v1.2-ROADMAP.md for full details*
+## Phase Details
+
+### Phase 5: Question Bank Infrastructure
+**Goal:** Database schema, 3-pass generation, and pipeline integration
+**Requirements:** QBANK-01, QBANK-02, QBANK-03, PIPE-01, PIPE-02
+**Estimated Plans:** 3 plans in 2 waves
+
+**Planned Plans:**
+- **5-01-PLAN.md** — Database schema and migration: Question Bank table, indexes, brownfield migration (QBANK-01)
+- **5-02-PLAN.md** — 3-pass question generation: Multi-pass generation agent, variation strategy, storage (QBANK-02, QBANK-03)
+- **5-03-PLAN.md** — Pipeline integration: Sequential module test generation, lesson completion tracking, no mocks (PIPE-01, PIPE-02)
+
+**Success Criteria:**
+1. Question Bank schema deployed and migrated
+2. 3-pass generation produces varied questions
+3. Module tests wait for lesson completion
+4. All generation uses real LLM calls
+
+---
+
+### Phase 6: SCO Types & Templates
+**Goal:** Create separate SCO types and update lesson templates
+**Requirements:** SCO-01, SCO-02, SCO-06, TMPL-01, TMPL-03, PIPE-03
+**Estimated Plans:** 3 plans in 2 waves
+
+**Planned Plans:**
+- **6-01-PLAN.md** — LessonSCO implementation: Content-only SCO type, template updates, navigation removal (SCO-01, TMPL-01, TMPL-03)
+- **6-02-PLAN.md** — ModuleTestSCO implementation: Assessment SCO type, mastery_score=80%, test template (SCO-02, SCO-06)
+- **6-03-PLAN.md** — Quality filtering: Optional quality scoring, filtering logic, statistics (PIPE-03)
+
+**Success Criteria:**
+1. Lesson SCOs have no internal navigation
+2. Module test SCOs created with 80% mastery score
+3. Quality scoring implemented (optional)
+4. Templates fully localized (ru/kk)
+
+---
+
+### Phase 7: Manifest & Assessment Integration
+**Goal:** Complete SCO packaging with manifest updates and final test
+**Requirements:** SCO-03, SCO-04, SCO-05, TMPL-02, QBANK-04, QBANK-05
+**Estimated Plans:** 3 plans in 2 waves
+
+**Planned Plans:**
+- **7-01-PLAN.md** — Manifest structure: Separate SCO items, hierarchy, prerequisites (SCO-04, SCO-05)
+- **7-02-PLAN.md** — Question selection and deduplication: Random selection algorithm, deduplication logic, test assembly (QBANK-04, QBANK-05)
+- **7-03-PLAN.md** — FinalTestSCO and packaging: Comprehensive final test, full package assembly, end-to-end integration (SCO-03)
+
+**Success Criteria:**
+1. Manifest has proper SCO hierarchy
+2. Random selection produces valid test compositions
+3. Deduplication prevents question repetition
+4. Final test draws from all modules
+
+---
+
+### Phase 8: Testing & Validation
+**Goal:** Comprehensive test coverage and LMS validation
+**Requirements:** TEST-09, TEST-10, TEST-11
+**Estimated Plans:** 2 plans in 1 wave
+
+**Planned Plans:**
+- **8-01-PLAN.md** — Question bank E2E tests: Real document tests, generation verification, bank storage tests (TEST-09)
+- **8-02-PLAN.md** — SCO integration and LMS validation: Selection algorithm tests, package import tests, LMS compatibility checklist (TEST-10, TEST-11)
+
+**Success Criteria:**
+1. All tests use real documents and real LLM calls
+2. Random selection statistically validated
+3. LMS import and tracking verified
+4. v1.3 milestone complete
+
+---
+
+## Timeline Estimate
+
+```
+Week 1: Phase 5 (Question Bank Infrastructure)
+Week 2: Phase 6 (SCO Types & Templates)
+Week 3: Phase 7 (Manifest & Integration) + Phase 8 (Testing)
+```
+
+---
+
+## Critical Path
+
+1. **Question Bank schema** (Phase 5) → Unblocks all question storage
+2. **3-pass generation** (Phase 5) → Unlocks question variety
+3. **Sequential pipeline** (Phase 5) → Enables module test coordination
+4. **SCO types** (Phase 6) → Core packaging change
+5. **Manifest structure** (Phase 7) → Final integration point
+
+---
+
+## Definition of Done (v1.3 Milestone)
+
+- [ ] All 20 v1.3 requirements implemented
+- [ ] All success criteria for each phase met
+- [ ] **End-to-end tests use REAL data and REAL LLM calls** — NO mocks
+- [ ] Question Bank populated with real variations
+- [ ] Separate SCOs verified in Chamilo LMS
+- [ ] Documentation updated
+
+**Testing Principle:** MOCK TESTS ARE FORBIDDEN. Every test must verify actual functionality with real documents, real database, real question generation, and real SCORM packaging.
+
+---
+
+## Open Questions for Discussion
+
+| Question | Current Thinking | Decision Needed By |
+|----------|------------------|-------------------|
+| Parallel vs sequential trade-offs? | Module tests sequential after lessons | Phase 5 planning |
+| Deduplication strategy? | Semantic similarity 0.85 threshold | Phase 7 planning |
+| Question quality filtering? | Store scores, don't filter initially | Phase 6 planning |
+| RAG vs full-content context? | Hybrid: RAG default, full-content for small docs | Phase 5 planning |
+
+---
+
+*Last updated: 2026-04-03 — v1.3 milestone initialization*
