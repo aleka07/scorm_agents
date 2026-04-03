@@ -29,8 +29,8 @@
 | Phase | Name | Plans | Status | Requirements |
 |-------|------|-------|--------|--------------|
 | 5 | Question Bank Infrastructure | 3/3 | ✅ Complete | QBANK-01, QBANK-02, QBANK-03, PIPE-01, PIPE-02 |
-| 6 | SCO Types & Templates | 1/3 | 🚧 In Progress | SCO-01, SCO-02, SCO-06, TMPL-01, TMPL-03, PIPE-03 |
-| 7 | Manifest & Assessment Integration | 1/3 | 🚧 In Progress | SCO-03, SCO-04, SCO-05, TMPL-02, QBANK-04, QBANK-05 |
+| 6 | SCO Types & Templates | 3/3 | ✅ Complete | SCO-01, SCO-02, SCO-06, TMPL-01, TMPL-03, PIPE-03 |
+| 7 | Manifest & Assessment Integration | 3/3 | ✅ Complete | SCO-03, SCO-04, SCO-05, TMPL-02, QBANK-04, QBANK-05 |
 | 8 | Testing & Validation | 0/2 | 📝 Planned | TEST-09, TEST-10, TEST-11 |
 
 ---
@@ -61,15 +61,16 @@
 **Estimated Plans:** 3 plans in 2 waves
 
 **Planned Plans:**
-- **6-01-PLAN.md** — LessonSCO implementation: Content-only SCO type, template updates, navigation removal (SCO-01, TMPL-01, TMPL-03)
-- **6-02-PLAN.md** — ModuleTestSCO implementation: Assessment SCO type, mastery_score=80%, test template (SCO-02, SCO-06)
-- **6-03-PLAN.md** — Quality filtering: Optional quality scoring, filtering logic, statistics (PIPE-03)
+- ✅ **6-01-PLAN.md** — LessonSCO implementation: Content-only SCO type, template updates, navigation removal (SCO-01, TMPL-01, TMPL-03) — COMPLETE 2026-04-03
+- ✅ **6-02-PLAN.md** — ModuleTestSCO implementation: Assessment SCO type, mastery_score=80%, test template (SCO-02, SCO-06, TMPL-02) — COMPLETE 2026-04-03 (via 07-03)
+- ✅ **6-03-PLAN.md** — Quality filtering: Optional quality scoring, filtering logic, statistics (PIPE-03) — COMPLETE 2026-04-03
 
 **Success Criteria:**
-1. Lesson SCOs have no internal navigation
-2. Module test SCOs created with 80% mastery score
-3. Quality scoring implemented (optional)
-4. Templates fully localized (ru/kk)
+1. ✅ Lesson SCOs have no internal navigation (SCO-01)
+2. ✅ Module test SCOs created with 80% mastery score (SCO-02, SCO-06)
+3. ✅ Quality scoring implemented (PIPE-03)
+4. ✅ Templates fully localized (ru/kk)
+5. ✅ Assessment template supports all question types (MCQ, T/F, Matching)
 
 ---
 
@@ -79,15 +80,18 @@
 **Estimated Plans:** 3 plans in 2 waves
 
 **Planned Plans:**
-- **7-01-PLAN.md** — Manifest structure: Separate SCO items, hierarchy, prerequisites (SCO-04, SCO-05)
+- ✅ **7-01-PLAN.md** — Manifest structure: Separate SCO items, hierarchy, prerequisites (SCO-04, SCO-05) — COMPLETE 2026-04-03
 - ✅ **7-02-PLAN.md** — Question selection and deduplication: Random selection algorithm, deduplication logic, test assembly (QBANK-04, QBANK-05) — COMPLETE 2026-04-03
-- **7-03-PLAN.md** — FinalTestSCO and packaging: Comprehensive final test, full package assembly, end-to-end integration (SCO-03)
+- ✅ **7-03-PLAN.md** — FinalTestSCO and packaging: Comprehensive final test, full package assembly, end-to-end integration (SCO-03, TMPL-02) — COMPLETE 2026-04-03
 
 **Success Criteria:**
-1. Manifest has proper SCO hierarchy
+1. ✅ Manifest has proper SCO hierarchy (lessons → module tests → final test)
 2. ✅ Random selection produces valid test compositions (31 tests passing)
 3. ✅ Deduplication prevents question repetition (exact-match per D-14)
-4. Final test draws from all modules
+4. ✅ Final test draws from all modules (20 questions proportionally distributed)
+5. ✅ Test template renders all question types (MCQ, T/F, Matching)
+6. ✅ Test files included in ZIP package
+7. ✅ mastery_score=80% on all assessment SCOs
 
 ---
 
