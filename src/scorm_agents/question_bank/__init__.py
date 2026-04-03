@@ -23,6 +23,14 @@ from scorm_agents.question_bank.schema import (
     Question,
     QuestionType,
 )
+from scorm_agents.question_bank.selection import (
+    calculate_final_test_quotas,
+    deduplicate_exact,
+    get_seed,
+    select_final_questions,
+    select_module_questions,
+    stratified_select,
+)
 
 __all__ = [
     # Schema
@@ -46,4 +54,11 @@ __all__ = [
     # Migrations
     "run_migrations",
     "MIGRATIONS",
+    # Selection
+    "stratified_select",
+    "deduplicate_exact",
+    "get_seed",
+    "calculate_final_test_quotas",
+    "select_module_questions",
+    "select_final_questions",
 ]
