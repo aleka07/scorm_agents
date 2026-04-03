@@ -283,7 +283,64 @@ def sample_lesson_content():
 
     Returns: LessonContent dataclass with realistic content
     """
-    pass  # Implementation in Wave 2 (05-02-03)
+    from scorm_agents.writer.schema import LessonContent
+
+    return LessonContent(
+        title="Introduction to SCORM Standards",
+        objectives=[
+            "Understand the purpose of SCORM in e-learning",
+            "Identify key SCORM 1.2 components",
+            "Explain the role of the imsmanifest.xml file",
+        ],
+        content="""
+# Introduction to SCORM Standards
+
+SCORM (Sharable Content Object Reference Model) is a collection of standards
+and specifications for web-based e-learning. It defines how online learning
+content and Learning Management Systems (LMS) communicate with each other.
+
+## Key Components
+
+### The Manifest File
+Every SCORM package contains an imsmanifest.xml file that describes:
+- Course structure and organization
+- Resource files and locations
+- Metadata about the content
+
+### Content Aggregation Model
+The CAM defines how content is packaged and delivered:
+- Organizations (course structure)
+- Resources (learning materials)
+- Sequencing and navigation rules
+
+### Run-Time Environment
+The RTE handles communication between content and LMS:
+- Initialization and termination
+- Data model elements (cmi.core.lesson_status, etc.)
+- Commit and error handling
+
+## SCORM Versions
+
+**SCORM 1.2** (2001): The most widely adopted version, supported by most LMSs.
+**SCORM 2004**: Added sequencing and navigation capabilities.
+
+## Best Practices
+
+1. Always include complete manifest metadata
+2. Test packages in multiple LMS environments
+3. Use relative paths for resource references
+4. Implement proper error handling in JavaScript API calls
+
+This content provides sufficient material for generating assessment questions
+about SCORM fundamentals, components, versions, and implementation practices.
+"""
+        * 10,  # Repeat to ensure sufficient length
+        source_chunks=[
+            "SCORM stands for Sharable Content Object Reference Model",
+            "The manifest file is imsmanifest.xml",
+            "SCORM 1.2 is the most widely adopted version",
+        ],
+    )
 
 
 @pytest.fixture
