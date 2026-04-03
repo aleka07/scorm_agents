@@ -98,6 +98,9 @@ class Settings(BaseSettings):
         default="data/question_bank.db", alias="SCORM_QUESTION_BANK_DB_PATH"
     )
 
+    # Question selection seed for reproducibility (QBANK-04, D-12, D-13)
+    question_seed: str = Field(default="auto", alias="SCORM_QUESTION_SEED")
+
 
 def get_settings() -> Settings:
     """Create and return a Settings instance."""
