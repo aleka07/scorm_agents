@@ -38,9 +38,6 @@ def _prepare_ui_strings(language: str) -> dict[str, str]:
         "knowledge_check_heading": get_text(
             "terminology.knowledge_check", lang=language
         ),
-        # Navigation
-        "nav_previous": get_text("terminology.previous_lesson", lang=language),
-        "nav_next": get_text("terminology.next_lesson", lang=language),
         # Assessment type badges
         "mcq_badge": get_text("terminology.single_choice", lang=language),
         "true_false_badge": get_text("terminology.true_false", lang=language),
@@ -91,7 +88,7 @@ def create_renderer() -> Callable:
     Returns:
         A function:
             (lesson_content, lesson_assessment, lesson_index, module_index,
-             course_title, mastery_score, total_lessons, prev_file, next_file) -> str
+             course_title, mastery_score, total_lessons, language) -> str
     """
     env = jinja2.Environment(
         loader=jinja2.FileSystemLoader(str(_TEMPLATE_DIR)),
@@ -114,8 +111,6 @@ def create_renderer() -> Callable:
         course_title: str,
         mastery_score: int,
         total_lessons: int,
-        prev_file: str | None,
-        next_file: str | None,
         language: str = "ru",
     ) -> str:
         """Render a single lesson SCO page.
@@ -128,8 +123,6 @@ def create_renderer() -> Callable:
             course_title: Course title for the header.
             mastery_score: Pass threshold (0-100).
             total_lessons: Total number of lessons in the course.
-            prev_file: Filename of previous lesson (or None).
-            next_file: Filename of next lesson (or None).
             language: Language code ('ru' or 'kk'), defaults to 'ru'.
 
         Returns:
@@ -157,13 +150,6 @@ def create_renderer() -> Callable:
             _build_answer_key(lesson_assessment), ensure_ascii=False
         )
 
-        # Compute global lesson number (1-based for display)
-        # We compute it from module_index and lesson_index linearly
-        # This is approximate — the packager passes the actual index
-        global_lesson_number = _compute_global_lesson_number(
-            module_index, lesson_index, prev_file, next_file, total_lessons
-        )
-
         return template.render(
             course_title=course_title,
             lesson_title=lesson_content.title,
@@ -176,55 +162,10 @@ def create_renderer() -> Callable:
             answers_json=answers_json,
             mastery_score=mastery_score,
             total_lessons=total_lessons,
-            global_lesson_number=global_lesson_number,
-            prev_file=prev_file,
-            next_file=next_file,
             **ui_strings,
         )
 
     return render
-
-
-def _compute_global_lesson_number(
-    module_index: int,
-    lesson_index: int,
-    prev_file: str | None,
-    next_file: str | None,
-    total_lessons: int,
-) -> int:
-    """Compute 1-based global lesson number from navigation context.
-
-    We infer the position from prev/next filenames. If prev_file is None,
-    we're at position 1. If next_file is None we're at the last lesson.
-    Otherwise we parse the prev filename to figure out position.
-    """
-    if prev_file is None:
-        return 1
-    if next_file is None:
-        return total_lessons
-
-    # prev_file is like "m0_l2.html" — count lessons before us
-    # Simpler: parse all prev files won't work here. Use a heuristic.
-    # The packager calls us in order, so we can track via the filename itself.
-    # Parse: m{mi}_l{li}.html
-    try:
-        base = prev_file.replace(".html", "")
-        parts = base.split("_")
-        # Previous lesson number is its global position, so we are +1
-        # But we don't know total per module. Simple approach: count from
-        # the sequential call order. The packager enumerates sequentially.
-        # Since we can't easily compute this without full structure, use
-        # a fallback: just return lesson_index + 1 + module_index (rough).
-        # The packager actually enumerates idx from 0..total-1, so we can
-        # use the fact that prev_file existing means we're at position >= 2.
-        # For a more precise approach, we'd need to pass idx from packager.
-        pass
-    except Exception:
-        pass
-
-    # Fallback: cannot precisely determine without full structure info.
-    # The template just shows "Lesson X of Y" — approximate is fine.
-    return module_index + lesson_index + 1
 
 
 def _prepare_assessment_data(assessment: LessonAssessment) -> dict:
