@@ -124,18 +124,32 @@ Output JSON matching the assessment schema exactly.
 
 def _parse_llm_questions(
     data: dict,
-) -> tuple[list[MCQQuestion], list[TrueFalseQuestion], list[MatchingQuestion]]:
-    """Parse LLM response dict into typed question lists.
+) -> tuple[
+    list[MCQQuestion], list[TrueFalseQuestion], list[MatchingQuestion], list[float]
+]:
+    """Parse LLM response dict into typed question lists with quality scores.
 
     Args:
         data: Parsed JSON dict from LLM response.
 
     Returns:
-        Tuple of (mcq_list, tf_list, matching_list).
+        Tuple of (mcq_list, tf_list, matching_list, quality_scores).
+        quality_scores is a parallel list with score for each question in order.
     """
     mcq_list = []
     tf_list = []
     matching_list = []
+    quality_scores = []
+
+    # Helper to extract quality score from question data
+    def extract_quality_score(q_data: dict) -> float:
+        score = q_data.get("quality_score", 3.0)
+        # Clamp to valid range
+        try:
+            score = float(score)
+            return max(1.0, min(5.0, score))
+        except (TypeError, ValueError):
+            return 3.0
 
     # Parse MCQ questions
     for mcq_data in data.get("mcq", []):
@@ -143,6 +157,7 @@ def _parse_llm_questions(
             question = MCQQuestion.from_dict(mcq_data)
             if question:
                 mcq_list.append(question)
+                quality_scores.append(extract_quality_score(mcq_data))
         except (KeyError, TypeError) as e:
             logger.warning("Failed to parse MCQ question: %s", e)
 
@@ -152,7 +167,9 @@ def _parse_llm_questions(
             question = TrueFalseQuestion.from_dict(tf_data)
             if question:
                 tf_list.append(question)
+                quality_scores.append(extract_quality_score(tf_data))
         except (KeyError, TypeError) as e:
+            logger.warning("Failed to parse True/False question: %s", e)
             logger.warning("Failed to parse True/False question: %s", e)
 
     # Parse Matching questions
@@ -161,10 +178,11 @@ def _parse_llm_questions(
             question = MatchingQuestion.from_dict(matching_data)
             if question:
                 matching_list.append(question)
+                quality_scores.append(extract_quality_score(matching_data))
         except (KeyError, TypeError) as e:
             logger.warning("Failed to parse Matching question: %s", e)
 
-    return mcq_list, tf_list, matching_list
+    return mcq_list, tf_list, matching_list, quality_scores
 
 
 def _deduplicate_exact(questions: list[Question]) -> list[Question]:
@@ -212,8 +230,9 @@ def _convert_to_question_bank_format(
     module_id: str,
     course_id: str,
     generation_pass: int,
+    quality_scores: list[float] | None = None,
 ) -> tuple[list[Question], dict[str, list[MCQOption]], dict[str, list[MatchingPair]]]:
-    """Convert assessment questions to Question Bank format.
+    """Convert assessment questions to Question Bank format with quality scores.
 
     Args:
         mcq_list: List of MCQ questions from LLM.
@@ -223,6 +242,7 @@ def _convert_to_question_bank_format(
         module_id: Module identifier.
         course_id: Course identifier.
         generation_pass: Pass number (1, 2, or 3).
+        quality_scores: Optional list of quality scores parallel to question order.
 
     Returns:
         Tuple of (questions, mcq_options_map, matching_pairs_map).
@@ -233,109 +253,129 @@ def _convert_to_question_bank_format(
 
     created_at = datetime.now(timezone.utc).isoformat()
 
-    # Convert MCQ questions
-    for mcq in mcq_list:
+    # Flatten all questions to iterate with quality scores
+    all_input_questions: list[tuple[str, object]] = []
+    for q in mcq_list:
+        all_input_questions.append(("mcq", q))
+    for q in tf_list:
+        all_input_questions.append(("tf", q))
+    for q in matching_list:
+        all_input_questions.append(("matching", q))
+
+    # Iterate with quality scores
+    for idx, (q_type, q_obj) in enumerate(all_input_questions):
         question_id = str(uuid.uuid4())
 
-        # Find the correct option
-        correct_option_id = None
-        options: list[MCQOption] = []
+        # Get quality score (default 3.0 if not available)
+        quality_score = 3.0
+        if quality_scores and idx < len(quality_scores):
+            quality_score = quality_scores[idx]
+        elif hasattr(q_obj, "quality_score"):
+            quality_score = q_obj.quality_score
 
-        for idx, opt in enumerate(mcq.options):
-            option_id = str(uuid.uuid4())
-            option = MCQOption(
-                option_id=option_id,
+        if q_type == "mcq":
+            # Convert MCQ question
+            mcq = q_obj  # type: ignore
+
+            # Find the correct option
+            correct_option_id = None
+            options: list[MCQOption] = []
+
+            for opt_idx, opt in enumerate(mcq.options):
+                option_id = str(uuid.uuid4())
+                option = MCQOption(
+                    option_id=option_id,
+                    question_id=question_id,
+                    option_text=opt.text,
+                    is_correct=opt.is_correct,
+                    display_order=opt_idx,
+                )
+                options.append(option)
+                if opt.is_correct:
+                    correct_option_id = option_id
+
+            # Create question with actual quality score
+            question = Question(
                 question_id=question_id,
-                option_text=opt.text,
-                is_correct=opt.is_correct,
-                display_order=idx,
+                lesson_id=lesson_id,
+                module_id=module_id,
+                course_id=course_id,
+                question_type="mcq",
+                difficulty="medium",
+                quality_score=quality_score,
+                question_text=mcq.question,
+                correct_answer=correct_option_id or "",
+                created_at=created_at,
+                used_in_tests=0,
+                generation_pass=generation_pass,
             )
-            options.append(option)
-            if opt.is_correct:
-                correct_option_id = option_id
 
-        # Create question
-        question = Question(
-            question_id=question_id,
-            lesson_id=lesson_id,
-            module_id=module_id,
-            course_id=course_id,
-            question_type="mcq",
-            difficulty="medium",
-            quality_score=3.0,  # Placeholder, will be LLM-rated in Phase 6
-            question_text=mcq.question,
-            correct_answer=correct_option_id or "",
-            created_at=created_at,
-            used_in_tests=0,
-            generation_pass=generation_pass,
-        )
+            questions.append(question)
+            mcq_options_map[question_id] = options
 
-        questions.append(question)
-        mcq_options_map[question_id] = options
+        elif q_type == "tf":
+            # Convert True/False question
+            tf = q_obj  # type: ignore
 
-    # Convert True/False questions
-    for tf in tf_list:
-        question_id = str(uuid.uuid4())
-
-        question = Question(
-            question_id=question_id,
-            lesson_id=lesson_id,
-            module_id=module_id,
-            course_id=course_id,
-            question_type="true_false",
-            difficulty="medium",
-            quality_score=3.0,
-            question_text=tf.statement,
-            correct_answer="true" if tf.is_true else "false",
-            created_at=created_at,
-            used_in_tests=0,
-            generation_pass=generation_pass,
-        )
-
-        questions.append(question)
-
-    # Convert Matching questions
-    for matching in matching_list:
-        question_id = str(uuid.uuid4())
-
-        # Create pairs
-        pairs: list[MatchingPair] = []
-        pair_order_data: list[dict] = []
-
-        for idx, pair in enumerate(matching.pairs):
-            pair_id = str(uuid.uuid4())
-            mp = MatchingPair(
-                pair_id=pair_id,
+            question = Question(
                 question_id=question_id,
-                left_text=pair.left,
-                right_text=pair.right,
-                display_order=idx,
+                lesson_id=lesson_id,
+                module_id=module_id,
+                course_id=course_id,
+                question_type="true_false",
+                difficulty="medium",
+                quality_score=quality_score,
+                question_text=tf.statement,
+                correct_answer="true" if tf.is_true else "false",
+                created_at=created_at,
+                used_in_tests=0,
+                generation_pass=generation_pass,
             )
-            pairs.append(mp)
-            pair_order_data.append({"left": pair.left, "right": pair.right})
 
-        # Create question with instruction as question_text
-        question_text = f"{matching.instruction}\n" + "\n".join(
-            [f"{p.left} — {p.right}" for p in matching.pairs]
-        )
+            questions.append(question)
 
-        question = Question(
-            question_id=question_id,
-            lesson_id=lesson_id,
-            module_id=module_id,
-            course_id=course_id,
-            question_type="matching",
-            difficulty="medium",
-            quality_score=3.0,
-            question_text=question_text,
-            correct_answer=json.dumps(pair_order_data, ensure_ascii=False),
-            created_at=created_at,
-            used_in_tests=0,
-            generation_pass=generation_pass,
-        )
+        elif q_type == "matching":
+            # Convert Matching question
+            matching = q_obj  # type: ignore
 
-        questions.append(question)
-        matching_pairs_map[question_id] = pairs
+            # Create pairs
+            pairs: list[MatchingPair] = []
+            pair_order_data: list[dict] = []
+
+            for pair_idx, pair in enumerate(matching.pairs):
+                pair_id = str(uuid.uuid4())
+                mp = MatchingPair(
+                    pair_id=pair_id,
+                    question_id=question_id,
+                    left_text=pair.left,
+                    right_text=pair.right,
+                    display_order=pair_idx,
+                )
+                pairs.append(mp)
+                pair_order_data.append({"left": pair.left, "right": pair.right})
+
+            # Create question with instruction as question_text
+            question_text = f"{matching.instruction}\n" + "\n".join(
+                [f"{p.left} — {p.right}" for p in matching.pairs]
+            )
+
+            question = Question(
+                question_id=question_id,
+                lesson_id=lesson_id,
+                module_id=module_id,
+                course_id=course_id,
+                question_type="matching",
+                difficulty="medium",
+                quality_score=quality_score,
+                question_text=question_text,
+                correct_answer=json.dumps(pair_order_data, ensure_ascii=False),
+                created_at=created_at,
+                used_in_tests=0,
+                generation_pass=generation_pass,
+            )
+
+            questions.append(question)
+            matching_pairs_map[question_id] = pairs
 
     return questions, mcq_options_map, matching_pairs_map
 
@@ -347,7 +387,12 @@ async def _generate_single_pass(
     language: str,
     pass_num: int,
     previous_questions_text: list[str],
-) -> tuple[list[MCQQuestion], list[TrueFalseQuestion], list[MatchingQuestion]]:
+) -> tuple[
+    list[MCQQuestion],
+    list[TrueFalseQuestion],
+    list[MatchingQuestion],
+    list[float] | None,
+]:
     """Generate questions for a single pass.
 
     Args:
@@ -358,7 +403,8 @@ async def _generate_single_pass(
         previous_questions_text: Context from previous passes.
 
     Returns:
-        Tuple of (mcq_list, tf_list, matching_list) for this pass.
+        Tuple of (mcq_list, tf_list, matching_list, quality_scores).
+        quality_scores is None for passes 1-2, list of floats for pass 3.
 
     Raises:
         LLMError: If generation fails after retries.
@@ -388,8 +434,8 @@ async def _generate_single_pass(
         logger.error("Failed to parse JSON response for pass %d: %s", pass_num, e)
         raise LLMError(f"JSON parse failed for pass {pass_num}") from e
 
-    # Parse into typed questions
-    mcq_list, tf_list, matching_list = _parse_llm_questions(data)
+    # Parse into typed questions with quality scores
+    mcq_list, tf_list, matching_list, quality_scores = _parse_llm_questions(data)
 
     logger.info(
         "Pass %d generated: %d MCQ, %d TF, %d Matching",
@@ -399,7 +445,10 @@ async def _generate_single_pass(
         len(matching_list),
     )
 
-    return mcq_list, tf_list, matching_list
+    # Return quality scores only for pass 3
+    if pass_num == 3:
+        return mcq_list, tf_list, matching_list, quality_scores
+    return mcq_list, tf_list, matching_list, None
 
 
 async def generate_lesson_questions_3pass(
@@ -447,7 +496,7 @@ async def generate_lesson_questions_3pass(
         )
 
         # Generate questions for this pass
-        mcq_list, tf_list, matching_list = await _generate_single_pass(
+        mcq_list, tf_list, matching_list, quality_scores = await _generate_single_pass(
             settings=settings,
             lesson_content=lesson_content,
             language=language,
@@ -455,7 +504,7 @@ async def generate_lesson_questions_3pass(
             previous_questions_text=previous_questions_text,
         )
 
-        # Convert to Question Bank format with metadata
+        # Convert to Question Bank format with metadata and quality scores
         questions, mcq_options_map, matching_pairs_map = (
             _convert_to_question_bank_format(
                 mcq_list=mcq_list,
@@ -465,6 +514,7 @@ async def generate_lesson_questions_3pass(
                 module_id=module_id,
                 course_id=course_id,
                 generation_pass=pass_num,
+                quality_scores=quality_scores,
             )
         )
 
