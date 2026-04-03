@@ -41,6 +41,42 @@ progress:
 
 ---
 
+### Plan 08-01: Question Bank E2E and Integration Tests (Completed 2026-04-03)
+
+**Summary:** Implemented comprehensive E2E and integration tests for Question Bank functionality covering real document processing, stratified selection algorithm, and exact-match deduplication per TEST-09 and TEST-10.
+
+**Files Created:**
+
+- `tests/e2e/test_question_bank_e2e.py` — E2E test with real document (290 lines)
+- `tests/question_bank/test_deduplication.py` — Deduplication integration tests (344 lines)
+
+**Files Modified:**
+
+- `tests/question_bank/test_selection.py` — Added required test functions with exact assertion patterns (+177/-3 lines)
+
+**Commits:**
+
+- `24638ac` — test(08-01): create E2E test for Question Bank with real document
+- `8456df9` — test(08-01): add required test function names for selection algorithm
+- `d670fb2` — test(08-01): create deduplication tests for Question Bank
+
+**Requirements Covered:** TEST-09 (complete), TEST-10 (complete), QBANK-05 (complete)
+
+**Verification:**
+
+- ✅ E2E test uses real document: Цифровой двойник и OpenEgiz.docx
+- ✅ E2E test includes health check with 30s timeout
+- ✅ E2E test asserts >= 18 questions per lesson (property-based)
+- ✅ E2E test verifies all QBANK-03 metadata fields
+- ✅ Selection tests assert exact composition: 5 MCQ + 3 TF + 2 Matching
+- ✅ Selection tests verify `len(question_ids) == len(set(question_ids))`
+- ✅ Deduplication tests verify exact text match (not semantic similarity)
+- ✅ Deduplication tests include case-sensitivity verification
+- ✅ All tests use `question_bank_db` fixture for isolation
+- ✅ 42 new tests total (1 E2E + 34 selection + 7 deduplication)
+
+---
+
 ### Plan 08-02: SCO Integration E2E Test and LMS Validation Checklist (Completed 2026-04-03)
 
 **Summary:** Created comprehensive E2E test suite for separate SCO validation and manual LMS checklist for Chamilo testing per TEST-10 and TEST-11.
@@ -306,7 +342,8 @@ None. Plan 08-02 complete. SCO Integration E2E tests and LMS validation checklis
 - ✅ Plan 06-03 Complete: Question quality scoring integration
 - ✅ Plan 07-02 Complete: Question selection algorithm with stratified sampling
 - ✅ Plan 07-03 Complete: Assessment template and packager integration
-- ✅ **CURRENT:** Plan 08-02 Complete: SCO integration E2E test and LMS checklist
+- ✅ Plan 08-01 Complete: Question Bank E2E and integration tests
+- ⏳ **CURRENT:** Plan 08-02 SCO integration E2E test and LMS checklist
 
 ## Next Actions
 
@@ -317,8 +354,8 @@ None. Plan 08-02 complete. SCO Integration E2E tests and LMS validation checklis
 5. ✅ **COMPLETED:** Plan 06-03 Quality scoring integration
 6. ✅ **COMPLETED:** Plan 07-02 Question selection algorithm
 7. ✅ **COMPLETED:** Plan 07-03 Assessment template and packager integration
-8. ✅ **COMPLETED:** Plan 08-02 SCO integration E2E test and LMS checklist
-9. ⏳ **NEXT:** Continue Phase 8 with additional testing plans if needed, or verify milestone completion
+8. ✅ **COMPLETED:** Plan 08-01 Question Bank E2E and integration tests
+9. ⏳ **NEXT:** Plan 08-02 SCO integration E2E test and LMS checklist
 
 ---
 

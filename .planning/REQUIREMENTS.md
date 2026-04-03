@@ -386,8 +386,8 @@ Verify separate SCOs load correctly in LMS.
 | QBANK-01 | Phase 5 | Pending |
 | QBANK-02 | Phase 5 | Pending |
 | QBANK-03 | Phase 5 | Pending |
-| QBANK-04 | Phase 6 | Pending |
-| QBANK-05 | Phase 6 | Pending |
+| QBANK-04 | Phase 6 | Complete |
+| QBANK-05 | Phase 6 | Complete |
 | SCO-01 | Phase 6 | Complete |
 | SCO-02 | Phase 6 | Complete |
 | SCO-03 | Phase 7 | Pending |
@@ -400,8 +400,8 @@ Verify separate SCOs load correctly in LMS.
 | PIPE-01 | Phase 5 | Pending |
 | PIPE-02 | Phase 5 | Pending |
 | PIPE-03 | Phase 6 | Pending |
-| TEST-09 | Phase 8 | Pending |
-| TEST-10 | Phase 8 | Pending |
+| TEST-09 | Phase 8 | Complete |
+| TEST-10 | Phase 8 | Complete |
 | TEST-11 | Phase 8 | Pending |
 
 **Coverage:**
