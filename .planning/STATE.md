@@ -3,21 +3,23 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: "Question Bank & Assessment SCOs"
 current_phase: 5
-status: initialized
-last_updated: "2026-04-03T00:00:00Z"
+current_plan: 1
+status: in-progress
+last_updated: "2026-04-03T07:41:00Z"
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 11
-  completed_plans: 0
+  completed_plans: 1
 ---
 
 # State: SCORM Agents — v1.3 Question Bank & Assessment SCOs
 
 **Milestone:** v1.3 Question Bank & Assessment SCOs
 **Current Phase:** 5 (Question Bank Infrastructure)
-**Last Updated:** 2026-04-03
-**Status:** Milestone initialized, ready for Phase 5 planning
+**Current Plan:** 00 (Wave 0 Test Stubs)
+**Last Updated:** 2026-04-03T07:41:00Z
+**Status:** In Progress — Plan 00 complete, ready for Plan 01
 
 ---
 
@@ -39,7 +41,7 @@ progress:
 
 | Phase | Name | Status | Started | Completed |
 |-------|------|--------|---------|-----------|
-| 5 | Question Bank Infrastructure | 📝 Planned | — | — |
+| 5 | Question Bank Infrastructure | 🔄 In Progress | 2026-04-03 | — |
 | 6 | SCO Types & Templates | 📝 Planned | — | — |
 | 7 | Manifest & Assessment Integration | 📝 Planned | — | — |
 | 8 | Testing & Validation | 📝 Planned | — | — |
@@ -54,13 +56,47 @@ None. Milestone initialized. Ready to begin Phase 5 planning.
 
 ## Completed Work
 
-None yet — fresh milestone initialization.
+### Plan 05-00: Wave 0 Test Stubs (Completed 2026-04-03)
+
+**Summary:** Created 51 test stubs across 11 files establishing Nyquist validation scaffolding.
+
+**Files Created:**
+- `tests/question_bank/__init__.py` — Package marker
+- `tests/question_bank/test_schema.py` — 7 schema validation stubs (QBANK-01)
+- `tests/question_bank/test_db.py` — 9 database operation stubs (QBANK-01)
+- `tests/question_bank/test_generation.py` — 10 generation stubs (QBANK-02)
+- `tests/question_bank/test_storage.py` — 9 storage stubs (QBANK-03)
+- `tests/pipeline/__init__.py` — Package marker
+- `tests/pipeline/test_module_graph.py` — 6 sub-graph stubs (PIPE-01)
+- `tests/pipeline/test_pipeline_integration.py` — 6 integration stubs (PIPE-01)
+- `tests/e2e/__init__.py` — Package marker
+- `tests/e2e/test_question_pipeline.py` — 4 E2E stubs (PIPE-02)
+
+**Files Modified:**
+- `tests/conftest.py` — Added question bank fixtures (+54 lines)
+
+**Commits:**
+- `3d4c8f9` — test(05-00): create question bank test stubs for schema and database
+- `eb78e7f` — test(05-00): create generation and storage test stubs
+- `b1335c6` — test(05-00): create pipeline, e2e test stubs and conftest fixtures
+
+**Requirements Covered:** QBANK-01, QBANK-02, QBANK-03, PIPE-01, PIPE-02
+
+**Verification:** 51 tests collected, 100% skipped as expected for stubs
 
 ---
 
 ## Active Work
 
-None — awaiting first plan creation.
+- ✅ Plan 05-00 Complete: Wave 0 test stubs established
+- ⏳ Plan 05-01 Ready: Question Bank database schema (next)
+
+## Next Actions
+
+1. ✅ **COMPLETED:** Plan 05-00 Wave 0 test stubs
+2. ⏳ **NEXT:** Execute Plan 05-01: Question Bank schema and database operations
+3. ⏳ Execute Plan 05-02: 3-pass question generation implementation
+4. ⏳ Execute Plan 05-03: Pipeline integration and sequencing
 
 ---
 
@@ -74,6 +110,7 @@ None — awaiting first plan creation.
 | 2026-04-03 | SQLite for Question Bank | Existing infrastructure, no new deps | 📝 Planned |
 | 2026-04-03 | mastery_score=80% | Standard corporate training threshold | 📝 Planned |
 | 2026-04-03 | Remove lesson navigation | LMS provides navigation, reduces complexity | 📝 Planned |
+| 2026-04-03 | Nyquist validation enabled | Wave 0 test stubs before implementation | ✅ Implemented |
 
 ---
 
@@ -97,14 +134,6 @@ None — awaiting first plan creation.
 | LMS compatibility with separate SCOs | High | Medium | Early testing in Chamilo, fallback to combined SCO |
 | Question bank storage bloat | Medium | Low | Pruning strategy for old variations |
 | Sequential pipeline deadlock | High | Low | Careful LangGraph state management |
-
----
-
-## Next Actions
-
-1. Create Phase 5-01 Plan: Question Bank database schema
-2. Create Phase 5-02 Plan: 3-pass question generation implementation
-3. Create Phase 5-03 Plan: Pipeline integration and sequencing
 
 ---
 
