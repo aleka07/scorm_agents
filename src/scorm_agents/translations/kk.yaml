@@ -107,3 +107,17 @@ terminology:
   incorrect: "Қате"
   score: "Ұпай"
   select_option: "Нұсқаны таңдаңыз"
+
+assessment_test:
+  start_test: "Тестті бастау"
+  submit_test: "Тестті жіберу"
+  question_x_of_y: "Сұрақ {current} / {total}"
+  question_count_info: "Барлық сұрақтар: {count}"
+  test_passed: "Тест сәтті өтілді"
+  test_failed: "Тест сәтсіз аяқталды"
+  result: "Нәтиже"
+  correct_count: "Дұрыс жауаптар: {correct} / {total}"
+  review_answers: "Жауаптарды тексеру"
+  select_option: "Нұсқаны таңдаңыз"
+  true_label: "Дұрыс"
+  false_label: "Қате"
