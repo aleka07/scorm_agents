@@ -55,7 +55,9 @@ class Settings(BaseSettings):
     small_doc_page_threshold: int = 20
     small_doc_word_threshold: int = 10000
     small_doc_chunk_tokens: int = 1000
-    small_doc_bypass_retrieval: bool = True  # Skip vector search for small docs, pass all chunks to LLM
+    small_doc_bypass_retrieval: bool = (
+        True  # Skip vector search for small docs, pass all chunks to LLM
+    )
 
     # Summarization (Map-Reduce)
     summarize_concurrency: int = 10  # parallel heading-group LLM calls
@@ -90,6 +92,11 @@ class Settings(BaseSettings):
         default=3, alias="SCORM_MAX_STRUCTURE_ITERATIONS"
     )
     structure_timeout: int = Field(default=60, alias="SCORM_STRUCTURE_TIMEOUT")
+
+    # Question Bank database path (QBANK-01)
+    question_bank_db_path: str = Field(
+        default="data/question_bank.db", alias="SCORM_QUESTION_BANK_DB_PATH"
+    )
 
 
 def get_settings() -> Settings:

@@ -265,7 +265,15 @@ async def question_bank_db(tmp_path):
         async def test_something(question_bank_db):
             await save_question(question_bank_db, question)
     """
-    pass  # Implementation in Wave 1 (05-01-03)
+    from scorm_agents.question_bank.db import init_db
+
+    db_path = tmp_path / "question_bank_test.db"
+    db = await init_db(str(db_path))
+
+    yield db
+
+    # Cleanup
+    await db.close()
 
 
 @pytest.fixture
