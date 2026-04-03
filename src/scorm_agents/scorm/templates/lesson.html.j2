@@ -112,23 +112,6 @@
 
 </div>
 
-<!-- ── Navigation Bar ──────────────────────────────────────────────────── -->
-<nav class="nav-bar">
-  {% if prev_file %}
-  <a class="nav-link" href="{{ prev_file }}">← {{ nav_previous }}</a>
-  {% else %}
-  <span class="nav-link disabled">← {{ nav_previous }}</span>
-  {% endif %}
-
-  <span class="nav-progress">Lesson {{ global_lesson_number }} of {{ total_lessons }}</span>
-
-  {% if next_file %}
-  <a class="nav-link" href="{{ next_file }}">{{ nav_next }} →</a>
-  {% else %}
-  <span class="nav-link disabled">{{ nav_next }} →</span>
-  {% endif %}
-</nav>
-
 <!-- ── Assessment Data & Grading Script ────────────────────────────────── -->
 {% if has_assessment %}
 <script>
