@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 from scorm_agents.progress import ProgressCallback, StageType, create_stage_tracker
 
@@ -15,19 +15,22 @@ from scorm_agents.assessment.schema import CourseAssessment, LessonAssessment
 from scorm_agents.scorm.manifest import generate_manifest
 from scorm_agents.writer.schema import CourseContent, LessonContent
 
+if TYPE_CHECKING:
+    import aiosqlite
+
 
 # Type alias for the HTML renderer callable
 HtmlRenderer = Callable[
     [
-        LessonContent,     # lesson_content
+        LessonContent,  # lesson_content
         LessonAssessment,  # lesson_assessment
-        int,               # lesson_index (within module, 0-based)
-        int,               # module_index (0-based)
-        str,               # course_title
-        int,               # mastery_score
-        int,               # total_lessons
-        str | None,        # prev_lesson filename (or None)
-        str | None,        # next_lesson filename (or None)
+        int,  # lesson_index (within module, 0-based)
+        int,  # module_index (0-based)
+        str,  # course_title
+        int,  # mastery_score
+        int,  # total_lessons
+        str | None,  # prev_lesson filename (or None)
+        str | None,  # next_lesson filename (or None)
     ],
     str,  # returns HTML string
 ]
@@ -36,7 +39,7 @@ HtmlRenderer = Callable[
 _STATIC_DIR = Path(__file__).parent / "static"
 
 
-def package_course(
+async def package_course(
     output_dir: Path | str,
     course_structure: CourseStructure,
     course_content: CourseContent,
@@ -44,6 +47,8 @@ def package_course(
     mastery_score: int,
     html_renderer: HtmlRenderer,
     on_progress: ProgressCallback | None = None,
+    db: "aiosqlite.Connection | None" = None,
+    language: str = "ru",
 ) -> Path:
     """Assemble a SCORM 1.2 ZIP package.
 
@@ -55,6 +60,8 @@ def package_course(
         mastery_score: Passing score (0-100).
         html_renderer: Callable that renders a lesson to HTML string.
         on_progress: Optional callback for structured progress events.
+        db: Optional database connection for test assembly from Question Bank.
+        language: Language code ('ru' or 'kk'), defaults to 'ru'.
 
     Returns:
         Path to the final ZIP file.
@@ -80,14 +87,15 @@ def package_course(
 
     assessment_flat: list[LessonAssessment] = list(course_assessment.assessments)
 
+    # Test files tracking for manifest
+    test_files: list[tuple[str, str]] = []  # (filename, title)
+
     # Work in a temp directory, then zip
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
 
         # 1. Generate imsmanifest.xml
         tracker.update("📦 Generating imsmanifest.xml")
-        manifest_xml = generate_manifest(course_structure, mastery_score)
-        (tmp / "imsmanifest.xml").write_text(manifest_xml, encoding="utf-8")
 
         # 2. Copy static assets
         shutil.copy2(_STATIC_DIR / "scorm_api.js", tmp / "scorm_api.js")
@@ -100,7 +108,11 @@ def package_course(
             next_file = lesson_files[idx + 1][2] if idx < total_lessons - 1 else None
 
             lesson_content = content_flat[idx]
-            lesson_assessment = assessment_flat[idx] if idx < len(assessment_flat) else LessonAssessment(lesson_title="")
+            lesson_assessment = (
+                assessment_flat[idx]
+                if idx < len(assessment_flat)
+                else LessonAssessment(lesson_title="")
+            )
 
             html = html_renderer(
                 lesson_content,
@@ -116,12 +128,87 @@ def package_course(
 
             (tmp / filename).write_text(html, encoding="utf-8")
 
+        # 3.5. Render module test and final test HTML files (if db provided)
+        if db:
+            from scorm_agents.config import get_settings
+            from scorm_agents.question_bank.selection import (
+                get_seed,
+                select_final_questions,
+                select_module_questions,
+            )
+            from scorm_agents.scorm.renderer import render_test
+
+            settings = get_settings()
+            seed = get_seed(settings.question_seed, course_structure.title)
+
+            # Render module tests
+            tracker.update("📝 Assembling module tests...")
+
+            for mi, module in enumerate(course_structure.modules):
+                module_id = f"module_{mi}"
+
+                # Select questions for this module
+                questions = await select_module_questions(db, module_id, seed)
+
+                if questions:  # Only create test if questions available
+                    # Render test HTML
+                    test_title = f"{module.title} Test"
+                    test_html = await render_test(
+                        questions=questions,
+                        test_title=test_title,
+                        course_title=course_structure.title,
+                        db=db,
+                        mastery_score=mastery_score,
+                        language=language,
+                        test_type="module",
+                    )
+
+                    test_filename = f"m{mi}_test.html"
+                    (tmp / test_filename).write_text(test_html, encoding="utf-8")
+                    test_files.append((test_filename, test_title))
+                else:
+                    tracker.update(f"⚠️ No questions for module {mi} test, skipping")
+
+            # Render final test
+            tracker.update("📝 Assembling final test...")
+            final_questions = await select_final_questions(db, course_structure, seed)
+
+            if final_questions:
+                final_html = await render_test(
+                    questions=final_questions,
+                    test_title="Final Test",
+                    course_title=course_structure.title,
+                    db=db,
+                    mastery_score=mastery_score,
+                    language=language,
+                    test_type="final",
+                )
+                (tmp / "final_test.html").write_text(final_html, encoding="utf-8")
+                test_files.append(("final_test.html", "Final Test"))
+
+        # Generate manifest with test flags
+        has_module_tests = len(test_files) > 0 and any(
+            f[0].startswith("m") and f[0].endswith("_test.html") for f in test_files
+        )
+        has_final_test = any(f[0] == "final_test.html" for f in test_files)
+
+        manifest_xml = generate_manifest(
+            course_structure,
+            mastery_score=mastery_score,
+            has_module_tests=has_module_tests,
+            has_final_test=has_final_test,
+        )
+        (tmp / "imsmanifest.xml").write_text(manifest_xml, encoding="utf-8")
+
         # 4. Create ZIP
         tracker.update("📦 Creating ZIP...")
-        safe_title = "".join(
-            c if c.isalnum() or c in "-_ " else "_"
-            for c in course_structure.title
-        ).strip().replace(" ", "_")
+        safe_title = (
+            "".join(
+                c if c.isalnum() or c in "-_ " else "_" for c in course_structure.title
+            )
+            .strip()
+            .replace(" ", "_")
+        )
         zip_name = f"{safe_title}.zip"
         zip_path = output_dir / zip_name
 
@@ -131,8 +218,13 @@ def package_course(
                     zf.write(file, file.name)
 
     zip_size_mb = zip_path.stat().st_size / (1024 * 1024)
+    total_scos = total_lessons + len(test_files)
     tracker.complete(
         f"Package complete — {zip_path.name} ({zip_size_mb:.2f} MB)",
-        detail={"zip_path": str(zip_path), "size_mb": zip_size_mb, "total_scos": total_lessons},
+        detail={
+            "zip_path": str(zip_path),
+            "size_mb": zip_size_mb,
+            "total_scos": total_scos,
+        },
     )
     return zip_path
