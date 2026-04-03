@@ -37,7 +37,9 @@ from scorm_agents.bot.db import (
 from scorm_agents.bot.handlers.upload import upload_router
 from scorm_agents.bot.keyboards import (
     main_menu_keyboard,
+    module_detail_keyboard,
     structure_modification_keyboard,
+    structure_modules_overview_keyboard,
     structure_review_keyboard,
 )
 from scorm_agents.bot.modification import modify_structure
@@ -621,7 +623,6 @@ async def _create_and_enqueue_job_from_state(
 
     # Enqueue
     await queue.enqueue(job.id)
-    await queue.enqueue(job.id)
     pending = await get_queued_jobs_count(db)
 
     if pending <= 1:
@@ -892,7 +893,9 @@ async def on_modification_text(
         return
 
     lang = await get_language_config(db, message.from_user.id)  # type: ignore[union-attr]
-    settings = get_bot_settings()
+    from scorm_agents.config import get_settings
+
+    settings = get_settings()
 
     # Get current state
     state_data = await state.get_data()
@@ -1013,6 +1016,199 @@ async def cb_cancel_structure(
         reply_markup=main_menu_keyboard(),
     )
 
+    await safe_callback_answer(callback)
+
+
+# ── Interactive Module View Handlers ─────────────────────────────────
+
+
+@structure_router.callback_query(
+    StructureGuidanceStates.reviewing,
+    F.data == "struct_view_modules",
+)
+async def cb_view_modules(
+    callback: types.CallbackQuery,
+    state: FSMContext,
+) -> None:
+    """Handle 'View details' button — show modules overview."""
+    db = callback.bot.__dict__.get("_dp_db")
+    if not db:
+        await safe_callback_answer(callback)
+        return
+
+    lang = await get_language_config(db, callback.from_user.id)
+
+    # Get current structure from state
+    state_data = await state.get_data()
+    structure_json = state_data.get("current_structure")
+    job_id = state_data.get("structure_job_id", 0)
+
+    if not structure_json:
+        await safe_callback_answer(callback)
+        return
+
+    from scorm_agents.architect.schema import CourseStructure
+
+    try:
+        structure = CourseStructure.from_json(structure_json)
+    except Exception:
+        await safe_callback_answer(callback)
+        return
+
+    # Build modules overview text
+    num_modules = len(structure.modules) if hasattr(structure, "modules") else 0
+    num_lessons = sum(
+        len(m.lessons) if hasattr(m, "lessons") else 0
+        for m in (structure.modules if hasattr(structure, "modules") else [])
+    )
+
+    module_word = "модулей" if lang == "ru" else "модуль"
+    lesson_word = "уроков" if lang == "ru" else "сабақ"
+
+    text = (
+        f"📋 <b>{structure.title}</b>\n\n"
+        f"📊 {num_modules} {module_word}, {num_lessons} {lesson_word}\n\n"
+        f"{'Выберите модуль для просмотра деталей:' if lang == 'ru' else 'Толық мәліметтерді көру үшін модульді таңдаңыз:'}"
+    )
+
+    kb = structure_modules_overview_keyboard(lang, structure.modules, job_id)
+
+    try:
+        await callback.message.edit_text(text, reply_markup=kb)  # type: ignore[union-attr]
+    except TelegramBadRequest:
+        await callback.message.answer(text, reply_markup=kb)  # type: ignore[union-attr]
+
+    await safe_callback_answer(callback)
+
+
+@structure_router.callback_query(
+    StructureGuidanceStates.reviewing,
+    F.data.startswith("struct_module_"),
+)
+async def cb_view_module_detail(
+    callback: types.CallbackQuery,
+    state: FSMContext,
+) -> None:
+    """Handle module button click — show detailed module info with lessons."""
+    db = callback.bot.__dict__.get("_dp_db")
+    if not db:
+        await safe_callback_answer(callback)
+        return
+
+    lang = await get_language_config(db, callback.from_user.id)
+
+    # Parse callback data: struct_module_{job_id}_{module_idx}
+    parts = callback.data.split("_") if callback.data else []
+    if len(parts) < 4:
+        await safe_callback_answer(callback)
+        return
+
+    try:
+        module_idx = int(parts[-1])  # 1-based index
+    except ValueError:
+        await safe_callback_answer(callback)
+        return
+
+    # Get structure from state
+    state_data = await state.get_data()
+    structure_json = state_data.get("current_structure")
+    job_id = state_data.get("structure_job_id", 0)
+
+    if not structure_json:
+        await safe_callback_answer(callback)
+        return
+
+    from scorm_agents.architect.schema import CourseStructure
+
+    try:
+        structure = CourseStructure.from_json(structure_json)
+    except Exception:
+        await safe_callback_answer(callback)
+        return
+
+    # Get module by index
+    if not structure.modules or module_idx < 1 or module_idx > len(structure.modules):
+        await safe_callback_answer(callback)
+        return
+
+    module = structure.modules[module_idx - 1]
+
+    # Build detailed module text
+    lesson_word = "уроков" if lang == "ru" else "сабақ"
+    text_parts = [
+        f"📚 <b>Модуль {module_idx}: {module.title}</b>",
+        "",
+        f"📊 {len(module.lessons)} {lesson_word}",
+        "",
+    ]
+
+    # Add lessons with objectives
+    if module.lessons:
+        text_parts.append("<b>{'Уроки:' if lang == 'ru' else 'Сабақтар:'}</b>")
+        for lesson_idx, lesson in enumerate(module.lessons, 1):
+            text_parts.append(f"\n{lesson_idx}. <b>{lesson.title}</b>")
+            if lesson.objectives:
+                obj_word = "Цели:" if lang == "ru" else "Мақсаттары:"
+                text_parts.append(f"   <i>{obj_word}</i>")
+                for obj in lesson.objectives:
+                    text_parts.append(f"   • {obj.text}")
+            if lesson.description:
+                text_parts.append(
+                    f"   <i>{lesson.description[:100]}{'...' if len(lesson.description) > 100 else ''}</i>"
+                )
+
+    text = "\n".join(text_parts)
+
+    # Truncate if too long for Telegram (max 4096)
+    if len(text) > 4000:
+        text = text[:3997] + "..."
+
+    kb = module_detail_keyboard(lang, job_id, module_idx)
+
+    try:
+        await callback.message.edit_text(text, reply_markup=kb)  # type: ignore[union-attr]
+    except TelegramBadRequest:
+        await callback.message.answer(text, reply_markup=kb)  # type: ignore[union-attr]
+
+    await safe_callback_answer(callback)
+
+
+@structure_router.callback_query(
+    StructureGuidanceStates.reviewing,
+    F.data == "struct_back_to_summary",
+)
+async def cb_back_to_summary(
+    callback: types.CallbackQuery,
+    state: FSMContext,
+) -> None:
+    """Handle back button from modules view — return to compact summary."""
+    db = callback.bot.__dict__.get("_dp_db")
+    if not db:
+        await safe_callback_answer(callback)
+        return
+
+    lang = await get_language_config(db, callback.from_user.id)
+
+    # Get current structure from state
+    state_data = await state.get_data()
+    structure_json = state_data.get("current_structure")
+    job_id = state_data.get("structure_job_id", 0)
+    iteration = state_data.get("structure_iteration", 0)
+
+    if not structure_json:
+        await safe_callback_answer(callback)
+        return
+
+    from scorm_agents.architect.schema import CourseStructure
+
+    try:
+        structure = CourseStructure.from_json(structure_json)
+    except Exception:
+        await safe_callback_answer(callback)
+        return
+
+    # Re-show the compact summary
+    await show_proposed_structure(callback, structure, job_id, iteration, lang)
     await safe_callback_answer(callback)
 
 

@@ -177,12 +177,13 @@ async def test_review_keyboard_layout():
     kb = structure_review_keyboard("ru", iteration=0)
 
     assert isinstance(kb, InlineKeyboardMarkup)
-    # Keyboard has approve + modify + cancel buttons (one per row)
-    assert len(kb.inline_keyboard) == 3
+    # Keyboard has approve + view_details + modify + cancel buttons (one per row)
+    assert len(kb.inline_keyboard) == 4
 
     # Check all buttons exist
     callback_data = [btn.callback_data for row in kb.inline_keyboard for btn in row]
     assert "struct_approve" in callback_data
+    assert "struct_view_modules" in callback_data
     assert "struct_modify" in callback_data
     assert "struct_cancel" in callback_data
 

@@ -35,13 +35,6 @@ Rules:
 - Cover all learning objectives
 - Do NOT cite or reference source numbers in the output
 
-Writing style:
-- Write in clear, flowing prose using complete paragraphs and sentences
-- Use standard paragraph breaks for organization
-- Reserve markdown primarily for headings (##, ###) and `inline code` or code blocks
-- Use less **bold** or *italic* formatting
-- Use bullet points or numbered lists for presenting discrete items
-- Your goal is readable, flowing text that guides the reader naturally through ideas
 """
 
 
