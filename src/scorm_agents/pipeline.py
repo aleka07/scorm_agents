@@ -290,3 +290,239 @@ async def run_pipeline(
     )
 
     return course_content, course_assessment
+
+
+# ---------------------------------------------------------------------------
+# Module-aware pipeline with Question Bank integration (05-03)
+# ---------------------------------------------------------------------------
+
+
+async def run_module_subgraph(
+    settings: Settings,
+    module: Any,  # Module from architect schema
+    module_index: int,
+    doc_ids: list[str] | None,
+    language: str,
+    course_id: str,
+) -> dict:
+    """Run module sub-graph for a single module.
+
+    Transforms PipelineState → ModuleState and invokes the module sub-graph.
+    Per D-09, D-10: Lessons process in parallel, test generation waits for all.
+
+    Args:
+        settings: Application settings with question_bank_db connection.
+        module: Module dataclass with title and lessons.
+        module_index: Index of this module in the course.
+        doc_ids: Optional document scope filter.
+        language: Language code ('ru' or 'kk').
+        course_id: Unique course identifier.
+
+    Returns:
+        Dict with module_test and lesson_results.
+    """
+    from scorm_agents.pipeline.module_graph import module_graph
+    from scorm_agents.pipeline.states import LessonInfo, ModuleState
+
+    module_tag = f"[M{module_index}:{module.title}]"
+    logger.info("%s Starting module sub-graph processing...", module_tag)
+
+    # Transform lessons to LessonInfo TypedDict
+    lessons: list[LessonInfo] = []
+    for li, lesson in enumerate(module.lessons):
+        objectives = (
+            [obj.text for obj in lesson.objectives] if lesson.objectives else []
+        )
+        lesson_info: LessonInfo = {
+            "title": lesson.title,
+            "objectives": objectives,
+            "lesson_index": li,
+            "lesson_id": f"{course_id}_m{module_index}_l{li}",
+        }
+        lessons.append(lesson_info)
+
+    # Build ModuleState
+    module_state: ModuleState = {
+        "settings": settings,
+        "module_index": module_index,
+        "module_title": module.title,
+        "lessons": lessons,
+        "doc_ids": doc_ids,
+        "language": language,
+        "course_id": course_id,
+        "lesson_results": [],
+        "question_bank_ready": False,
+        "module_test": None,
+    }
+
+    # Invoke module sub-graph
+    logger.info(
+        "%s Invoking module sub-graph with %d lessons...", module_tag, len(lessons)
+    )
+    result = await module_graph.ainvoke(module_state)
+
+    logger.info(
+        "%s Module complete: %d lessons, bank_ready=%s, test_questions=%d",
+        module_tag,
+        len(result.get("lesson_results", [])),
+        result.get("question_bank_ready"),
+        len(result.get("module_test", {}).get("questions", [])),
+    )
+
+    return {
+        "module_index": module_index,
+        "module_title": module.title,
+        "lesson_results": result.get("lesson_results", []),
+        "question_bank_ready": result.get("question_bank_ready", False),
+        "module_test": result.get("module_test"),
+    }
+
+
+async def process_course_with_modules(
+    settings: Settings,
+    structure: Any,  # CourseStructure
+    doc_ids: list[str] | None = None,
+    on_progress: ProgressCallback | None = None,
+    callbacks: list | None = None,
+    language: str = "ru",
+) -> dict:
+    """Run course generation with module-level question bank and tests.
+
+    Per PIPE-01: Sequential generation where module tests wait for all lessons.
+    Per D-09: Minimal changes to existing parallel lesson code via sub-graph pattern.
+
+    Args:
+        settings: Application settings. Must have question_bank_db set.
+        structure: CourseStructure from the Architect Agent.
+        doc_ids: Optional document scope filter.
+        on_progress: Optional callback for structured progress events.
+        callbacks: Optional LangChain callbacks (not used in parallel nodes).
+        language: Language code ('ru' or 'kk') for localization.
+
+    Returns:
+        Dict with:
+        - course_content: Assembled CourseContent
+        - module_tests: List of module test results
+        - total_lessons: Total lesson count
+        - total_questions: Total questions stored in Question Bank
+    """
+    tracker = create_stage_tracker(StageType.CONTENT_GENERATION, on_progress)
+    total_lessons = sum(len(m.lessons) for m in structure.modules)
+    total_modules = len(structure.modules)
+
+    tracker.start(
+        f"🚀 Starting module-aware generation for {total_modules} modules, "
+        f"{total_lessons} lessons..."
+    )
+
+    # Generate course_id for this run
+    import uuid
+
+    course_id = f"course_{uuid.uuid4().hex[:8]}"
+    logger.info("Course ID: %s (%d modules)", course_id, total_modules)
+
+    # Process each module sequentially
+    # Note: Modules could also be parallel, but sequential is simpler for now
+    all_lesson_results: list[dict] = []
+    all_module_tests: list[dict] = []
+
+    for mi, module in enumerate(structure.modules):
+        tracker.update(
+            f"Processing module {mi + 1}/{total_modules}: {module.title}",
+            detail={"module_index": mi, "module_title": module.title},
+        )
+
+        # Run module sub-graph (parallel lessons → sequential test)
+        module_result = await run_module_subgraph(
+            settings=settings,
+            module=module,
+            module_index=mi,
+            doc_ids=doc_ids,
+            language=language,
+            course_id=course_id,
+        )
+
+        all_lesson_results.extend(module_result.get("lesson_results", []))
+        if module_result.get("module_test"):
+            all_module_tests.append(module_result["module_test"])
+
+    # Assemble course content from lesson results
+    # Group by module
+    module_map: dict[int, list[dict]] = {}
+    for result in all_lesson_results:
+        mi = result["module_index"]
+        if mi not in module_map:
+            module_map[mi] = []
+        module_map[mi].append(result)
+
+    # Sort within each module
+    for mi in module_map:
+        module_map[mi].sort(key=lambda r: r["lesson_index"])
+
+    # Build CourseContent
+    modules = []
+    for mi, module in enumerate(structure.modules):
+        lesson_results = module_map.get(mi, [])
+        lesson_contents = [
+            LessonContent.from_dict(r["content"])
+            for r in lesson_results
+            if "content" in r
+        ]
+        modules.append(ModuleContent(title=module.title, lessons=lesson_contents))
+
+    course_content = CourseContent(
+        title=structure.title,
+        description=structure.description,
+        modules=modules,
+    )
+
+    # Query total questions from Question Bank
+    total_stored_questions = 0
+    db = getattr(settings, "question_bank_db", None)
+    if db:
+        try:
+            import aiosqlite
+
+            cursor = await db.execute(
+                "SELECT COUNT(*) FROM questions WHERE course_id = ?",
+                (course_id,),
+            )
+            row = await cursor.fetchone()
+            total_stored_questions = row[0] if row else 0
+        except Exception as e:
+            logger.warning("Failed to query Question Bank count: %s", e)
+
+    # Build legacy CourseAssessment for backward compatibility
+    # Note: Individual lesson assessments now come from Question Bank
+    assessments = []
+    for r in all_lesson_results:
+        # Create minimal assessment (full questions are in Question Bank)
+        assessments.append(
+            LessonAssessment(
+                lesson_title=r.get("lesson_id", "Unknown"),
+                mcq=[],
+                true_false=[],
+                matching=[],
+            )
+        )
+    course_assessment = CourseAssessment(assessments=assessments)
+
+    tracker.complete(
+        f"Course complete — {total_lessons} lessons, {total_stored_questions} questions stored, "
+        f"{len(all_module_tests)} module tests",
+        detail={
+            "total_lessons": total_lessons,
+            "total_modules": total_modules,
+            "total_stored_questions": total_stored_questions,
+            "module_tests": len(all_module_tests),
+        },
+    )
+
+    return {
+        "course_content": course_content,
+        "course_assessment": course_assessment,
+        "module_tests": all_module_tests,
+        "course_id": course_id,
+        "total_lessons": total_lessons,
+        "total_stored_questions": total_stored_questions,
+    }

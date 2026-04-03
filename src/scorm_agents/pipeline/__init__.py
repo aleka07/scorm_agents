@@ -1,12 +1,16 @@
 """Pipeline package — LangGraph orchestration with module sub-graph support.
 
 This package provides the pipeline infrastructure for course generation:
-- pipeline.py: Main entry points and legacy graph (backward compatible)
+- pipeline.py (parent module): Main entry points and legacy graph (backward compatible)
 - states.py: Extended state types with Question Bank tracking
 - module_graph.py: Module-level sub-graph for parallel lessons → sequential tests
 
 Per D-09: Module as sub-graph pattern enables sequential coordination without
 breaking existing parallel lesson processing.
+
+Usage:
+    from scorm_agents.pipeline import ModuleState, module_graph
+    from scorm_agents.pipeline import process_course_with_modules  # From parent module
 """
 
 from __future__ import annotations

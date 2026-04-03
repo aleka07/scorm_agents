@@ -350,7 +350,38 @@ def simple_course_structure():
 
     Returns: CourseStructure with minimal test data
     """
-    pass  # Implementation in Wave 3 (05-03-03)
+    from scorm_agents.architect.schema import (
+        CourseStructure,
+        LearningObjective,
+        Lesson,
+        Module,
+    )
+
+    return CourseStructure(
+        title="Simple Test Course",
+        description="A simple course for testing pipeline",
+        modules=[
+            Module(
+                title="Module 1: Basics",
+                lessons=[
+                    Lesson(
+                        title="Lesson 1: Introduction",
+                        objectives=[
+                            LearningObjective(text="Understand basic concepts"),
+                            LearningObjective(text="Identify key components"),
+                        ],
+                    ),
+                    Lesson(
+                        title="Lesson 2: Fundamentals",
+                        objectives=[
+                            LearningObjective(text="Apply fundamental principles"),
+                            LearningObjective(text="Analyze simple scenarios"),
+                        ],
+                    ),
+                ],
+            )
+        ],
+    )
 
 
 @pytest.fixture
@@ -360,4 +391,50 @@ def multi_module_course():
 
     Returns: CourseStructure with multiple modules
     """
-    pass  # Implementation in Wave 3 (05-03-03)
+    from scorm_agents.architect.schema import (
+        CourseStructure,
+        LearningObjective,
+        Lesson,
+        Module,
+    )
+
+    return CourseStructure(
+        title="Multi-Module Test Course",
+        description="A course with multiple modules for testing",
+        modules=[
+            Module(
+                title="Module 1: Foundation",
+                lessons=[
+                    Lesson(
+                        title="Lesson 1.1: Basic Concepts",
+                        objectives=[
+                            LearningObjective(text="Define key terms"),
+                        ],
+                    ),
+                    Lesson(
+                        title="Lesson 1.2: Core Principles",
+                        objectives=[
+                            LearningObjective(text="Explain core principles"),
+                        ],
+                    ),
+                ],
+            ),
+            Module(
+                title="Module 2: Advanced",
+                lessons=[
+                    Lesson(
+                        title="Lesson 2.1: Advanced Techniques",
+                        objectives=[
+                            LearningObjective(text="Apply advanced methods"),
+                        ],
+                    ),
+                    Lesson(
+                        title="Lesson 2.2: Expert Topics",
+                        objectives=[
+                            LearningObjective(text="Evaluate complex scenarios"),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
