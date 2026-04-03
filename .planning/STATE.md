@@ -3,23 +3,23 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: "Question Bank & Assessment SCOs"
 current_phase: 5
-current_plan: 2
+current_plan: 3
 status: in-progress
-last_updated: "2026-04-03T12:00:00Z"
+last_updated: "2026-04-03T13:45:00Z"
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 11
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # State: SCORM Agents — v1.3 Question Bank & Assessment SCOs
 
 **Milestone:** v1.3 Question Bank & Assessment SCOs
 **Current Phase:** 5 (Question Bank Infrastructure)
-**Current Plan:** 02 (3-Pass Question Generation — Wave 2)
-**Last Updated:** 2026-04-03T12:00:00Z
-**Status:** In Progress — Plan 01 complete, ready for Plan 02
+**Current Plan:** 03 (Pipeline Integration)
+**Last Updated:** 2026-04-03T13:45:00Z
+**Status:** In Progress — Plan 02 complete, ready for Plan 03 (Pipeline Integration)
 
 ---
 
@@ -28,9 +28,9 @@ progress:
 **Goal:** Implement Question Bank with 3-pass question generation, separate Assessment SCOs (LessonSCO, ModuleTestSCO, FinalTestSCO), and updated SCORM 1.2 packaging.
 
 **Key Deliverables:**
-1. ✅ SQLite Question Bank with 3-pass generation storage — Phase 5 Wave 1 complete
-2. ⏳ 3-pass question generation implementation — Phase 5 Wave 2 next
-3. ⏳ Batch storage operations with metadata
+1. ✅ SQLite Question Bank with 3-pass generation storage — Phase 5 Wave 1 & 2 complete
+2. ✅ 3-pass question generation with context accumulation — Phase 5 Wave 2 complete
+3. ✅ Batch storage operations with metadata — Phase 5 Wave 2 complete
 4. ⏳ Separate SCO types: content-only lessons, module tests, final test
 5. ⏳ mastery_score=80% for all assessments
 6. ⏳ Random question selection from bank
@@ -52,39 +52,41 @@ progress:
 
 ## Current Blockers
 
-None. Plan 05-01 complete. Ready to begin Plan 05-02 (3-pass generation).
+None. Plan 05-02 complete. Ready to begin Plan 05-03 (Pipeline Integration).
 
 ---
 
 ## Completed Work
 
-### Plan 05-00: Wave 0 Test Stubs (Completed 2026-04-03)
+### Plan 05-02: 3-Pass Question Generation & Storage (Completed 2026-04-03)
 
-**Summary:** Created 51 test stubs across 11 files establishing Nyquist validation scaffolding.
+**Summary:** Implemented 3-pass iterative question generation with context accumulation and batch storage per QBANK-02, QBANK-03.
 
 **Files Created:**
-- `tests/question_bank/__init__.py` — Package marker
-- `tests/question_bank/test_schema.py` — 7 schema validation stubs (QBANK-01)
-- `tests/question_bank/test_db.py` — 9 database operation stubs (QBANK-01)
-- `tests/question_bank/test_generation.py` — 10 generation stubs (QBANK-02)
-- `tests/question_bank/test_storage.py` — 9 storage stubs (QBANK-03)
-- `tests/pipeline/__init__.py` — Package marker
-- `tests/pipeline/test_module_graph.py` — 6 sub-graph stubs (PIPE-01)
-- `tests/pipeline/test_pipeline_integration.py` — 6 integration stubs (PIPE-01)
-- `tests/e2e/__init__.py` — Package marker
-- `tests/e2e/test_question_pipeline.py` — 4 E2E stubs (PIPE-02)
+- `src/scorm_agents/assessment/generator.py` — 3-pass iterative generator (490 lines)
+- `src/scorm_agents/question_bank/storage.py` — Batch storage with metadata (318 lines)
+- `src/scorm_agents/pipeline/states.py` — Extended pipeline states (62 lines)
 
 **Files Modified:**
-- `tests/conftest.py` — Added question bank fixtures (+54 lines)
+- `tests/conftest.py` — Added `sample_lesson_content` fixture
+- `tests/question_bank/test_generation.py` — Enabled 12 generation tests
+- `tests/question_bank/test_storage.py` — Enabled 10 storage tests
 
 **Commits:**
-- `3d4c8f9` — test(05-00): create question bank test stubs for schema and database
-- `eb78e7f` — test(05-00): create generation and storage test stubs
-- `b1335c6` — test(05-00): create pipeline, e2e test stubs and conftest fixtures
+- `b123441` — feat(05-02): implement 3-pass iterative question generation with context accumulation
+- `5eaadae` — feat(05-02): implement batch question storage with metadata per QBANK-03
+- `632c759` — feat(05-02): add extended pipeline states with generation tracking
+- `ec36bb2` — test(05-02): enable and implement 22 question bank tests
 
-**Requirements Covered:** QBANK-01, QBANK-02, QBANK-03, PIPE-01, PIPE-02
+**Requirements Covered:** QBANK-02 (complete), QBANK-03 (complete)
 
-**Verification:** 51 tests collected, 100% skipped as expected for stubs
+**Verification:**
+- ✅ 22 tests pass (pytest tests/question_bank/test_generation.py tests/question_bank/test_storage.py)
+- ✅ 3-pass generator produces 18-30 questions per lesson (9-15 MCQ, 6-9 TF, 3-6 Matching)
+- ✅ Context accumulation verified: prompts include previous question excerpts
+- ✅ All QBANK-03 metadata fields populated (lesson_id, module_id, difficulty, quality_score, generation_pass)
+- ✅ Storage normalized: Options in mcq_options table, pairs in matching_pairs table
+- ✅ No exact duplicates in final question set
 
 ### Plan 05-01: Wave 1 Database Infrastructure (Completed 2026-04-03)
 
@@ -124,15 +126,15 @@ None. Plan 05-01 complete. Ready to begin Plan 05-02 (3-pass generation).
 
 - ✅ Plan 05-00 Complete: Wave 0 test stubs established
 - ✅ Plan 05-01 Complete: Question Bank database infrastructure
-- ⏳ **NEXT:** Plan 05-02: 3-pass question generation implementation
-- ⏳ Plan 05-03: Pipeline integration and sequencing
+- ✅ Plan 05-02 Complete: 3-pass question generation & batch storage
+- ⏳ **NEXT:** Plan 05-03: Pipeline integration and sequencing
 
 ## Next Actions
 
 1. ✅ **COMPLETED:** Plan 05-00 Wave 0 test stubs
 2. ✅ **COMPLETED:** Plan 05-01 Database infrastructure
-3. ⏳ **NEXT:** Execute Plan 05-02: 3-pass question generation
-4. ⏳ Execute Plan 05-03: Pipeline integration
+3. ✅ **COMPLETED:** Plan 05-02 3-pass question generation
+4. ⏳ **NEXT:** Execute Plan 05-03: Pipeline integration and sequencing
 
 ---
 
@@ -140,6 +142,9 @@ None. Plan 05-01 complete. Ready to begin Plan 05-02 (3-pass generation).
 
 | Date | Decision | Rationale | Status |
 |------|----------|-----------|--------|
+| 2026-04-03 | Iterative 3-pass (not parallel) | Context accumulation requires sequential generation per D-06 | ✅ Implemented (05-02) |
+| 2026-04-03 | Exact deduplication only | Semantic similarity deferred to Phase 7 (0.85 threshold) | ✅ Implemented (05-02) |
+| 2026-04-03 | Quality score placeholder (3.0) | LLM-rated scoring in Phase 6 per PIPE-03 | ✅ Implemented (05-02) |
 | 2026-04-03 | Initialize v1.3 milestone | User request for Question Bank and separate SCOs | 📝 Planned |
 | 2026-04-03 | Separate SCOs for assessments | Enables independent LMS tracking, SCORM best practice | 📝 Planned |
 | 2026-04-03 | 3-pass question generation | Ensures coverage and variety | 📝 Planned |
