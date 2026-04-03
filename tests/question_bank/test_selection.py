@@ -166,9 +166,9 @@ def test_stratified_composition_exact_counts():
     for q in result:
         type_counts[q.question_type] = type_counts.get(q.question_type, 0) + 1
 
-    assert type_counts.get("mcq", 0) == 5
-    assert type_counts.get("true_false", 0) == 3
-    assert type_counts.get("matching", 0) == 2
+    assert type_counts["mcq"] == 5
+    assert type_counts["true_false"] == 3
+    assert type_counts["matching"] == 2
 
 
 def test_stratified_composition_reproducibility():
@@ -612,3 +612,177 @@ def test_deduplication_preserves_first_occurrence_across_types():
     assert len(result) == 2
     assert result[0].question_id == "q1"
     assert result[1].question_id == "q3"
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Test 11: Required test function names per 08-01 acceptance criteria
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+@pytest.mark.asyncio
+async def test_stratified_selection_produces_correct_composition(
+    question_bank_db,
+) -> None:
+    """
+    Test that stratified selection produces exact question type counts.
+
+    Per D-09: Module tests require 5 MCQ + 3 True/False + 2 Matching = 10 total.
+
+    Args:
+        question_bank_db: Fixture providing temporary SQLite database.
+    """
+    from scorm_agents.question_bank.db import save_question, get_questions_by_module
+
+    # Pre-populate database with known question distribution
+    # 15 MCQ questions
+    for i in range(15):
+        lesson_id = f"L{(i // 3) + 1}"
+        q = make_question(
+            question_id=f"mcq_{i}",
+            question_text=f"MCQ question {i}?",
+            question_type="mcq",
+            lesson_id=lesson_id,
+            module_id="M1",
+        )
+        await save_question(question_bank_db, q)
+
+    # 9 True/False questions
+    for i in range(9):
+        lesson_id = f"L{(i // 2) + 1}"
+        q = make_question(
+            question_id=f"tf_{i}",
+            question_text=f"TF statement {i}?",
+            question_type="true_false",
+            lesson_id=lesson_id,
+            module_id="M1",
+        )
+        await save_question(question_bank_db, q)
+
+    # 6 Matching questions
+    for i in range(6):
+        lesson_id = f"L{(i // 1) + 1}"
+        q = make_question(
+            question_id=f"match_{i}",
+            question_text=f"Match question {i}?",
+            question_type="matching",
+            lesson_id=lesson_id,
+            module_id="M1",
+        )
+        await save_question(question_bank_db, q)
+
+    # Retrieve all questions
+    all_questions = await get_questions_by_module(question_bank_db, "M1")
+
+    # Target composition for module test
+    target = {"mcq": 5, "true_false": 3, "matching": 2}
+    selected = stratified_select(all_questions, target, seed=12345)
+
+    # Count by type
+    type_counts = {}
+    for q in selected:
+        type_counts[q.question_type] = type_counts.get(q.question_type, 0) + 1
+
+    # Verify exact counts per acceptance criteria
+    assert type_counts["mcq"] == 5, f"Expected 5 MCQ, got {type_counts['mcq']}"
+    assert type_counts["true_false"] == 3, (
+        f"Expected 3 TF, got {type_counts['true_false']}"
+    )
+    assert type_counts["matching"] == 2, (
+        f"Expected 2 Matching, got {type_counts['matching']}"
+    )
+
+
+@pytest.mark.asyncio
+async def test_selection_no_duplicate_questions(
+    question_bank_db,
+) -> None:
+    """
+    Test that selection never returns duplicate questions.
+
+    Runs selection and verifies no duplicate question_ids in result.
+
+    Args:
+        question_bank_db: Fixture providing temporary SQLite database.
+    """
+    from scorm_agents.question_bank.db import save_question, get_questions_by_module
+
+    # Add 20 questions to bank
+    for i in range(20):
+        qtype = ["mcq", "true_false", "matching"][i % 3]
+        q = make_question(
+            question_id=f"q_{i}",
+            question_text=f"Question {i}?",
+            question_type=qtype,
+            lesson_id="L1",
+            module_id="M1",
+        )
+        await save_question(question_bank_db, q)
+
+    # Retrieve all questions
+    all_questions = await get_questions_by_module(question_bank_db, "M1")
+
+    # Select 10 questions
+    selected = stratified_select(
+        all_questions,
+        {"mcq": 4, "true_false": 3, "matching": 3},
+        seed=12345,
+    )
+
+    # Extract question IDs and verify no duplicates
+    question_ids = [q.question_id for q in selected]
+    assert len(question_ids) == len(set(question_ids)), (
+        f"Duplicate question_ids found: {len(question_ids)} total, "
+        f"{len(set(question_ids))} unique"
+    )
+
+
+@pytest.mark.asyncio
+async def test_selection_handles_insufficient_questions(
+    question_bank_db,
+) -> None:
+    """
+    Test graceful handling when question bank has insufficient questions.
+
+    Args:
+        question_bank_db: Fixture providing temporary SQLite database.
+    """
+    from scorm_agents.question_bank.db import save_question, get_questions_by_module
+
+    # Add only 3 MCQ questions
+    for i in range(3):
+        q = make_question(
+            question_id=f"mcq_{i}",
+            question_text=f"MCQ question {i}?",
+            question_type="mcq",
+            lesson_id="L1",
+            module_id="M1",
+        )
+        await save_question(question_bank_db, q)
+
+    # Add other types
+    for i in range(10):
+        q = make_question(
+            question_id=f"tf_{i}",
+            question_text=f"TF statement {i}?",
+            question_type="true_false",
+            lesson_id="L1",
+            module_id="M1",
+        )
+        await save_question(question_bank_db, q)
+
+    # Retrieve all questions
+    all_questions = await get_questions_by_module(question_bank_db, "M1")
+
+    # Try to select 5 MCQ when only 3 available
+    selected = stratified_select(
+        all_questions,
+        {"mcq": 5, "true_false": 5},
+        seed=12345,
+    )
+
+    # Should return questions without crashing
+    assert len(selected) > 0, "Selection should return at least some questions"
+
+    # Should not exceed available MCQ count
+    mcq_count = sum(1 for q in selected if q.question_type == "mcq")
+    assert mcq_count <= 3, f"Should not exceed available MCQ count (3), got {mcq_count}"
