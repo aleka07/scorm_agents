@@ -3,22 +3,22 @@ gsd_state_version: 1.0
 milestone: v1.3
 milestone_name: Question Bank & Assessment SCOs
 current_phase: 07
-current_plan: 1
+current_plan: 02
 status: executing
-last_updated: "2026-04-03T09:32:28.572Z"
+last_updated: "2026-04-03T14:55:00Z"
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 12
-  completed_plans: 8
+  completed_plans: 10
 ---
 
 # State: SCORM Agents — v1.3 Question Bank & Assessment SCOs
 
 **Milestone:** v1.3 Question Bank & Assessment SCOs
 **Current Phase:** 07
-**Current Plan:** 1
-**Last Updated:** 2026-04-03T14:00:00Z
+**Current Plan:** 02 (Completed)
+**Last Updated:** 2026-04-03T14:55:00Z
 **Status:** Executing Phase 07
 
 ---
@@ -32,11 +32,12 @@ progress:
 1. ✅ SQLite Question Bank with 3-pass generation storage — Phase 5 Wave 1 & 2 complete
 2. ✅ 3-pass question generation with context accumulation — Phase 5 Wave 2 complete
 3. ✅ Batch storage operations with metadata — Phase 5 Wave 2 complete
-4. ⏳ Separate SCO types: content-only lessons, module tests, final test
-5. ⏳ mastery_score=80% for all assessments
-6. ⏳ Random question selection from bank
-7. ⏳ Updated manifest structure with SCO hierarchy
-8. ✅ Navigation removal from lesson templates (06-01)
+4. ✅ Random question selection from bank (stratified sampling) — Phase 7 complete
+5. ✅ Deduplication logic for test generation (exact-match) — Phase 7 complete
+6. ⏳ Separate SCO types: content-only lessons, module tests, final test
+7. ⏳ mastery_score=80% for all assessments
+8. ⏳ Updated manifest structure with SCO hierarchy
+9. ✅ Navigation removal from lesson templates (06-01)
 
 ---
 
@@ -53,11 +54,45 @@ progress:
 
 ## Current Blockers
 
-None. Plan 06-03 complete. Ready for Plan 06-02 (Test Template) or Phase 7 (Manifest & Assessment Integration).
+None. Plan 07-02 complete. Question selection algorithm ready for integration with test generation pipeline. Ready for Plan 06-02 (Test Template) or continuation of Phase 7 (Manifest & Assessment Integration).
 
 ---
 
 ## Completed Work
+
+### Plan 07-02: Question Selection Algorithm (Completed 2026-04-03)
+
+**Summary:** Implemented random question selection with stratified sampling and exact-match deduplication per QBANK-04 and QBANK-05. Supports configurable random seeds for reproducibility and proportional distribution for final test quotas.
+
+**Files Created:**
+
+- `src/scorm_agents/question_bank/selection.py` — Stratified sampling, deduplication, seed management (497 lines)
+- `tests/question_bank/test_selection.py` — Comprehensive test suite (614 lines, 31 tests)
+
+**Files Modified:**
+
+- `src/scorm_agents/question_bank/__init__.py` — Added 6 selection function exports
+
+**Commits:**
+
+- `244a602` — feat(07-02): implement question selection algorithm with stratified sampling and deduplication
+- `439ce70` — test(07-02): add comprehensive tests for selection algorithm
+- `0c1d33a` — feat(07-02): export selection functions from question_bank package
+
+**Requirements Covered:** QBANK-04 (complete), QBANK-05 (complete), D-09 (complete), D-10 (complete), D-12 (complete), D-13 (complete), D-14 (complete), D-05 (complete), D-06 (complete), D-07 (complete)
+
+**Verification:**
+
+- ✅ 31 selection tests pass (pytest tests/question_bank/test_selection.py)
+- ✅ stratified_select() produces exact type counts per target composition
+- ✅ stratified_select() rebalances when types have insufficient questions
+- ✅ deduplicate_exact() removes questions with identical normalized text
+- ✅ get_seed("auto") returns deterministic integer based on course_id hash
+- ✅ get_seed("random") returns None for true randomness
+- ✅ get_seed("12345") returns parsed integer
+- ✅ calculate_final_test_quotas() distributes 20 questions proportionally by lesson count
+- ✅ select_module_questions() and select_final_questions() async functions work with database
+- ✅ All 6 selection functions exported from scorm_agents.question_bank
 
 ### Plan 06-03: Question Quality Scoring Integration (Completed 2026-04-03)
 
@@ -194,6 +229,7 @@ None. Plan 06-03 complete. Ready for Plan 06-02 (Test Template) or Phase 7 (Mani
 - ✅ Plan 05-02 Complete: 3-pass question generation & batch storage
 - ✅ Plan 06-01 Complete: Navigation removal from lesson templates
 - ✅ Plan 06-03 Complete: Question quality scoring integration
+- ✅ Plan 07-02 Complete: Question selection algorithm with stratified sampling
 - ⏳ **NEXT:** Plan 06-02: Test template creation (ModuleTestSCO)
 
 ## Next Actions
@@ -203,7 +239,8 @@ None. Plan 06-03 complete. Ready for Plan 06-02 (Test Template) or Phase 7 (Mani
 3. ✅ **COMPLETED:** Plan 05-02 3-pass question generation
 4. ✅ **COMPLETED:** Plan 06-01 Navigation removal from lessons
 5. ✅ **COMPLETED:** Plan 06-03 Quality scoring integration
-6. ⏳ **NEXT:** Execute Plan 06-02: Test template creation
+6. ✅ **COMPLETED:** Plan 07-02 Question selection algorithm
+7. ⏳ **NEXT:** Execute Plan 06-02: Test template creation
 
 ---
 
@@ -211,8 +248,11 @@ None. Plan 06-03 complete. Ready for Plan 06-02 (Test Template) or Phase 7 (Mani
 
 | Date | Decision | Rationale | Status |
 |------|----------|-----------|--------|
+| 2026-04-03 | Exact deduplication by normalized text | Strip whitespace and lowercase per D-14, O(1) set lookup | ✅ Implemented (07-02) |
+| 2026-04-03 | Two-pass rebalancing algorithm | First pass selects quotas, second pass redistributes deficits from surpluses per D-10 | ✅ Implemented (07-02) |
+| 2026-04-03 | Three seed configuration modes | "auto" (course hash), "random" (None), or fixed integer per D-12, D-13 | ✅ Implemented (07-02) |
+| 2026-04-03 | Proportional final test quotas | quota_per_module = (lessons_in_module / total_lessons) × total_questions per D-05, D-06, D-07 | ✅ Implemented (07-02) |
 | 2026-04-03 | Iterative 3-pass (not parallel) | Context accumulation requires sequential generation per D-06 | ✅ Implemented (05-02) |
-| 2026-04-03 | Exact deduplication only | Semantic similarity deferred to Phase 7 (0.85 threshold) | ✅ Implemented (05-02) |
 | 2026-04-03 | Quality score placeholder (3.0) | LLM-rated scoring in Phase 6 per PIPE-03 | ✅ Implemented (05-02) |
 | 2026-04-03 | Initialize v1.3 milestone | User request for Question Bank and separate SCOs | 📝 Planned |
 | 2026-04-03 | Separate SCOs for assessments | Enables independent LMS tracking, SCORM best practice | 📝 Planned |
@@ -230,9 +270,16 @@ None. Plan 06-03 complete. Ready for Plan 06-02 (Test Template) or Phase 7 (Mani
 | Question | Context | Priority |
 |----------|---------|----------|
 | Parallel vs sequential trade-offs? | Module tests need lessons complete first | High — Phase 5 |
-| Deduplication strategy? | Semantic similarity vs exact match | Medium — Phase 7 |
 | Question quality scoring? | Filter questions or just store scores? | Low — Phase 6 |
 | RAG vs full-content for questions? | Context source for generation | Medium — Phase 5 |
+
+---
+
+## Resolved Questions
+
+| Question | Resolution | Date |
+|----------|-----------|------|
+| Deduplication strategy | Exact-match deduplication with normalized text per D-14. Semantic similarity (0.85 threshold) deferred to future phase if needed. | 2026-04-03 |
 
 ---
 

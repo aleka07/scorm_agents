@@ -28,10 +28,10 @@
 
 | Phase | Name | Plans | Status | Requirements |
 |-------|------|-------|--------|--------------|
-| 5 | Question Bank Infrastructure | 3 | 📝 Planned | QBANK-01, QBANK-02, QBANK-03, PIPE-01, PIPE-02 |
-| 6 | SCO Types & Templates | 3/3 | Complete   | 2026-04-03 |
-| 7 | Manifest & Assessment Integration | 3 | 📋 Planned | SCO-03, SCO-04, SCO-05, TMPL-02, QBANK-04, QBANK-05 |
-| 8 | Testing & Validation | 2 | 📝 Planned | TEST-09, TEST-10, TEST-11 |
+| 5 | Question Bank Infrastructure | 3/3 | ✅ Complete | QBANK-01, QBANK-02, QBANK-03, PIPE-01, PIPE-02 |
+| 6 | SCO Types & Templates | 1/3 | 🚧 In Progress | SCO-01, SCO-02, SCO-06, TMPL-01, TMPL-03, PIPE-03 |
+| 7 | Manifest & Assessment Integration | 1/3 | 🚧 In Progress | SCO-03, SCO-04, SCO-05, TMPL-02, QBANK-04, QBANK-05 |
+| 8 | Testing & Validation | 0/2 | 📝 Planned | TEST-09, TEST-10, TEST-11 |
 
 ---
 
@@ -42,14 +42,14 @@
 **Requirements:** QBANK-01, QBANK-02, QBANK-03, PIPE-01, PIPE-02
 **Estimated Plans:** 3 plans in 2 waves
 
-**Planned Plans:**
-- **5-01-PLAN.md** — Database schema and migration: Question Bank table, indexes, brownfield migration (QBANK-01)
-- **5-02-PLAN.md** — 3-pass question generation: Multi-pass generation agent, variation strategy, storage (QBANK-02, QBANK-03)
+**Completed Plans:**
+- ✅ **5-01-PLAN.md** — Database schema and migration: Question Bank table, indexes, brownfield migration (QBANK-01) — COMPLETE 2026-04-03
+- ✅ **5-02-PLAN.md** — 3-pass question generation: Multi-pass generation agent, variation strategy, storage (QBANK-02, QBANK-03) — COMPLETE 2026-04-03
 - **5-03-PLAN.md** — Pipeline integration: Sequential module test generation, lesson completion tracking, no mocks (PIPE-01, PIPE-02)
 
 **Success Criteria:**
-1. Question Bank schema deployed and migrated
-2. 3-pass generation produces varied questions
+1. ✅ Question Bank schema deployed and migrated
+2. ✅ 3-pass generation produces varied questions
 3. Module tests wait for lesson completion
 4. All generation uses real LLM calls
 
@@ -80,13 +80,13 @@
 
 **Planned Plans:**
 - **7-01-PLAN.md** — Manifest structure: Separate SCO items, hierarchy, prerequisites (SCO-04, SCO-05)
-- **7-02-PLAN.md** — Question selection and deduplication: Random selection algorithm, deduplication logic, test assembly (QBANK-04, QBANK-05)
+- ✅ **7-02-PLAN.md** — Question selection and deduplication: Random selection algorithm, deduplication logic, test assembly (QBANK-04, QBANK-05) — COMPLETE 2026-04-03
 - **7-03-PLAN.md** — FinalTestSCO and packaging: Comprehensive final test, full package assembly, end-to-end integration (SCO-03)
 
 **Success Criteria:**
 1. Manifest has proper SCO hierarchy
-2. Random selection produces valid test compositions
-3. Deduplication prevents question repetition
+2. ✅ Random selection produces valid test compositions (31 tests passing)
+3. ✅ Deduplication prevents question repetition (exact-match per D-14)
 4. Final test draws from all modules
 
 ---
@@ -146,10 +146,15 @@ Week 3: Phase 7 (Manifest & Integration) + Phase 8 (Testing)
 | Question | Current Thinking | Decision Needed By |
 |----------|------------------|-------------------|
 | Parallel vs sequential trade-offs? | Module tests sequential after lessons | Phase 5 planning |
-| Deduplication strategy? | Semantic similarity 0.85 threshold | Phase 7 planning |
 | Question quality filtering? | Store scores, don't filter initially | Phase 6 planning |
 | RAG vs full-content context? | Hybrid: RAG default, full-content for small docs | Phase 5 planning |
 
+**Resolved Questions:**
+
+| Question | Resolution | Date |
+|----------|-----------|------|
+| Deduplication strategy? | Exact-match deduplication with normalized text (strip + lowercase). Semantic similarity (0.85 threshold) deferred to future if needed. | 2026-04-03 |
+
 ---
 
-*Last updated: 2026-04-03 — v1.3 milestone initialization*
+*Last updated: 2026-04-03 — Plan 07-02 complete (Question selection algorithm)*
