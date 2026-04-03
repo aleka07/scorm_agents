@@ -1,16 +1,16 @@
 ---
 gsd_state_version: 1.0
 milestone: v1.3
-milestone_name: "Question Bank & Assessment SCOs"
-current_phase: 5
-current_plan: 3
-status: in-progress
-last_updated: "2026-04-03T13:45:00Z"
+milestone_name: Question Bank & Assessment SCOs
+current_phase: 5 (Question Bank Infrastructure)
+current_plan: 03 (Pipeline Integration)
+status: executing
+last_updated: "2026-04-03T08:56:20.455Z"
 progress:
   total_phases: 4
-  completed_phases: 0
-  total_plans: 11
-  completed_plans: 3
+  completed_phases: 1
+  total_plans: 4
+  completed_plans: 4
 ---
 
 # State: SCORM Agents — v1.3 Question Bank & Assessment SCOs
@@ -28,6 +28,7 @@ progress:
 **Goal:** Implement Question Bank with 3-pass question generation, separate Assessment SCOs (LessonSCO, ModuleTestSCO, FinalTestSCO), and updated SCORM 1.2 packaging.
 
 **Key Deliverables:**
+
 1. ✅ SQLite Question Bank with 3-pass generation storage — Phase 5 Wave 1 & 2 complete
 2. ✅ 3-pass question generation with context accumulation — Phase 5 Wave 2 complete
 3. ✅ Batch storage operations with metadata — Phase 5 Wave 2 complete
@@ -63,16 +64,19 @@ None. Plan 05-02 complete. Ready to begin Plan 05-03 (Pipeline Integration).
 **Summary:** Implemented 3-pass iterative question generation with context accumulation and batch storage per QBANK-02, QBANK-03.
 
 **Files Created:**
+
 - `src/scorm_agents/assessment/generator.py` — 3-pass iterative generator (490 lines)
 - `src/scorm_agents/question_bank/storage.py` — Batch storage with metadata (318 lines)
 - `src/scorm_agents/pipeline/states.py` — Extended pipeline states (62 lines)
 
 **Files Modified:**
+
 - `tests/conftest.py` — Added `sample_lesson_content` fixture
 - `tests/question_bank/test_generation.py` — Enabled 12 generation tests
 - `tests/question_bank/test_storage.py` — Enabled 10 storage tests
 
 **Commits:**
+
 - `b123441` — feat(05-02): implement 3-pass iterative question generation with context accumulation
 - `5eaadae` — feat(05-02): implement batch question storage with metadata per QBANK-03
 - `632c759` — feat(05-02): add extended pipeline states with generation tracking
@@ -81,6 +85,7 @@ None. Plan 05-02 complete. Ready to begin Plan 05-03 (Pipeline Integration).
 **Requirements Covered:** QBANK-02 (complete), QBANK-03 (complete)
 
 **Verification:**
+
 - ✅ 22 tests pass (pytest tests/question_bank/test_generation.py tests/question_bank/test_storage.py)
 - ✅ 3-pass generator produces 18-30 questions per lesson (9-15 MCQ, 6-9 TF, 3-6 Matching)
 - ✅ Context accumulation verified: prompts include previous question excerpts
@@ -93,6 +98,7 @@ None. Plan 05-02 complete. Ready to begin Plan 05-03 (Pipeline Integration).
 **Summary:** Created complete Question Bank database layer with normalized 3-table schema, migration system, and full CRUD operations.
 
 **Files Created:**
+
 - `src/scorm_agents/question_bank/__init__.py` — Package exports (23 lines)
 - `src/scorm_agents/question_bank/schema.py` — Pydantic dataclasses (153 lines)
 - `src/scorm_agents/question_bank/queries.py` — SQL constants (102 lines)
@@ -100,12 +106,14 @@ None. Plan 05-02 complete. Ready to begin Plan 05-03 (Pipeline Integration).
 - `src/scorm_agents/question_bank/db.py` — CRUD operations (321 lines)
 
 **Files Modified:**
+
 - `src/scorm_agents/config.py` — Added `question_bank_db_path` setting
 - `tests/conftest.py` — Implemented `question_bank_db` fixture
 - `tests/question_bank/test_schema.py` — Enabled 7 schema tests
 - `tests/question_bank/test_db.py` — Enabled 9 database tests
 
 **Commits:**
+
 - `a28c8a0` — feat(05-01): create Question Bank database infrastructure
 - `6eb60c5` — test(05-01): enable question bank schema and database tests
 - `6c0a5e9` — config(05-01): add question_bank_db_path setting and fixture
@@ -113,6 +121,7 @@ None. Plan 05-02 complete. Ready to begin Plan 05-03 (Pipeline Integration).
 **Requirements Covered:** QBANK-01 (complete)
 
 **Verification:**
+
 - ✅ 16 tests pass (pytest tests/question_bank/test_schema.py tests/question_bank/test_db.py)
 - ✅ 4 tables exist (questions, mcq_options, matching_pairs, schema_version)
 - ✅ 7 indexes created (exceeds required 6)
