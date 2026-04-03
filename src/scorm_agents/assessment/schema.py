@@ -24,6 +24,7 @@ class MCQQuestion:
     question: str
     options: list[MCQOption] = field(default_factory=list)
     explanation: str = ""
+    quality_score: float = 3.0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -43,6 +44,7 @@ class MCQQuestion:
                 question=data["question"],
                 options=[MCQOption(**o) for o in data.get("options", [])],
                 explanation=data.get("explanation", ""),
+                quality_score=data.get("quality_score", 3.0),
             )
         except (KeyError, TypeError) as e:
             logger.warning(
@@ -60,6 +62,7 @@ class TrueFalseQuestion:
     statement: str
     is_true: bool
     explanation: str = ""
+    quality_score: float = 3.0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -79,6 +82,7 @@ class TrueFalseQuestion:
                 statement=data["statement"],
                 is_true=data["is_true"],
                 explanation=data.get("explanation", ""),
+                quality_score=data.get("quality_score", 3.0),
             )
         except (KeyError, TypeError) as e:
             logger.warning(
@@ -103,11 +107,13 @@ class MatchingQuestion:
 
     instruction: str
     pairs: list[MatchingPair] = field(default_factory=list)
+    quality_score: float = 3.0
 
     def to_dict(self) -> dict:
         return {
             "instruction": self.instruction,
             "pairs": [asdict(p) for p in self.pairs],
+            "quality_score": self.quality_score,
         }
 
     @classmethod
@@ -124,6 +130,7 @@ class MatchingQuestion:
             return cls(
                 instruction=data["instruction"],
                 pairs=[MatchingPair(**p) for p in data.get("pairs", [])],
+                quality_score=data.get("quality_score", 3.0),
             )
         except (KeyError, TypeError) as e:
             logger.warning(
@@ -332,8 +339,19 @@ ASSESSMENT_RESPONSE_FORMAT = {
                                 },
                             },
                             "explanation": {"type": "string"},
+                            "quality_score": {
+                                "type": "number",
+                                "minimum": 1.0,
+                                "maximum": 5.0,
+                                "description": "Quality rating 1-5: 5=Excellent, 4=Good, 3=Acceptable, 2=Poor, 1=Invalid",
+                            },
                         },
-                        "required": ["question", "options", "explanation"],
+                        "required": [
+                            "question",
+                            "options",
+                            "explanation",
+                            "quality_score",
+                        ],
                         "additionalProperties": False,
                     },
                 },
@@ -345,8 +363,19 @@ ASSESSMENT_RESPONSE_FORMAT = {
                             "statement": {"type": "string"},
                             "is_true": {"type": "boolean"},
                             "explanation": {"type": "string"},
+                            "quality_score": {
+                                "type": "number",
+                                "minimum": 1.0,
+                                "maximum": 5.0,
+                                "description": "Quality rating 1-5: 5=Excellent, 4=Good, 3=Acceptable, 2=Poor, 1=Invalid",
+                            },
                         },
-                        "required": ["statement", "is_true", "explanation"],
+                        "required": [
+                            "statement",
+                            "is_true",
+                            "explanation",
+                            "quality_score",
+                        ],
                         "additionalProperties": False,
                     },
                 },
@@ -368,8 +397,14 @@ ASSESSMENT_RESPONSE_FORMAT = {
                                     "additionalProperties": False,
                                 },
                             },
+                            "quality_score": {
+                                "type": "number",
+                                "minimum": 1.0,
+                                "maximum": 5.0,
+                                "description": "Quality rating 1-5: 5=Excellent, 4=Good, 3=Acceptable, 2=Poor, 1=Invalid",
+                            },
                         },
-                        "required": ["instruction", "pairs"],
+                        "required": ["instruction", "pairs", "quality_score"],
                         "additionalProperties": False,
                     },
                 },
