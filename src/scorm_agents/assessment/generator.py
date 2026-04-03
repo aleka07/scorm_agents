@@ -31,6 +31,17 @@ logger = logging.getLogger(__name__)
 
 MAX_GENERATION_RETRIES = 2
 
+QUALITY_RATING_PROMPT = """
+After generating the question, rate its quality on a scale of 1-5:
+- 5 = Excellent: clear, unambiguous, directly tests the learning objective
+- 4 = Good: clear, tests the objective with minor phrasing issues
+- 3 = Acceptable: tests the objective but has some ambiguity
+- 2 = Poor: confusing or doesn't clearly test the objective
+- 1 = Invalid: broken, nonsensical, or completely off-topic
+
+Return quality_score as a float between 1.0 and 5.0.
+"""
+
 
 def _build_context_block(previous_questions_text: list[str]) -> str:
     """Build context block from previously generated questions.
@@ -78,6 +89,13 @@ Output valid JSON matching the schema."""
 
     context_section = f"\n\n{context_block}" if context_block else ""
 
+    # Add quality rating instruction for pass 3 (per D-12, D-13)
+    quality_instruction = ""
+    if pass_num == 3:
+        quality_instruction = f"""
+
+{QUALITY_RATING_PROMPT}"""
+
     user_prompt = f"""Create assessment questions for this lesson.
 
 **Lesson**: {lesson_content.title}
@@ -87,7 +105,7 @@ Output valid JSON matching the schema."""
 **Content**:
 {lesson_content.content[:4000]}
 
-Pass {pass_num} of 3.{context_section}
+Pass {pass_num} of 3.{context_section}{quality_instruction}
 
 Generate DIFFERENT questions covering various aspects:
 - 3-5 MCQ questions (4 options each, exactly 1 correct)
@@ -98,7 +116,8 @@ Ensure questions test different concepts than previous passes.
 Output JSON matching the assessment schema exactly.
 - true_false items must have "statement" (string) and "is_true" (boolean true/false)
 - mcq options must have "is_correct" as boolean true/false
-- matching must have "instruction" (string) and "pairs" with "left" and "right" as strings"""
+- matching must have "instruction" (string) and "pairs" with "left" and "right" as strings
+- Include quality_score field (float 1.0-5.0) for each question"""
 
     return system_prompt, user_prompt
 
