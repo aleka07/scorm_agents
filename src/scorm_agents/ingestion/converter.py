@@ -1,5 +1,6 @@
 """Document conversion using Docling — PDF, DOCX, PPTX to structured documents."""
 
+import hashlib
 from pathlib import Path
 
 from docling.datamodel.base_models import InputFormat
@@ -12,6 +13,16 @@ from docling.document_converter import (
 )
 
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".pptx"}
+
+
+def build_doc_id(file_path: Path, strategy: str = "stem") -> str:
+    """Build a document ID for indexing and retrieval."""
+    if strategy == "stem":
+        return file_path.stem
+    if strategy == "path_hash":
+        digest = hashlib.sha1(str(file_path.resolve()).encode("utf-8")).hexdigest()[:12]
+        return f"{file_path.stem}__{digest}"
+    raise ValueError(f"Unsupported doc_id strategy: {strategy}")
 
 
 def create_converter() -> DocumentConverter:

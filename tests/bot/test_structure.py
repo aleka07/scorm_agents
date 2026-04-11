@@ -8,6 +8,7 @@ structure approval and pipeline execution.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -75,6 +76,28 @@ async def test_guidance_file_max_length():
     from scorm_agents.bot.handlers.structure import _MAX_GUIDANCE_LENGTH
 
     assert _MAX_GUIDANCE_LENGTH == 2000
+
+
+def test_stage_job_uploads_creates_isolated_docs_dir(tmp_path):
+    """Each job gets its own docs_dir copy instead of reusing the shared upload dir."""
+    from scorm_agents.bot.handlers.structure import _stage_job_uploads
+
+    shared_upload_root = tmp_path / "uploads"
+    source_dir = shared_upload_root / "123"
+    source_dir.mkdir(parents=True)
+    source_file = source_dir / "unity.pdf"
+    source_file.write_bytes(b"first version")
+
+    upload = MagicMock()
+    upload.file_name = "unity.pdf"
+    upload.file_path = str(source_file)
+
+    staged_dir_1 = Path(_stage_job_uploads(str(shared_upload_root), 123, [upload]))
+    staged_dir_2 = Path(_stage_job_uploads(str(shared_upload_root), 123, [upload]))
+
+    assert staged_dir_1 != staged_dir_2
+    assert (staged_dir_1 / "unity.pdf").read_bytes() == b"first version"
+    assert (staged_dir_2 / "unity.pdf").read_bytes() == b"first version"
 
 
 # ── GUID-03: Guidance parsing into JSON ──────────────────────────────

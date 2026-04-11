@@ -140,11 +140,7 @@ async def test_invalid_file_type(db, fsm_state, mock_bot):
 
 @pytest.mark.asyncio
 async def test_upload_done_enqueues_job(db, fsm_state):
-    """Press done after uploading → syllabus config flow starts (Phase 11 change).
-
-    cb_upload_done now transitions to SyllabusConfigStates.asking_hours
-    instead of immediately creating a job. Job is created after config completes.
-    """
+    """Press done after uploading → language selection starts before config."""
     await create_registered_user(db, user_id=500)
 
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -163,15 +159,15 @@ async def test_upload_done_enqueues_job(db, fsm_state):
             mock_settings.return_value.upload_dir = tmpdir
             await cb_upload_done(cb, fsm_state)
 
-    # Config prompt shown (not job creation)
+    # Language prompt shown (not job creation)
     cb.message.edit_text.assert_called()
     call_text = cb.message.edit_text.call_args.args[0]
-    assert "Настройка курса" in call_text
+    assert "язык" in call_text.lower()
 
-    # FSM transitions to asking_hours (not cleared)
-    from scorm_agents.bot.states import SyllabusConfigStates
+    # FSM transitions to language selection (not cleared)
+    from scorm_agents.bot.states import LanguageStates
     data = await fsm_state.get_data()
-    assert data.get("__fsm_state__") == SyllabusConfigStates.asking_hours
+    assert data.get("__fsm_state__") == LanguageStates.selecting
 
     # Syllabus config created in DB with defaults
     from scorm_agents.bot.db import get_syllabus_config

@@ -83,13 +83,14 @@ class TelegramReporter:
         *,
         job_id: int = 0,
         user_id: int = 0,
+        existing_message_id: int | None = None,
     ) -> None:
         self._bot = bot
         self._chat_id = chat_id
         self._throttle = throttle_seconds
         self._job_id = job_id
         self._user_id = user_id
-        self._status_message_id: int | None = None
+        self._status_message_id: int | None = existing_message_id
         self._last_edit_time: float = 0.0
         self._last_text: str = ""
         self._lock = asyncio.Lock()
@@ -303,7 +304,10 @@ async def run_pipeline_job(
     now_iso = _now_iso()
     await update_job_status(db, job_id, "processing", started_at=now_iso)
 
-    reporter = TelegramReporter(bot, chat_id, job_id=job_id, user_id=job.user_id)
+    reporter = TelegramReporter(
+        bot, chat_id, job_id=job_id, user_id=job.user_id,
+        existing_message_id=job.setup_message_id,
+    )
 
     # Get job queue reference for cancel checks
     from scorm_agents.bot.queue import JobQueue
@@ -341,9 +345,16 @@ async def run_pipeline_job(
             )
         )
         result = await ingest_documents(
-            docs_path, settings, on_progress=reporter, callbacks=callbacks
+            docs_path,
+            settings,
+            on_progress=reporter,
+            callbacks=callbacks,
+            doc_id_strategy="path_hash",
         )
-        doc_ids = [f.stem for f in discover_documents(docs_path)]
+        doc_ids = [
+            build_doc_id(file_path, strategy="path_hash")
+            for file_path in discover_documents(docs_path)
+        ]
 
         # --- Stage 2: Architect (with guidance/approval support) ---
         _check_cancel()

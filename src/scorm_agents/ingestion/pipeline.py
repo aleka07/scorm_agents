@@ -23,6 +23,7 @@ from scorm_agents.ingestion.chapter_extractor import (
 )
 from scorm_agents.ingestion.chunker import DocumentChunk, chunk_document
 from scorm_agents.ingestion.converter import (
+    build_doc_id,
     convert_document,
     create_converter,
     discover_documents,
@@ -134,13 +135,18 @@ class IngestionResult:
 
 
 def _convert_and_chunk_sync(
-    converter, file_path: Path, max_tokens: int, merge_peers: bool
+    converter,
+    file_path: Path,
+    max_tokens: int,
+    merge_peers: bool,
+    doc_id_strategy: str,
 ) -> tuple:
     """CPU-bound: convert + chunk a single document (runs in thread)."""
     result = convert_document(converter, file_path)
+    doc_id = build_doc_id(file_path, strategy=doc_id_strategy)
     chunks = chunk_document(
         result.document,
-        file_path.stem,
+        doc_id,
         file_path.name,
         max_tokens=max_tokens,
         merge_peers=merge_peers,
@@ -243,6 +249,7 @@ async def ingest_documents(
     settings: Settings,
     on_progress: ProgressCallback | None = None,
     callbacks: list | None = None,
+    doc_id_strategy: str = "stem",
 ) -> IngestionResult:
     """Full ingestion pipeline: folder → indexed vector store + summaries.
 
@@ -275,7 +282,7 @@ async def ingest_documents(
     new_files: list[Path] = []
     skipped = 0
     for file_path in files:
-        doc_id = file_path.stem
+        doc_id = build_doc_id(file_path, strategy=doc_id_strategy)
         summary_exists = (summaries_dir / f"{doc_id}.json").exists()
         chunks_exist = store.has_document(doc_id)
         if summary_exists and chunks_exist:
@@ -352,7 +359,7 @@ async def ingest_documents(
         ) as client:
             for file_path in new_files:
                 doc_name = file_path.name
-                doc_id = file_path.stem
+                doc_id = build_doc_id(file_path, strategy=doc_id_strategy)
                 tracker.update(
                     f"📄 Converting (GPU): {doc_name}", detail={"doc_name": doc_name}
                 )
@@ -446,7 +453,7 @@ async def ingest_documents(
         converter = create_converter()
         for file_path in new_files:
             doc_name = file_path.name
-            doc_id = file_path.stem
+            doc_id = build_doc_id(file_path, strategy=doc_id_strategy)
             tracker.update(f"📄 Converting: {doc_name}", detail={"doc_name": doc_name})
             result, chunks = await asyncio.to_thread(
                 _convert_and_chunk_sync,
@@ -454,6 +461,7 @@ async def ingest_documents(
                 file_path,
                 settings.chunk_max_tokens,
                 settings.chunk_merge_peers,
+                doc_id_strategy,
             )
 
             # Detection and potential re-chunking for small documents
@@ -647,7 +655,9 @@ async def ingest_documents(
     )
 
     # Return combined result (new + existing)
-    all_summaries = _load_existing_summaries(summaries_dir, files)
+    all_summaries = _load_existing_summaries(
+        summaries_dir, files, doc_id_strategy=doc_id_strategy
+    )
 
     # Build small_doc_detection dict for result
     small_doc_detection = {}
@@ -669,12 +679,15 @@ async def ingest_documents(
 
 
 def _load_existing_summaries(
-    summaries_dir: Path, files: list[Path]
+    summaries_dir: Path,
+    files: list[Path],
+    doc_id_strategy: str = "stem",
 ) -> list[EducationalProfile]:
     """Load summaries from disk for the given document files."""
     summaries = []
     for file_path in files:
-        summary_path = summaries_dir / f"{file_path.stem}.json"
+        doc_id = build_doc_id(file_path, strategy=doc_id_strategy)
+        summary_path = summaries_dir / f"{doc_id}.json"
         if summary_path.exists():
             data = json.loads(summary_path.read_text(encoding="utf-8"))
             summaries.append(

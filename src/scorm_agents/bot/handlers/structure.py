@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import shutil
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -55,6 +57,20 @@ structure_router = Router(name="structure")
 _GUIDANCE_ALLOWED_EXTENSIONS = {".txt", ".md", ".markdown", ".docx"}
 _MAX_GUIDANCE_LENGTH = 2000  # Maximum characters for guidance text
 _MAX_MODIFICATION_ROUNDS = 3  # Maximum modification iterations per D-17
+
+
+def _stage_job_uploads(upload_root: str, user_id: int, uploads: list[Any]) -> str:
+    """Copy current uploads into a unique per-job directory."""
+    staged_dir = Path(upload_root) / str(user_id) / "jobs" / uuid.uuid4().hex
+    staged_dir.mkdir(parents=True, exist_ok=True)
+
+    for upload in uploads:
+        source = Path(upload.file_path)
+        if not source.exists():
+            raise FileNotFoundError(f"Uploaded file not found: {source}")
+        shutil.copy2(source, staged_dir / upload.file_name)
+
+    return str(staged_dir)
 
 
 def _guidance_prompt_keyboard(lang: str) -> types.InlineKeyboardMarkup:
@@ -272,10 +288,13 @@ async def on_guidance_text(
         await processing_msg.edit_text(generating_text)
 
         # Get doc_ids
-        from scorm_agents.ingestion.converter import discover_documents
+        from scorm_agents.ingestion.converter import build_doc_id, discover_documents
 
         docs_path = Path(job.docs_dir)
-        doc_ids = [f.stem for f in discover_documents(docs_path)]
+        doc_ids = [
+            build_doc_id(file_path, strategy="path_hash")
+            for file_path in discover_documents(docs_path)
+        ]
 
         # Import Architect agent
         from scorm_agents.architect.agent import run_architect
@@ -441,7 +460,7 @@ async def _call_architect_with_timeout(
 ) -> Any:  # CourseStructure
     """Call Architect with timeout handling per D-29."""
     from scorm_agents.architect.agent import run_architect
-    from scorm_agents.ingestion.converter import discover_documents
+    from scorm_agents.ingestion.converter import build_doc_id, discover_documents
     from scorm_agents.bot.db import get_job
     from scorm_agents.config import get_settings
 
@@ -452,7 +471,10 @@ async def _call_architect_with_timeout(
 
     # Get doc_ids from the job's docs_dir
     docs_path = Path(job.docs_dir)
-    doc_ids = [f.stem for f in discover_documents(docs_path)]
+    doc_ids = [
+        build_doc_id(file_path, strategy="path_hash")
+        for file_path in discover_documents(docs_path)
+    ]
 
     # Show "Generating..." message per D-28
     lang = syllabus_config.language if syllabus_config else "ru"
@@ -512,35 +534,15 @@ async def _create_job_from_state(
     state_data = await state.get_data()
     user_guidance = state_data.get("user_guidance")
 
-    # Get upload directory
+    # Stage uploads into a dedicated docs_dir for this job.
     settings = get_bot_settings()
-    import os
-
-    upload_dir = os.path.join(settings.upload_dir, str(user_id))
-    os.makedirs(upload_dir, exist_ok=True)
-
-    # Clean upload dir
-    tracked_paths = {u.file_path for u in uploads}
-    if os.path.exists(upload_dir):
-        for entry in os.listdir(upload_dir):
-            full_path = os.path.join(upload_dir, entry)
-            if full_path not in tracked_paths:
-                try:
-                    if os.path.isdir(full_path):
-                        import shutil
-
-                        shutil.rmtree(full_path)
-                    else:
-                        os.unlink(full_path)
-                    logger.info("Cleaned stale upload: %s", full_path)
-                except OSError:
-                    pass
+    docs_dir = _stage_job_uploads(settings.upload_dir, user_id, uploads)
 
     file_names = [u.file_name for u in uploads]
     title = file_names[0].rsplit(".", 1)[0] if len(file_names) == 1 else None
 
     # Create job with specified status
-    job = await create_job(db, user.id, upload_dir, title=title)
+    job = await create_job(db, user.id, docs_dir, title=title)
 
     # Update job status if not default
     if status != "queued":
