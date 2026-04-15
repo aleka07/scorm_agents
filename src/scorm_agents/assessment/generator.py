@@ -83,7 +83,11 @@ def _build_generation_prompt(
     """
     context_block = _build_context_block(previous_questions_text)
 
-    system_prompt = f"""You are an assessment designer. Create questions based ONLY on the provided lesson content. Every correct answer must be verifiable from the lesson text. Write ALL assessment content in the TARGET LANGUAGE: {language}. If the lesson content is in a different language, translate questions and answers appropriately while maintaining accuracy.
+    lang_name = "Russian" if language == "ru" else "Kazakh"
+
+    system_prompt = f"""You are an assessment designer. Create questions based ONLY on the provided lesson content. Every correct answer must be verifiable from the lesson text.
+
+CRITICAL LANGUAGE REQUIREMENT: ALL text you produce — questions, options, statements, matching pairs, explanations — MUST be written EXCLUSIVELY in {lang_name} ({language}). Not a single word in any other language. If the lesson content is in a different language, translate everything to {lang_name}. This is a strict, non-negotiable requirement.
 
 Output valid JSON matching the schema."""
 
@@ -100,7 +104,7 @@ Output valid JSON matching the schema."""
 
 **Lesson**: {lesson_content.title}
 
-**Target Language**: {language} ({"Russian" if language == "ru" else "Kazakh"})
+**MANDATORY Output Language**: {language} ({lang_name}) — ALL text MUST be in {lang_name}. Zero other languages allowed.
 
 **Content**:
 {lesson_content.content[:4000]}
@@ -117,7 +121,8 @@ Output JSON matching the assessment schema exactly.
 - true_false items must have "statement" (string) and "is_true" (boolean true/false)
 - mcq options must have "is_correct" as boolean true/false
 - matching must have "instruction" (string) and "pairs" with "left" and "right" as strings
-- Include quality_score field (float 1.0-5.0) for each question"""
+- Include quality_score field (float 1.0-5.0) for each question
+- REMINDER: Every single piece of text MUST be in {lang_name}."""
 
     return system_prompt, user_prompt
 

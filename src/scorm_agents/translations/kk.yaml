@@ -109,6 +109,9 @@ terminology:
   select_option: "Нұсқаны таңдаңыз"
 
 assessment_test:
+  test_instructions: "Тест нұсқаулары"
+  passing_score: "Өту балы"
+  question_label: "Сұрақ"
   start_test: "Тестті бастау"
   submit_test: "Тестті жіберу"
   question_x_of_y: "Сұрақ {current} / {total}"
@@ -121,3 +124,5 @@ assessment_test:
   select_option: "Нұсқаны таңдаңыз"
   true_label: "Дұрыс"
   false_label: "Қате"
+  module_test_title: "Тест"
+  final_test_title: "Қорытынды тест"

@@ -305,6 +305,45 @@ async def get_user_active_jobs(db: aiosqlite.Connection, user_id: int) -> list[J
         return [_row_to_job(r) for r in rows]
 
 
+async def cleanup_stale_jobs(
+    db: aiosqlite.Connection, max_age_hours: float = 2.0
+) -> int:
+    """Mark stale active jobs as failed.
+
+    Jobs that have been in 'queued' or 'processing' state for longer than
+    max_age_hours are auto-marked as 'failed' to prevent permanently blocking
+    new course generation.
+
+    Args:
+        db: Database connection.
+        max_age_hours: Maximum age in hours before a job is considered stale.
+
+    Returns:
+        Number of stale jobs cleaned up.
+    """
+    cutoff = datetime.now(timezone.utc).isoformat()
+    # Calculate cutoff time (current time minus max_age_hours)
+    from datetime import timedelta
+
+    cutoff_dt = datetime.now(timezone.utc) - timedelta(hours=max_age_hours)
+    cutoff = cutoff_dt.isoformat()
+
+    now = datetime.now(timezone.utc).isoformat()
+    result = await db.execute(
+        """
+        UPDATE jobs
+        SET status = 'failed',
+            error_message = 'Auto-cleanup: job was stuck for over ' || ? || ' hours',
+            completed_at = ?
+        WHERE status IN ('queued', 'processing')
+          AND created_at < ?
+        """,
+        (str(max_age_hours), now, cutoff),
+    )
+    await db.commit()
+    return result.rowcount
+
+
 # ── Job Guidance Functions ──────────────────────────────────────────
 
 
@@ -383,6 +422,22 @@ async def get_job_proposed_structure(
         row["structure_iteration"],
         row["user_guidance"],
     )
+
+
+# ── Job Setup Message Tracking ──────────────────────────────────────
+
+
+async def update_job_setup_message_id(
+    db: aiosqlite.Connection,
+    job_id: int,
+    message_id: int,
+) -> None:
+    """Store the Telegram message_id used for setup/progress display."""
+    await db.execute(
+        "UPDATE jobs SET setup_message_id = ? WHERE id = ?",
+        (message_id, job_id),
+    )
+    await db.commit()
 
 
 # ── Admin queries ────────────────────────────────────────────────────
@@ -744,6 +799,9 @@ def _row_to_job(row: aiosqlite.Row) -> Job:
         structure_iteration=row["structure_iteration"]
         if "structure_iteration" in row.keys()
         else 0,
+        setup_message_id=row["setup_message_id"]
+        if "setup_message_id" in row.keys()
+        else None,
     )
 
 

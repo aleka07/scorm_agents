@@ -118,6 +118,22 @@ async def main() -> None:
         job_queue.start_worker(db, bot, settings)
         logger.info("Job queue started (workers=%d)", settings.queue_workers)
 
+        # ── Re-enqueue orphaned 'queued' jobs from previous session ──
+        # The in-memory asyncio.Queue is lost on restart, so any jobs that
+        # were waiting in the queue need to be re-added.
+        orphan_cursor = await db.execute(
+            "SELECT id FROM jobs WHERE status = 'queued' ORDER BY created_at ASC"
+        )
+        orphaned = await orphan_cursor.fetchall()
+        for (job_id,) in orphaned:
+            await job_queue.enqueue(job_id)
+            logger.info("Re-enqueued orphaned job %d", job_id)
+        if orphaned:
+            logger.warning(
+                "Re-enqueued %d orphaned 'queued' jobs from previous session",
+                len(orphaned),
+            )
+
         # Register bot commands with Telegram
         await bot.set_my_commands(_BOT_COMMANDS)
 
@@ -131,8 +147,9 @@ async def main() -> None:
         await job_queue.stop()
         logger.info("Job queue stopped.")
 
-        if "db" in dp:
-            await dp["db"].close()
+        db = dp.workflow_data.get("db")
+        if db:
+            await db.close()
             logger.info("Database connection closed.")
         logger.info("Bot shutting down…")
 

@@ -542,10 +542,12 @@
       if (isCorrect) correct++;
 
       // Build review item
+      var explanationText = ans.explanation || "";
       reviewItems.push({
         index: idx + 1,
         isCorrect: isCorrect,
-        text: ans.shortText || ("Question " + (idx + 1))
+        text: ans.shortText || ("Question " + (idx + 1)),
+        explanation: explanationText
       });
 
       // Report to SCORM
@@ -612,10 +614,19 @@
 
       var text = document.createElement("span");
       text.className = "review-text";
-      text.textContent = "{{ question_label }} " + item.index + ": " + (item.isCorrect ? "{{ correct_label }}" : "{{ incorrect_label }}");
+      var statusLabel = item.isCorrect ? "{{ correct_label }}" : "{{ incorrect_label }}";
+      text.textContent = "{{ question_label }} " + item.index + ": " + statusLabel;
 
       div.appendChild(icon);
       div.appendChild(text);
+
+      // Show correct answer explanation if incorrect
+      if (!item.isCorrect && item.explanation) {
+        var explDiv = document.createElement("div");
+        explDiv.style.cssText = "font-size: 0.85rem; color: var(--color-text-secondary); margin-top: 4px; padding-left: 2.2rem;";
+        explDiv.textContent = "✅ " + item.explanation;
+        div.appendChild(explDiv);
+      }
       reviewContainer.appendChild(div);
     });
 

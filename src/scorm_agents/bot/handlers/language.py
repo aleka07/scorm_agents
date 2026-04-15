@@ -85,12 +85,17 @@ async def cb_language_selected(
     lang_name = "Русский" if lang == "ru" else "Қазақша"
     text = get_text("bot.language_selected", lang, language=lang_name)
 
-    # Continue to hours selection with follow-up message
+    # Continue to hours selection — merge confirmation + hours into single message
     if callback.message:
-        await callback.message.edit_text(text)
-        # Send hours prompt as separate message
+        from scorm_agents.bot.handlers.upload import _hours_keyboard
+
+        lang_name = "Русский" if lang == "ru" else "Қазақша"
         hours_text = get_text("bot.course_hours_prompt", lang)
-        await callback.message.answer(hours_text)
+        combined = f"✅ {get_text('bot.language_selected', lang, language=lang_name)}\n\n{hours_text}"
+        await callback.message.edit_text(
+            combined,
+            reply_markup=_hours_keyboard(),
+        )
 
     await _safe_callback_answer(callback)
 

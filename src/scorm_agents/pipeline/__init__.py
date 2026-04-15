@@ -15,6 +15,10 @@ Usage:
 
 from __future__ import annotations
 
+from scorm_agents.pipeline.core import (
+    process_course_with_modules,
+    run_pipeline,
+)
 from scorm_agents.pipeline.module_graph import (
     build_module_graph,
     distribute_module_lessons,
@@ -32,6 +36,9 @@ from scorm_agents.pipeline.states import (
 )
 
 __all__ = [
+    # Main entry points (from core.py, formerly pipeline.py)
+    "run_pipeline",
+    "process_course_with_modules",
     # Module sub-graph components (new in 05-03)
     "ModuleState",
     "LessonInfo",

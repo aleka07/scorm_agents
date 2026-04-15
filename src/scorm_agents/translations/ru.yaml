@@ -109,6 +109,9 @@ terminology:
   select_option: "Выберите вариант"
 
 assessment_test:
+  test_instructions: "Инструкции к тесту"
+  passing_score: "Проходной балл"
+  question_label: "Вопрос"
   start_test: "Начать тест"
   submit_test: "Отправить тест"
   question_x_of_y: "Вопрос {current} из {total}"
@@ -121,3 +124,5 @@ assessment_test:
   select_option: "Выберите вариант"
   true_label: "Верно"
   false_label: "Неверно"
+  module_test_title: "Тест"
+  final_test_title: "Итоговый тест"

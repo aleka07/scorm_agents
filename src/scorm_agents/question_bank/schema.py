@@ -33,6 +33,7 @@ class Question:
     created_at: str
     used_in_tests: int = 0
     generation_pass: Annotated[int, Field(ge=1, le=3)] = 1
+    language: str = "ru"
 
     @field_validator("generation_pass")
     @classmethod
@@ -57,6 +58,7 @@ class Question:
             "created_at": self.created_at,
             "used_in_tests": self.used_in_tests,
             "generation_pass": self.generation_pass,
+            "language": self.language,
         }
 
     def to_json(self) -> str:
@@ -87,6 +89,7 @@ class Question:
                 created_at=data["created_at"],
                 used_in_tests=data.get("used_in_tests", 0),
                 generation_pass=data.get("generation_pass", 1),
+                language=data.get("language", "ru"),
             )
         except (KeyError, TypeError, ValueError) as e:
             logger.warning(

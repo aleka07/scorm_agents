@@ -72,8 +72,8 @@ INSERT_QUESTION = """
     INSERT INTO questions (
         question_id, lesson_id, module_id, course_id, question_type,
         difficulty, quality_score, question_text, correct_answer,
-        created_at, used_in_tests, generation_pass
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        created_at, used_in_tests, generation_pass, language
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 SELECT_QUESTION_BY_ID = """
@@ -88,8 +88,16 @@ SELECT_QUESTIONS_BY_MODULE = """
     SELECT * FROM questions WHERE module_id = ? ORDER BY created_at DESC
 """
 
+SELECT_QUESTIONS_BY_MODULE_LANG = """
+    SELECT * FROM questions WHERE module_id = ? AND language = ? ORDER BY created_at DESC
+"""
+
 SELECT_QUESTIONS_BY_MODULE_TYPE = """
     SELECT * FROM questions WHERE module_id = ? AND question_type = ? ORDER BY created_at DESC
+"""
+
+SELECT_QUESTIONS_BY_MODULE_TYPE_LANG = """
+    SELECT * FROM questions WHERE module_id = ? AND question_type = ? AND language = ? ORDER BY created_at DESC
 """
 
 UPDATE_QUESTION_USAGE = """

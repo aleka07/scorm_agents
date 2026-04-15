@@ -151,16 +151,17 @@ class TestFullSourceChunks:
 
     @pytest.mark.asyncio
     async def test_write_lesson_returns_empty_source_chunks(self):
-        """Deterministic write_lesson returns empty source_chunks."""
+        """Deterministic write_lesson populates source_chunks from retrieved chunks."""
         settings = Settings(reranker_enabled=False)
 
         mock_llm = AsyncMock()
         mock_llm.ainvoke.return_value = MagicMock(content="# Lesson\nContent.")
 
         with patch("scorm_agents.writer.agent._generate_queries", return_value=["q1"]), \
-             patch("scorm_agents.writer.agent._retrieve_and_rerank", return_value=["chunk text"]), \
+             patch("scorm_agents.writer.agent._retrieve_and_rerank", return_value=[("chunk text", "q1")]), \
              patch("scorm_agents.writer.agent.create_llm", return_value=mock_llm):
             from scorm_agents.writer.agent import write_lesson
             result = await write_lesson(settings, "Test", ["Obj"], "Mod", "Course")
 
-        assert result.source_chunks == []
+        # source_chunks is populated from retrieved chunk texts
+        assert result.source_chunks == ["chunk text"]

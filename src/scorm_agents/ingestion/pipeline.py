@@ -367,6 +367,7 @@ async def ingest_documents(
                     file_path,
                     max_tokens=settings.chunk_max_tokens,
                     merge_peers=settings.chunk_merge_peers,
+                    doc_id=doc_id,  # Pass computed doc_id so chunks use path_hash, not stem
                 )
 
                 # Detection and potential re-chunking for small documents

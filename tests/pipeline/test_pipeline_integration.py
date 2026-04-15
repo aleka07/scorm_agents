@@ -22,26 +22,10 @@ from scorm_agents.pipeline.module_graph import (
 )
 from scorm_agents.pipeline.states import LessonInfo, ModuleState
 
-# The pipeline.py file is shadowed by the pipeline package.
-# We need to import the actual pipeline module explicitly.
-if "scorm_agents.pipeline_core" not in sys.modules:
-    import importlib.util
-    from pathlib import Path
-
-    _pipeline_path = (
-        Path(__file__).parent.parent.parent / "src" / "scorm_agents" / "pipeline.py"
-    )
-    _spec = importlib.util.spec_from_file_location(
-        "scorm_agents.pipeline_core", _pipeline_path
-    )
-    _pipeline_core = importlib.util.module_from_spec(_spec)
-    sys.modules["scorm_agents.pipeline_core"] = _pipeline_core
-    _spec.loader.exec_module(_pipeline_core)
-else:
-    _pipeline_core = sys.modules["scorm_agents.pipeline_core"]
-
-run_module_subgraph = _pipeline_core.run_module_subgraph
-process_course_with_modules = _pipeline_core.process_course_with_modules
+from scorm_agents.pipeline.core import (
+    process_course_with_modules,
+    run_module_subgraph,
+)
 
 
 @pytest.mark.asyncio
@@ -108,7 +92,7 @@ async def test_process_course_with_modules_processes_all_modules(multi_module_co
     mock_settings.question_bank_db = None
 
     # Mock the module graph to return results without actual processing
-    with patch("scorm_agents.pipeline_core.run_module_subgraph") as mock_run:
+    with patch("scorm_agents.pipeline.core.run_module_subgraph") as mock_run:
         # Return different results for each module call
         call_count = 0
 
@@ -159,7 +143,7 @@ async def test_single_module_course_completes(simple_course_structure):
     mock_settings.question_bank_db = None
 
     # Mock run_module_subgraph to simulate successful completion
-    with patch("scorm_agents.pipeline_core.run_module_subgraph") as mock_run:
+    with patch("scorm_agents.pipeline.core.run_module_subgraph") as mock_run:
         mock_run.return_value = {
             "module_index": 0,
             "module_title": "Module 1: Basics",
@@ -207,7 +191,7 @@ async def test_multi_module_course_completes(multi_module_course):
     mock_settings = MagicMock()
     mock_settings.question_bank_db = None
 
-    with patch("scorm_agents.pipeline_core.run_module_subgraph") as mock_run:
+    with patch("scorm_agents.pipeline.core.run_module_subgraph") as mock_run:
         call_count = 0
 
         async def side_effect(*args, **kwargs):

@@ -35,6 +35,23 @@ Rules:
 - Cover all learning objectives
 - Do NOT cite or reference source numbers in the output
 
+CRITICAL — language rule:
+- Your ENTIRE output MUST be in the TARGET LANGUAGE specified below.
+- Not a single sentence, heading, or phrase should be in any other language.
+- If source material is in a different language, TRANSLATE everything.
+- Use culturally-appropriate terminology and avoid anglicisms.
+
+CRITICAL — anti-repetition rules:
+- Write ONLY about the specific topic indicated by the lesson title and objectives
+- Do NOT include general introductions, history overview, or background material \
+UNLESS it is the SPECIFIC topic of THIS lesson (e.g. a lesson titled "History of X")
+- If the source material covers many topics, use ONLY the parts relevant to THIS \
+lesson's title and objectives. IGNORE everything else.
+- Do NOT define or explain basic concepts that are covered by other lessons in the \
+module (see OTHER LESSONS IN MODULE below if provided)
+- Start the lesson content directly with the lesson-specific material. Avoid generic \
+openings like "In this lesson we will learn..." — go straight to the substance.
+
 """
 
 
@@ -83,24 +100,37 @@ async def _retrieve_and_rerank(
     if settings.reranker_enabled:
         # --- Reranker path (original behavior + heading context ADR-041) ---
         all_chunks: dict[str, tuple[list[str], str]] = {}  # text -> (headings, query)
-        for qe, query_text in zip(query_embeddings, queries):
-            results = store.query(
-                query_embeddings=[qe],
-                n_results=settings.retrieval_n_results,
-                where=where,
-                include=["documents", "metadatas", "distances"],
+
+        def _run_reranker_queries(where_clause):
+            for qe, query_text in zip(query_embeddings, queries):
+                results = store.query(
+                    query_embeddings=[qe],
+                    n_results=settings.retrieval_n_results,
+                    where=where_clause,
+                    include=["documents", "metadatas", "distances"],
+                )
+                for doc_text, meta in zip(
+                    results.get("documents", [[]])[0],
+                    results.get("metadatas", [[]])[0],
+                ):
+                    if doc_text and doc_text not in all_chunks:
+                        headings_raw = (meta or {}).get("headings", "[]")
+                        try:
+                            headings = json.loads(headings_raw)
+                        except (json.JSONDecodeError, TypeError):
+                            headings = []
+                        all_chunks[doc_text] = (headings, query_text)
+
+        _run_reranker_queries(where)
+
+        # Fallback: if doc_id filter returned nothing, retry without filter
+        if not all_chunks and where is not None:
+            logger.warning(
+                "Reranker path: no chunks found with doc_ids filter %s — "
+                "retrying without filter",
+                doc_ids,
             )
-            for doc_text, meta in zip(
-                results.get("documents", [[]])[0],
-                results.get("metadatas", [[]])[0],
-            ):
-                if doc_text and doc_text not in all_chunks:
-                    headings_raw = (meta or {}).get("headings", "[]")
-                    try:
-                        headings = json.loads(headings_raw)
-                    except (json.JSONDecodeError, TypeError):
-                        headings = []
-                    all_chunks[doc_text] = (headings, query_text)
+            _run_reranker_queries(None)
 
         unique_texts = list(all_chunks.keys())
 
@@ -134,26 +164,39 @@ async def _retrieve_and_rerank(
         # --- Cosine-ranked path (ADR-036 + heading context ADR-041) ---
         # text -> (best_distance, headings_list, query_text)
         best_chunks: dict[str, tuple[float, list[str], str]] = {}
-        for qe, query_text in zip(query_embeddings, queries):
-            results = store.query(
-                query_embeddings=[qe],
-                n_results=settings.retrieval_n_results,
-                where=where,
-                include=["documents", "metadatas", "distances"],
+
+        def _run_cosine_queries(where_clause):
+            for qe, query_text in zip(query_embeddings, queries):
+                results = store.query(
+                    query_embeddings=[qe],
+                    n_results=settings.retrieval_n_results,
+                    where=where_clause,
+                    include=["documents", "metadatas", "distances"],
+                )
+                documents = results.get("documents", [[]])[0]
+                distances = results.get("distances", [[]])[0]
+                metadatas = results.get("metadatas", [[]])[0]
+                for doc_text, dist, meta in zip(documents, distances, metadatas):
+                    if doc_text and (
+                        doc_text not in best_chunks or dist < best_chunks[doc_text][0]
+                    ):
+                        headings_raw = (meta or {}).get("headings", "[]")
+                        try:
+                            headings = json.loads(headings_raw)
+                        except (json.JSONDecodeError, TypeError):
+                            headings = []
+                        best_chunks[doc_text] = (dist, headings, query_text)
+
+        _run_cosine_queries(where)
+
+        # Fallback: if doc_id filter returned nothing, retry without filter
+        if not best_chunks and where is not None:
+            logger.warning(
+                "Cosine path: no chunks found with doc_ids filter %s — "
+                "retrying without filter",
+                doc_ids,
             )
-            documents = results.get("documents", [[]])[0]
-            distances = results.get("distances", [[]])[0]
-            metadatas = results.get("metadatas", [[]])[0]
-            for doc_text, dist, meta in zip(documents, distances, metadatas):
-                if doc_text and (
-                    doc_text not in best_chunks or dist < best_chunks[doc_text][0]
-                ):
-                    headings_raw = (meta or {}).get("headings", "[]")
-                    try:
-                        headings = json.loads(headings_raw)
-                    except (json.JSONDecodeError, TypeError):
-                        headings = []
-                    best_chunks[doc_text] = (dist, headings, query_text)
+            _run_cosine_queries(None)
 
         if not best_chunks:
             logger.warning("No chunks retrieved for queries: %s", queries)
@@ -200,6 +243,7 @@ async def write_lesson(
     relevant_headings: list[str] | None = None,
     callbacks: list | None = None,
     language: str = "ru",
+    sibling_lessons: list[str] | None = None,
 ) -> LessonContent:
     """Generate grounded content for a single lesson using a deterministic pipeline.
 
@@ -238,6 +282,7 @@ async def write_lesson(
                 return await _generate_from_chunks(
                     settings, formatted_chunks, lesson_title,
                     objectives, module_title, course_title, language, callbacks,
+                    sibling_lessons=sibling_lessons,
                 )
 
     # Step 1: Generate search queries (deterministic, no LLM)
@@ -270,6 +315,7 @@ async def write_lesson(
     return await _generate_from_chunks(
         settings, formatted_chunks, lesson_title,
         objectives, module_title, course_title, language, callbacks,
+        sibling_lessons=sibling_lessons,
     )
 
 
@@ -282,6 +328,7 @@ async def _generate_from_chunks(
     course_title: str,
     language: str = "ru",
     callbacks: list | None = None,
+    sibling_lessons: list[str] | None = None,
 ) -> LessonContent:
     """Generate lesson content from pre-collected chunks (shared by normal + bypass paths)."""
     llm = create_llm(settings, callbacks=callbacks)
@@ -291,6 +338,16 @@ async def _generate_from_chunks(
         "\n".join(f"- {o}" for o in objectives) if objectives else "- (none)"
     )
     lang_name = "Russian" if language == "ru" else "Kazakh"
+
+    # Build sibling lessons context for anti-repetition
+    sibling_block = ""
+    if sibling_lessons:
+        sibling_list = "\n".join(f"- {t}" for t in sibling_lessons)
+        sibling_block = f"""
+
+OTHER LESSONS IN MODULE (do NOT cover their topics — they have their own content):
+{sibling_list}"""
+
     prompt = f"""{GENERATION_PROMPT}
 
 Lesson: {lesson_title}
@@ -298,12 +355,16 @@ Module: {module_title}
 Course: {course_title}
 Target Language: {language} ({lang_name})
 Objectives:
-{objectives_text}
+{objectives_text}{sibling_block}
 
 Source material:
 {chunks_text}
 
-IMPORTANT: Write the lesson content in {language} language ({lang_name}). Translate and adapt from the source material if it is in a different language. Use culturally-appropriate terminology and avoid anglicisms."""
+IMPORTANT: Write the ENTIRE lesson content in {language} language ({lang_name}). \
+Not a single sentence should be in any other language. \
+Translate and adapt from the source material if it is in a different language. \
+Use culturally-appropriate terminology and avoid anglicisms. \
+This is a STRICT requirement — the output MUST be 100% in {lang_name}."""
 
     logger.info(
         "Invoking LLM for '%s' — prompt ~%d chars, %d chunks",

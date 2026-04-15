@@ -133,8 +133,8 @@ async def save_questions_batch(
                 INSERT INTO questions (
                     question_id, lesson_id, module_id, course_id, question_type,
                     difficulty, quality_score, question_text, correct_answer,
-                    created_at, used_in_tests, generation_pass
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    created_at, used_in_tests, generation_pass, language
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(question_id) DO UPDATE SET
                     lesson_id = excluded.lesson_id,
                     module_id = excluded.module_id,
@@ -146,7 +146,8 @@ async def save_questions_batch(
                     correct_answer = excluded.correct_answer,
                     created_at = excluded.created_at,
                     used_in_tests = excluded.used_in_tests,
-                    generation_pass = excluded.generation_pass
+                    generation_pass = excluded.generation_pass,
+                    language = excluded.language
                 """,
                 (
                     question.question_id,
@@ -161,6 +162,7 @@ async def save_questions_batch(
                     question.created_at,
                     question.used_in_tests,
                     question.generation_pass,
+                    getattr(question, "language", "ru"),
                 ),
             )
 
@@ -263,7 +265,7 @@ async def enrich_and_store_questions(
         lesson_id: Lesson identifier.
         module_id: Module identifier.
         course_id: Course identifier.
-        language: Language code (for metadata, not stored currently).
+        language: Language code ('ru' or 'kk') — stored in the database and used for language-filtered selection.
         difficulty: Difficulty level ('easy', 'medium', 'hard').
         mcq_options_map: Optional dict of MCQ options per question_id.
         matching_pairs_map: Optional dict of matching pairs per question_id.
@@ -293,6 +295,7 @@ async def enrich_and_store_questions(
             created_at=question.created_at or now,
             used_in_tests=0,
             generation_pass=question.generation_pass,
+            language=language,
         )
         enriched_questions.append(enriched)
 

@@ -292,7 +292,7 @@ async def on_guidance_text(
 
         docs_path = Path(job.docs_dir)
         doc_ids = [
-            build_doc_id(file_path, strategy="path_hash")
+            build_doc_id(file_path, strategy="content_hash")
             for file_path in discover_documents(docs_path)
         ]
 
@@ -472,7 +472,7 @@ async def _call_architect_with_timeout(
     # Get doc_ids from the job's docs_dir
     docs_path = Path(job.docs_dir)
     doc_ids = [
-        build_doc_id(file_path, strategy="path_hash")
+        build_doc_id(file_path, strategy="content_hash")
         for file_path in discover_documents(docs_path)
     ]
 
@@ -582,35 +582,15 @@ async def _create_and_enqueue_job_from_state(
     state_data = await state.get_data()
     user_guidance = state_data.get("user_guidance")
 
-    # Get upload directory (reuse pattern from upload.py)
+    # Stage uploads into a dedicated docs_dir for this job.
     settings = get_bot_settings()
-    import os
-
-    upload_dir = os.path.join(settings.upload_dir, str(user_id))
-    os.makedirs(upload_dir, exist_ok=True)
-
-    # Clean upload dir: remove anything NOT in pending_uploads
-    tracked_paths = {u.file_path for u in uploads}
-    if os.path.exists(upload_dir):
-        for entry in os.listdir(upload_dir):
-            full_path = os.path.join(upload_dir, entry)
-            if full_path not in tracked_paths:
-                try:
-                    if os.path.isdir(full_path):
-                        import shutil
-
-                        shutil.rmtree(full_path)
-                    else:
-                        os.unlink(full_path)
-                    logger.info("Cleaned stale upload: %s", full_path)
-                except OSError:
-                    pass
+    docs_dir = _stage_job_uploads(settings.upload_dir, user_id, uploads)
 
     file_names = [u.file_name for u in uploads]
     title = file_names[0].rsplit(".", 1)[0] if len(file_names) == 1 else None
 
     # Create job
-    job = await create_job(db, user.id, upload_dir, title=title)
+    job = await create_job(db, user.id, docs_dir, title=title)
 
     # If user provided guidance, store it in job (via guidance fields)
     if user_guidance:
@@ -643,9 +623,14 @@ async def _create_and_enqueue_job_from_state(
     )
 
     try:
-        await message.edit_text(enqueue_text)  # type: ignore[union-attr]
+        result_msg = await message.edit_text(enqueue_text)  # type: ignore[union-attr]
     except (TelegramBadRequest, Exception):
-        await message.answer(enqueue_text)  # type: ignore[arg-type]
+        result_msg = await message.answer(enqueue_text)  # type: ignore[arg-type]
+
+    # Save setup message_id so pipeline_runner can reuse this message for progress
+    if result_msg and hasattr(result_msg, "message_id"):
+        from scorm_agents.bot.db import update_job_setup_message_id
+        await update_job_setup_message_id(db, job.id, result_msg.message_id)
 
     await state.clear()
 

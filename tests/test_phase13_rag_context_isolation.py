@@ -146,8 +146,9 @@ class TestHeadingContext:
             )
 
         assert len(result) == 1
-        assert result[0].startswith("[Контекст: Chapter 1 > Section 1.1]")
-        assert "chunk_text_with_headings" in result[0]
+        text, query = result[0]  # returns (text, query) tuples
+        assert text.startswith("[Контекст: Chapter 1 > Section 1.1]")
+        assert "chunk_text_with_headings" in text
 
     @pytest.mark.asyncio
     async def test_cosine_path_no_headings_no_prefix(self):
@@ -173,8 +174,10 @@ class TestHeadingContext:
                 settings, queries=["q"], lesson_title="Test", doc_ids=None,
             )
 
-        assert result == ["plain_chunk"]
-        assert "[Контекст:" not in result[0]
+        assert len(result) == 1
+        text, query = result[0]  # returns (text, query) tuples
+        assert text == "plain_chunk"
+        assert "[Контекст:" not in text
 
     @pytest.mark.asyncio
     async def test_write_lesson_includes_heading_context_in_prompt(self):
@@ -182,7 +185,7 @@ class TestHeadingContext:
         settings = Settings(reranker_enabled=False, retrieval_top_n=5)
 
         mock_gen_queries = AsyncMock(return_value=["q1"])
-        mock_retrieve = AsyncMock(return_value=["chunk text"])
+        mock_retrieve = AsyncMock(return_value=[("chunk text", "q1")])  # (text, query) tuples
         mock_llm = AsyncMock()
         mock_llm.ainvoke.return_value = MagicMock(content="# Generated Lesson\nContent here.")
 
@@ -237,7 +240,7 @@ class TestPerLessonDocIds:
         from scorm_agents.architect.schema import (
             CourseStructure, Module, Lesson, LearningObjective,
         )
-        from scorm_agents.pipeline import distribute_lessons
+        from scorm_agents.pipeline.core import distribute_lessons
 
         structure = CourseStructure(
             title="Course",
@@ -264,7 +267,7 @@ class TestPerLessonDocIds:
         from scorm_agents.architect.schema import (
             CourseStructure, Module, Lesson,
         )
-        from scorm_agents.pipeline import distribute_lessons
+        from scorm_agents.pipeline.core import distribute_lessons
 
         structure = CourseStructure(
             title="Course",

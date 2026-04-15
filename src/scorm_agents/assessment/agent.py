@@ -19,7 +19,7 @@ from scorm_agents.writer.schema import LessonContent
 
 logger = logging.getLogger(__name__)
 
-MAX_ASSESSMENT_RETRIES = 1  # retry once on JSON parse failure
+MAX_ASSESSMENT_RETRIES = 2  # retry up to 2 times on JSON parse failure
 
 
 def _repair_brackets(json_str: str) -> str:
@@ -115,11 +115,31 @@ def _parse_json_response(content: str) -> dict:
                 # We're inside a string and hit ". Is this the closing quote?
                 # Look ahead: closing quote should be followed by
                 # whitespace/comma/colon/bracket/brace or EOF.
-                rest = json_str[i + 1:i + 20].lstrip()
-                if not rest or rest[0] in ',:}]\n\r':
-                    # Legitimate closing quote
+                rest = json_str[i + 1:i + 80].lstrip()
+                if not rest or rest[0] in ':}]\n\r':
+                    # Definitely a legitimate closing quote
                     in_string = False
                     fixed_chars.append(ch)
+                elif rest[0] == ',':
+                    # Could be closing quote + comma (next field),
+                    # OR inner quote + comma in natural text like:
+                    #   "Он как "почтальон", принимающий данные"
+                    # Look past the comma to see what follows.
+                    after_comma = rest[1:].lstrip()
+                    if (not after_comma
+                            or after_comma[0] in '"}]'
+                            or after_comma[0] == '{'
+                            or after_comma[0] == '['
+                            or after_comma[0].isdigit()
+                            or after_comma.startswith('true')
+                            or after_comma.startswith('false')
+                            or after_comma.startswith('null')):
+                        # After comma: JSON value/key/bracket → real closing quote
+                        in_string = False
+                        fixed_chars.append(ch)
+                    else:
+                        # After comma: continuing text → inner quote
+                        fixed_chars.append("'")
                 else:
                     # Unescaped quote inside string value — replace with '
                     fixed_chars.append("'")
@@ -129,10 +149,9 @@ def _parse_json_response(content: str) -> dict:
         i += 1
     json_str = "".join(fixed_chars)
 
-    # Replace single quotes with double quotes (carefully)
-    # Only replace single quotes that appear to be used as JSON string delimiters
-    # This is a heuristic: single quotes around word characters
-    json_str = re.sub(r"'([^']*?)'(?=\s*[:}\],])", r'"\1"', json_str)
+    # NOTE: Previously had a single-quote-to-double-quote regex here, but it
+    # conflicts with the unescaped-quote repair above (which converts inner
+    # double quotes to single quotes). Removed to prevent re-breaking repaired text.
 
     # Multi-pass trailing comma removal to handle nested structures
     # Keep applying until no more changes
@@ -317,6 +336,7 @@ async def generate_course_assessment(
     settings: Settings,
     course_content: "CourseContent",
     on_progress: Callable[[str], None] | None = None,
+    language: str = "ru",
 ) -> CourseAssessment:
     """Generate assessments for all lessons in a course.
 
@@ -326,6 +346,7 @@ async def generate_course_assessment(
         settings: Application settings.
         course_content: Generated course content with source chunks.
         on_progress: Optional callback for progress updates.
+        language: Language code ('ru' or 'kk') for question generation.
 
     Returns:
         CourseAssessment with assessments for all lessons.
@@ -344,7 +365,7 @@ async def generate_course_assessment(
                     f"📝 Generating assessment {lesson_num}/{total_lessons}: {lesson.title}"
                 )
 
-            assessment = await generate_lesson_assessment(settings, lesson)
+            assessment = await generate_lesson_assessment(settings, lesson, language=language)
             assessments.append(assessment)
 
     return CourseAssessment(assessments=assessments)

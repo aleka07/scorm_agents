@@ -290,7 +290,7 @@ async def run_pipeline_job(
     """
     from scorm_agents.config import get_settings
     from scorm_agents.ingestion import ingest_documents
-    from scorm_agents.ingestion.converter import discover_documents
+    from scorm_agents.ingestion.converter import build_doc_id, discover_documents
 
     job = await get_job(db, job_id)
     if not job:
@@ -349,10 +349,10 @@ async def run_pipeline_job(
             settings,
             on_progress=reporter,
             callbacks=callbacks,
-            doc_id_strategy="path_hash",
+            doc_id_strategy="content_hash",
         )
         doc_ids = [
-            build_doc_id(file_path, strategy="path_hash")
+            build_doc_id(file_path, strategy="content_hash")
             for file_path in discover_documents(docs_path)
         ]
 
@@ -438,6 +438,10 @@ async def run_pipeline_job(
         if not job.title and structure.title:
             await update_job_status(db, job_id, "processing", title=structure.title)
 
+        # Save language before cleaning up config (config object stays in memory
+        # but logically belongs to the architect phase, so extract now)
+        language = syllabus_config.language if syllabus_config else "ru"
+
         # Clean up syllabus config after successful architect run
         if syllabus_config:
             await delete_syllabus_config(db, job.user_id)
@@ -461,27 +465,39 @@ async def run_pipeline_job(
                     ]
                 )
             syllabus_kb = types.InlineKeyboardMarkup(inline_keyboard=detail_rows)
-            await bot.send_message(
+            syllabus_msg = await bot.send_message(
                 chat_id=chat_id,
                 text=syllabus_text,
                 parse_mode="HTML",
                 reply_markup=syllabus_kb,
             )
+            _syllabus_message_id = syllabus_msg.message_id
         except Exception:
+            _syllabus_message_id = None
             logger.debug("Failed to send syllabus display", exc_info=True)
+
+        # --- Initialize Question Bank ---
+        from scorm_agents.question_bank.db import init_db as init_qbank_db
+
+        qbank_db = await init_qbank_db(settings=settings)
+        # Attach to settings so module_graph nodes can access it
+        # Bypass Pydantic __setattr__ — this is runtime state, not a config field
+        object.__setattr__(settings, "question_bank_db", qbank_db)
 
         # --- Stage 3: Content Generation + Assessment ---
         _check_cancel()
-        from scorm_agents.pipeline import run_pipeline
+        from scorm_agents.pipeline import process_course_with_modules
 
-        course_content, course_assessment = await run_pipeline(
+        pipeline_result = await process_course_with_modules(
             settings,
             structure,
             doc_ids=doc_ids,
             on_progress=reporter,
             callbacks=callbacks,
-            language=syllabus_config.language if syllabus_config else "ru",
+            language=language,
         )
+        course_content = pipeline_result["course_content"]
+        course_assessment = pipeline_result["course_assessment"]
 
         # Save content and assessment
         (output_dir / "course_content.json").write_text(
@@ -497,7 +513,7 @@ async def run_pipeline_job(
         from scorm_agents.scorm.renderer import create_renderer
 
         renderer = create_renderer()
-        zip_path = package_course(
+        zip_path = await package_course(
             output_dir=output_dir,
             course_structure=structure,
             course_content=course_content,
@@ -505,10 +521,19 @@ async def run_pipeline_job(
             mastery_score=70,
             html_renderer=renderer,
             on_progress=reporter,
+            db=qbank_db,
+            language=language,
         )
 
         # --- Deliver ZIP ---
         from aiogram.types import FSInputFile
+
+        # Delete syllabus detail message (cleanup)
+        try:
+            if _syllabus_message_id:
+                await bot.delete_message(chat_id=chat_id, message_id=_syllabus_message_id)
+        except Exception:
+            logger.debug("Failed to delete syllabus message", exc_info=True)
 
         # Check ZIP size (Telegram limit: 50 MB)
         zip_size = zip_path.stat().st_size
@@ -549,9 +574,9 @@ async def run_pipeline_job(
             completed_at=_now_iso(),
         )
 
-        # --- Finalize progress message with menu ---
+        # --- Finalize progress message with clean summary ---
         await reporter.finalize(
-            f"🎉 <b>Курс успешно создан!</b>\n\n📚 {structure.title}\n\nЧто дальше?",
+            f"✅ <b>Готово</b> — {structure.title}\n\nЧто дальше?",
             reply_markup=main_menu_keyboard(),
         )
 
@@ -572,6 +597,13 @@ async def run_pipeline_job(
         )
 
     finally:
+        # Close Question Bank connection
+        if "qbank_db" in dir():
+            try:
+                await qbank_db.close()
+            except Exception:
+                pass
+
         # Remove from live tracker
         JobTracker.get().remove(job_id)
 

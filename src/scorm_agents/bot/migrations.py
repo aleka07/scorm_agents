@@ -162,6 +162,24 @@ async def _migration_002_add_guidance_columns(db: aiosqlite.Connection) -> None:
         logger.info("Migration #2: Added structure_iteration column to jobs")
 
 
+async def _migration_003_add_setup_message_id(db: aiosqlite.Connection) -> None:
+    """Migration #3: Add setup_message_id column to jobs table.
+
+    Stores the Telegram message_id of the setup/progress message so
+    the pipeline can reuse it for the single-evolving-message UX.
+    """
+    cursor = await db.execute(
+        "SELECT name FROM pragma_table_info('jobs') WHERE name='setup_message_id'"
+    )
+    if await cursor.fetchone():
+        logger.info("Migration #3: setup_message_id column already exists, skipping")
+        return
+
+    await db.execute("ALTER TABLE jobs ADD COLUMN setup_message_id INTEGER")
+    await db.commit()
+    logger.info("Migration #3: Added setup_message_id column to jobs")
+
+
 # ── Migration Registry ────────────────────────────────────────────────
 
 
@@ -169,6 +187,7 @@ async def _migration_002_add_guidance_columns(db: aiosqlite.Connection) -> None:
 MIGRATIONS: list[tuple[int, str, MigrationFunc]] = [
     (1, "add_language_column", _migration_001_add_language_column),
     (2, "add_guidance_columns", _migration_002_add_guidance_columns),
+    (3, "add_setup_message_id", _migration_003_add_setup_message_id),
 ]
 
 

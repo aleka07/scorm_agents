@@ -50,6 +50,7 @@ async def process_lesson_for_module(state: dict) -> dict:
     doc_ids: list[str] | None = state.get("doc_ids")
     language: str = state.get("language", "ru")
     course_id: str = state["course_id"]
+    sibling_lessons: list[str] = state.get("sibling_lessons", [])
 
     lesson_tag = f"[M{module_index}L{lesson['lesson_index']}]"
     lesson_id = lesson["lesson_id"]
@@ -73,6 +74,8 @@ async def process_lesson_for_module(state: dict) -> dict:
         course_title=course_title,
         doc_ids=doc_ids,
         callbacks=callbacks,
+        language=language,
+        sibling_lessons=sibling_lessons,
     )
     logger.info(
         "%s Content generated (%d chars)", lesson_tag, len(lesson_content.content)
@@ -163,6 +166,11 @@ def distribute_module_lessons(state: ModuleState) -> list[Send]:
     course_id = state.get("course_id", str(uuid.uuid4()))
 
     for lesson in state["lessons"]:
+        # Collect sibling lesson titles (all other lessons in this module)
+        sibling_titles = [
+            l["title"] for l in state["lessons"]
+            if l["lesson_index"] != lesson["lesson_index"]
+        ]
         sends.append(
             Send(
                 "process_lesson",
@@ -171,12 +179,11 @@ def distribute_module_lessons(state: ModuleState) -> list[Send]:
                     "lesson": lesson,
                     "module_index": state["module_index"],
                     "module_title": state["module_title"],
-                    "course_title": state[
-                        "module_title"
-                    ],  # Use module title as course for context
+                    "course_title": state.get("course_title") or state["module_title"],
                     "doc_ids": state.get("doc_ids"),
                     "language": state.get("language", "ru"),
                     "course_id": course_id,
+                    "sibling_lessons": sibling_titles,
                     # No callbacks — avoid OTel context deadlock
                 },
             )

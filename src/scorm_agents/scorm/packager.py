@@ -147,12 +147,14 @@ async def package_course(
             for mi, module in enumerate(course_structure.modules):
                 module_id = f"module_{mi}"
 
-                # Select questions for this module
-                questions = await select_module_questions(db, module_id, seed)
+                # Select questions for this module, filtered by course language
+                questions = await select_module_questions(db, module_id, seed, language=language)
 
                 if questions:  # Only create test if questions available
                     # Render test HTML
-                    test_title = f"{module.title} Test"
+                    from scorm_agents.translations import get_text
+                    module_test_label = get_text("assessment_test.module_test_title", lang=language)
+                    test_title = f"{module.title} — {module_test_label}"
                     test_html = await render_test(
                         questions=questions,
                         test_title=test_title,
@@ -171,12 +173,14 @@ async def package_course(
 
             # Render final test
             tracker.update("📝 Assembling final test...")
-            final_questions = await select_final_questions(db, course_structure, seed)
+            final_questions = await select_final_questions(db, course_structure, seed, language=language)
 
             if final_questions:
+                from scorm_agents.translations import get_text
+                final_test_label = get_text("assessment_test.final_test_title", lang=language)
                 final_html = await render_test(
                     questions=final_questions,
-                    test_title="Final Test",
+                    test_title=final_test_label,
                     course_title=course_structure.title,
                     db=db,
                     mastery_score=mastery_score,
@@ -184,7 +188,7 @@ async def package_course(
                     test_type="final",
                 )
                 (tmp / "final_test.html").write_text(final_html, encoding="utf-8")
-                test_files.append(("final_test.html", "Final Test"))
+                test_files.append(("final_test.html", final_test_label))
 
         # Generate manifest with test flags
         has_module_tests = len(test_files) > 0 and any(

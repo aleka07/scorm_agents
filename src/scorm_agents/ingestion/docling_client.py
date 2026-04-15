@@ -91,11 +91,20 @@ class DoclingServeClient:
         file_path: Path,
         max_tokens: int = 2048,
         merge_peers: bool = True,
+        doc_id: str | None = None,
     ) -> ConversionResult:
         """Send a file to Docling Serve and return chunked results + DoclingDocument.
 
         Uses the async endpoint to avoid the 120s sync timeout limit.
         Returns a ConversionResult with both chunks and the full DoclingDocument JSON.
+
+        Args:
+            file_path: Path to the file to convert.
+            max_tokens: Maximum tokens per chunk.
+            merge_peers: Whether to merge peer chunks.
+            doc_id: Explicit document ID to assign to chunks. If None, falls back
+                to Path(filename).stem (stem-based). Pass the caller-computed
+                path_hash ID here to ensure retrieval consistency.
         """
         last_error: Exception | None = None
         for attempt in range(1, self._max_retries + 1):
@@ -105,7 +114,7 @@ class DoclingServeClient:
                     "Docling Serve task submitted: %s for %s", task_id, file_path.name
                 )
                 await self._poll_until_done(task_id)
-                return await self._fetch_result(task_id, file_path)
+                return await self._fetch_result(task_id, file_path, doc_id=doc_id)
             except (httpx.ConnectError, httpx.ReadTimeout, DoclingServeError) as e:
                 last_error = e
                 if attempt < self._max_retries:
@@ -189,9 +198,16 @@ class DoclingServeClient:
             await asyncio.sleep(poll_interval)
 
     async def _fetch_result(
-        self, task_id: str, file_path: Path
+        self, task_id: str, file_path: Path, doc_id: str | None = None
     ) -> ConversionResult:
-        """Fetch the completed result and map to ConversionResult."""
+        """Fetch the completed result and map to ConversionResult.
+
+        Args:
+            task_id: Docling Serve task ID.
+            file_path: Original file path (used for fallback doc_id and logging).
+            doc_id: Explicit document ID to use for all chunks. If None, falls
+                back to Path(filename).stem which breaks path_hash retrieval.
+        """
         resp = await self._client.get(f"/v1/result/{task_id}")
         resp.raise_for_status()
         data = resp.json()
@@ -216,10 +232,13 @@ class DoclingServeClient:
                 text = f"{prefix}\n\n{raw_text}"
             else:
                 text = raw_text
+            # Use caller-provided doc_id (e.g. path_hash) to ensure retrieval
+            # consistency. Fall back to stem only if no doc_id given.
+            chunk_doc_id = doc_id if doc_id is not None else Path(filename).stem
             chunks.append(
                 DocumentChunk(
                     text=text,
-                    doc_id=Path(filename).stem,
+                    doc_id=chunk_doc_id,
                     doc_name=filename,
                     chunk_index=item.get("chunk_index", 0),
                     headings=headings,
@@ -227,10 +246,11 @@ class DoclingServeClient:
             )
 
         logger.info(
-            "Docling Serve: %d chunks from %s (task %s)",
+            "Docling Serve: %d chunks from %s (task %s, doc_id=%s)",
             len(chunks),
             file_path.name,
             task_id,
+            doc_id or Path(file_path.name).stem,
         )
         return ConversionResult(chunks=chunks, docling_document=docling_document)
 

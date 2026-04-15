@@ -303,7 +303,7 @@ def calculate_final_test_quotas(
         ...     ]
         ... )
         >>> calculate_final_test_quotas(course, 20)
-        {'module-0': 7, 'module-1': 10, 'module-2': 3}  # Sums to 20
+        {'module_0': 7, 'module_1': 10, 'module_2': 3}  # Sums to 20
     """
     # Calculate total lessons
     total_lessons = sum(len(m.lessons) for m in course_structure.modules)
@@ -317,7 +317,7 @@ def calculate_final_test_quotas(
         tuple[str, int, float]
     ] = []  # (module_id, lesson_count, raw_quota)
     for i, module in enumerate(course_structure.modules):
-        module_id = f"module-{i}"  # Default ID if not set
+        module_id = f"module_{i}"  # Must match storage format (underscore, not hyphen)
         lesson_count = len(module.lessons)
         raw_quota = (lesson_count / total_lessons) * total_questions
         module_data.append((module_id, lesson_count, raw_quota))
@@ -357,34 +357,26 @@ async def select_module_questions(
     db: aiosqlite.Connection,
     module_id: str,
     seed: int | None = None,
+    language: str | None = None,
 ) -> list["Question"]:
     """Select questions for a module test (10 questions).
-
-    Convenience function that:
-    1. Queries all questions for the module
-    2. Applies stratified selection with MODULE_TEST_COMPOSITION
-    3. Returns selected questions
 
     Args:
         db: Database connection.
         module_id: ID of the module to select questions for.
         seed: Optional random seed for reproducibility.
+        language: Optional language filter ('ru' or 'kk').
 
     Returns:
         List of 10 selected questions (or fewer if insufficient bank).
-
-    Example:
-        >>> questions = await select_module_questions(db, "module-1", seed=12345)
-        >>> len(questions)
-        10
     """
     from scorm_agents.question_bank.db import get_questions_by_module
 
-    # Get all questions for module
-    all_questions = await get_questions_by_module(db, module_id)
+    # Get all questions for module, filtered by language
+    all_questions = await get_questions_by_module(db, module_id, language=language)
 
     if not all_questions:
-        logger.warning(f"No questions found for module {module_id}")
+        logger.warning(f"No questions found for module {module_id} (language={language})")
         return []
 
     # Apply stratified selection
@@ -402,28 +394,18 @@ async def select_final_questions(
     db: aiosqlite.Connection,
     course_structure: "CourseStructure",
     seed: int | None = None,
+    language: str | None = None,
 ) -> list["Question"]:
     """Select questions for final test (20 questions across all modules).
-
-    Convenience function that:
-    1. Calculates per-module quotas
-    2. For each module, queries questions and selects quota count
-    3. Combines all selected questions
-    4. Applies deduplication
-    5. If total < 20, logs warning and returns all available
 
     Args:
         db: Database connection.
         course_structure: Complete course structure.
         seed: Optional random seed for reproducibility.
+        language: Optional language filter ('ru' or 'kk').
 
     Returns:
         List of selected questions (target 20, may be fewer if insufficient).
-
-    Example:
-        >>> questions = await select_final_questions(db, course_structure, seed=12345)
-        >>> len(questions)
-        20
     """
     from scorm_agents.question_bank.db import get_questions_by_module
 
@@ -438,15 +420,14 @@ async def select_final_questions(
     all_selected: list["Question"] = []
 
     for module_idx, (module_id, quota) in enumerate(quotas.items()):
-        # Get questions for this module
-        module_questions = await get_questions_by_module(db, module_id)
+        # Get questions for this module, filtered by language
+        module_questions = await get_questions_by_module(db, module_id, language=language)
 
         if not module_questions:
-            logger.warning(f"No questions found for module {module_id}")
+            logger.warning(f"No questions found for module {module_id} (language={language})")
             continue
 
         # Create target composition for this module's quota
-        # Use proportional distribution based on available question types
         by_type: dict[str, list["Question"]] = {}
         for q in module_questions:
             by_type.setdefault(q.question_type, []).append(q)
@@ -456,7 +437,6 @@ async def select_final_questions(
         module_target: dict[str, int] = {}
 
         for qtype, qlist in by_type.items():
-            # Proportional allocation
             type_share = len(qlist) / total_available
             type_quota = int(quota * type_share)
             module_target[qtype] = type_quota
@@ -464,7 +444,6 @@ async def select_final_questions(
         # Adjust to ensure we hit quota exactly
         current_total = sum(module_target.values())
         if current_total < quota:
-            # Add remainder to largest type
             largest_type = max(by_type.keys(), key=lambda t: len(by_type[t]))
             module_target[largest_type] += quota - current_total
 
@@ -474,7 +453,7 @@ async def select_final_questions(
             module_target,
             seed=seed + module_idx
             if seed is not None
-            else None,  # Vary seed per module
+            else None,
         )
 
         all_selected.extend(selected)
@@ -490,7 +469,6 @@ async def select_final_questions(
             f"(target 20) — insufficient question bank"
         )
     else:
-        # If we have more than 20, trim to exactly 20
         all_selected = all_selected[:20]
 
     logger.info(f"Selected {len(all_selected)} questions for final test")

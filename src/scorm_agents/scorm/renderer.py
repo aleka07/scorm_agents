@@ -111,6 +111,8 @@ def create_renderer() -> Callable:
         course_title: str,
         mastery_score: int,
         total_lessons: int,
+        prev_file: str | None = None,
+        next_file: str | None = None,
         language: str = "ru",
     ) -> str:
         """Render a single lesson SCO page.
@@ -123,6 +125,8 @@ def create_renderer() -> Callable:
             course_title: Course title for the header.
             mastery_score: Pass threshold (0-100).
             total_lessons: Total number of lessons in the course.
+            prev_file: Filename of previous lesson (for navigation).
+            next_file: Filename of next lesson (for navigation).
             language: Language code ('ru' or 'kk'), defaults to 'ru'.
 
         Returns:
@@ -265,38 +269,38 @@ def _prepare_test_ui_strings(language: str) -> dict[str, str]:
     return {
         # Instructions and labels
         "instructions_heading": get_text(
-            "terminology.test_instructions", lang=language, default="Test Instructions"
+            "assessment_test.test_instructions", lang=language
         ),
         "passing_score_text": get_text(
-            "terminology.passing_score", lang=language, default="Passing Score"
+            "assessment_test.passing_score", lang=language
         ),
         "question_label": get_text(
-            "terminology.question", lang=language, default="Question"
+            "assessment_test.question_label", lang=language
         ),
-        "true_label": get_text("terminology.true", lang=language, default="True"),
-        "false_label": get_text("terminology.false", lang=language, default="False"),
+        "true_label": get_text("assessment_test.true_label", lang=language),
+        "false_label": get_text("assessment_test.false_label", lang=language),
         "select_placeholder": get_text(
-            "terminology.select_option", lang=language, default="Select..."
+            "assessment_test.select_option", lang=language
         ),
         "submit_button": get_text(
-            "terminology.submit_test", lang=language, default="Submit Test"
+            "assessment_test.submit_test", lang=language
         ),
         # Results
         "results_heading": get_text(
-            "terminology.test_results", lang=language, default="Test Results"
+            "assessment_test.result", lang=language
         ),
-        "pass_status": get_text("terminology.passed", lang=language, default="PASSED"),
+        "pass_status": get_text("assessment_test.test_passed", lang=language),
         "fail_status": get_text(
-            "terminology.failed", lang=language, default="NOT PASSED"
+            "assessment_test.test_failed", lang=language
         ),
         "correct_label": get_text(
-            "terminology.correct", lang=language, default="Correct"
+            "terminology.correct", lang=language
         ),
         "incorrect_label": get_text(
-            "terminology.incorrect", lang=language, default="Incorrect"
+            "terminology.incorrect", lang=language
         ),
         "review_heading": get_text(
-            "terminology.question_review", lang=language, default="Question Review"
+            "assessment_test.review_answers", lang=language
         ),
     }
 
@@ -305,7 +309,8 @@ async def _prepare_test_assessment_data(questions: list, db) -> list[dict]:
     """Prepare assessment data for the test template with database lookup.
 
     Fetches MCQ options and matching pairs from database and formats
-    them for the Jinja2 template.
+    them for the Jinja2 template.  MCQ options are shuffled to prevent
+    the correct answer from always being in the same position.
 
     Args:
         questions: List of Question objects from Question Bank
@@ -328,7 +333,12 @@ async def _prepare_test_assessment_data(questions: list, db) -> list[dict]:
         if q.question_type == "mcq":
             # Fetch MCQ options from database
             options = await get_mcq_options(db, q.question_id)
-            q_data["options"] = [{"text": opt.option_text} for opt in options]
+            # Shuffle options to randomize correct answer position
+            shuffled = list(options)
+            random.shuffle(shuffled)
+            q_data["options"] = [{"text": opt.option_text} for opt in shuffled]
+            # Store shuffled order for answer key alignment
+            q_data["_shuffled_options"] = shuffled
 
         elif q.question_type == "matching":
             # Fetch matching pairs from database
@@ -336,8 +346,11 @@ async def _prepare_test_assessment_data(questions: list, db) -> list[dict]:
             q_data["pairs"] = [
                 {"left": p.left_text, "right": p.right_text} for p in pairs
             ]
-            # Get all right-side values for dropdown options
-            q_data["all_rights"] = [p.right_text for p in pairs]
+            # Shuffle right-side values for dropdown options
+            rights = [p.right_text for p in pairs]
+            shuffled_rights = list(rights)
+            random.shuffle(shuffled_rights)
+            q_data["all_rights"] = shuffled_rights
 
         # True/False needs no additional data
 
@@ -346,30 +359,60 @@ async def _prepare_test_assessment_data(questions: list, db) -> list[dict]:
     return formatted
 
 
-def _build_test_answer_key(questions: list) -> list[dict]:
+async def _build_test_answer_key(
+    questions: list, questions_data: list[dict], db
+) -> list[dict]:
     """Build the JSON answer key for client-side grading from Question Bank data.
+
+    Uses the shuffled options from _prepare_test_assessment_data to find
+    the correct index AFTER shuffling, so the answer key matches the
+    displayed order exactly.
 
     Args:
         questions: List of Question objects from Question Bank
+        questions_data: Prepared question data from _prepare_test_assessment_data
+            (contains _shuffled_options for MCQs)
+        db: Database connection for fallback lookups
 
     Returns:
         List of answer objects for JavaScript scoring
     """
-    from scorm_agents.question_bank.schema import Question
+    import json as _json
+
+    from scorm_agents.question_bank.db import get_mcq_options, get_matching_pairs
 
     answers = []
 
     for idx, q in enumerate(questions):
         ans = {"type": q.question_type}
+        q_data = questions_data[idx] if idx < len(questions_data) else {}
 
         if q.question_type == "mcq":
-            # correct_answer contains the option_id or index
-            # Parse as index if it's numeric
-            try:
-                ans["correct"] = int(q.correct_answer)
-            except (ValueError, TypeError):
-                # If not numeric, default to first option
-                ans["correct"] = 0
+            # Use the shuffled options stored during _prepare_test_assessment_data
+            shuffled_opts = q_data.get("_shuffled_options")
+            if shuffled_opts:
+                # Find the correct option index in the shuffled order
+                correct_idx = next(
+                    (i for i, opt in enumerate(shuffled_opts) if opt.is_correct),
+                    0,
+                )
+                ans["correct"] = correct_idx
+                # Add explanation: show the correct option text
+                correct_opt = shuffled_opts[correct_idx]
+                ans["explanation"] = correct_opt.option_text
+            else:
+                # Fallback: fetch from DB directly
+                options = await get_mcq_options(db, q.question_id)
+                # correct_answer stores the option_id of the correct option
+                correct_idx = next(
+                    (i for i, opt in enumerate(options) if opt.is_correct),
+                    0,
+                )
+                ans["correct"] = correct_idx
+                if options and correct_idx < len(options):
+                    ans["explanation"] = options[correct_idx].option_text
+                else:
+                    ans["explanation"] = ""
 
         elif q.question_type == "true_false":
             ans["correct"] = (
@@ -377,21 +420,28 @@ def _build_test_answer_key(questions: list) -> list[dict]:
                 if isinstance(q.correct_answer, str)
                 else "true"
             )
+            # Explanation: show the correct boolean
+            ans["explanation"] = (
+                "True / Верно" if ans["correct"] == "true" else "False / Неверно"
+            )
 
         elif q.question_type == "matching":
-            # correct_answer contains JSON of pairs
+            # correct_answer stores JSON of pairs: [{"left":"...","right":"..."},...]
+            # JS template compares against flat right-side strings from <select>
             try:
-                import json
-
-                ans["correct"] = json.loads(q.correct_answer)
-            except (json.JSONDecodeError, TypeError):
-                # Fallback to empty list
-                ans["correct"] = []
+                parsed = _json.loads(q.correct_answer)
+                # Extract ONLY right-side values as flat strings
+                ans["correct"] = [p["right"] for p in parsed]
+            except (_json.JSONDecodeError, TypeError, KeyError):
+                # Fallback: fetch from DB
+                pairs = await get_matching_pairs(db, q.question_id)
+                ans["correct"] = [p.right_text for p in pairs]
+            ans["explanation"] = ""
 
         # Add short text for review
         ans["shortText"] = (
-            q.question_text[:50] + "..."
-            if len(q.question_text) > 50
+            q.question_text[:80] + "..."
+            if len(q.question_text) > 80
             else q.question_text
         )
 
@@ -439,8 +489,9 @@ async def render_test(
     # Prepare question data (fetch options/pairs from DB)
     questions_data = await _prepare_test_assessment_data(questions, db)
 
-    # Build answer key for client-side grading
-    answers_json = json.dumps(_build_test_answer_key(questions), ensure_ascii=False)
+    # Build answer key for client-side grading (async — uses shuffled options)
+    answer_key = await _build_test_answer_key(questions, questions_data, db)
+    answers_json = json.dumps(answer_key, ensure_ascii=False)
 
     # Build test info text
     question_count = len(questions)

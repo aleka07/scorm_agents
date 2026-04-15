@@ -9,6 +9,7 @@
 #   ./deploy/manage.sh status    — Show service status
 #   ./deploy/manage.sh logs      — Follow live journal logs
 #   ./deploy/manage.sh logs-since <TIME> — Show logs since <TIME> (e.g. "1 hour ago")
+#   ./deploy/manage.sh kill-others  — Kill all rogue bot processes (keep systemd service)
 #   ./deploy/manage.sh uninstall — Stop, disable, and remove the service
 
 set -euo pipefail
@@ -37,8 +38,10 @@ Commands:
   stop         Stop the service
   restart      Restart the service
   status       Show current service status
+  check        Check that exactly one bot instance is running
   logs         Follow live journal logs (Ctrl+C to stop)
   logs-since   Show logs since a time, e.g. "1 hour ago"
+  kill-others  Kill all rogue bot processes outside systemd (fixes TelegramConflictError)
   uninstall    Stop, disable, and remove the service
 
 Examples:
@@ -122,6 +125,69 @@ cmd_logs_since() {
     journalctl -u "${SERVICE_NAME}" --since "${since}" --no-pager
 }
 
+cmd_check() {
+    local svc_pid
+    svc_pid=$(systemctl show -p MainPID --value "${SERVICE_NAME}" 2>/dev/null || echo "0")
+
+    echo "── ${SERVICE_NAME} process check ──"
+
+    # Systemd service state
+    local svc_state
+    svc_state=$(systemctl is-active "${SERVICE_NAME}" 2>/dev/null || echo "inactive")
+    if [[ "${svc_state}" == "active" ]]; then
+        echo "✓ systemd service: active (PID ${svc_pid})"
+    else
+        echo "✗ systemd service: ${svc_state}"
+    fi
+
+    # Count all matching python processes (including rogue ones)
+    local pids
+    mapfile -t pids < <(pgrep -f "scorm_agents.bot" 2>/dev/null || true)
+    local count=${#pids[@]}
+
+    if [[ ${count} -eq 0 ]]; then
+        echo "✗ No bot processes found — service may have crashed"
+        exit 1
+    elif [[ ${count} -eq 1 ]]; then
+        echo "✓ Exactly 1 bot process running (PID ${pids[0]})"
+    else
+        echo "⚠ WARNING: ${count} bot processes running — possible TelegramConflictError!"
+        echo "  PIDs:"
+        for pid in "${pids[@]}"; do
+            if [[ "${pid}" == "${svc_pid}" ]]; then
+                echo "    PID ${pid}  ← managed by systemd"
+            else
+                echo "    PID ${pid}  ← ROGUE (use kill-others to remove)"
+            fi
+        done
+        exit 1
+    fi
+}
+
+cmd_kill_others() {
+    # Find the PID managed by systemd
+    local svc_pid
+    svc_pid=$(systemctl show -p MainPID --value "${SERVICE_NAME}" 2>/dev/null || echo "0")
+
+    # Find all other python processes running the bot
+    local killed=0
+    while IFS= read -r line; do
+        local pid
+        pid=$(echo "${line}" | awk '{print $1}')
+        if [[ "${pid}" == "${svc_pid}" ]] || [[ -z "${pid}" ]]; then
+            continue
+        fi
+        echo "  Killing rogue bot process PID ${pid}..."
+        kill "${pid}" 2>/dev/null && killed=$((killed + 1)) || true
+    done < <(pgrep -a -f "scorm_agents.bot" | grep -v grep)
+
+    if [[ ${killed} -eq 0 ]]; then
+        echo "✓ No rogue processes found (systemd service PID=${svc_pid} is the only one)."
+    else
+        echo "✓ Killed ${killed} rogue process(es). Systemd service (PID=${svc_pid}) kept running."
+    fi
+}
+
 cmd_uninstall() {
     echo "── Uninstalling ${SERVICE_NAME} ──"
 
@@ -151,9 +217,11 @@ case "${1:-}" in
     stop)       cmd_stop ;;
     restart)    cmd_restart ;;
     status)     cmd_status ;;
+    check)      cmd_check ;;
     logs)       cmd_logs ;;
-    logs-since) shift; cmd_logs_since "$@" ;;
-    uninstall)  cmd_uninstall ;;
+    logs-since)   shift; cmd_logs_since "$@" ;;
+    kill-others)  cmd_kill_others ;;
+    uninstall)    cmd_uninstall ;;
     --help|-h|"")
         usage
         ;;

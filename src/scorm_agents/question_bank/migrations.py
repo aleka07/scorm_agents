@@ -121,9 +121,40 @@ async def _migration_001_initial_schema(db: aiosqlite.Connection) -> None:
 # ── Migration Registry ────────────────────────────────────────────────
 
 
+async def _migration_002_add_language_column(db: aiosqlite.Connection) -> None:
+    """Migration #2: Add language column to questions table.
+
+    Adds 'language' column (TEXT, DEFAULT 'ru') so questions can be
+    filtered by the course language when assembling tests.
+    Existing questions default to 'ru' (safe fallback).
+    """
+    logger.info("Migration #2: Adding language column to questions table")
+    try:
+        await db.execute("""
+            ALTER TABLE questions ADD COLUMN language TEXT NOT NULL DEFAULT 'ru'
+        """)
+        await db.commit()
+        logger.info("Migration #2: language column added")
+    except Exception as e:
+        # Column may already exist if migration ran partially
+        logger.debug(f"Migration #2 note (column may already exist): {e}")
+
+    # Add index for language filtering
+    try:
+        await db.execute("""
+            CREATE INDEX IF NOT EXISTS idx_questions_module_lang
+            ON questions(module_id, language)
+        """)
+        await db.commit()
+        logger.info("Migration #2: index on (module_id, language) created")
+    except Exception as e:
+        logger.debug(f"Migration #2 index note: {e}")
+
+
 # Ordered list of migrations: (version, name, async_function)
 MIGRATIONS: list[tuple[int, str, MigrationFunc]] = [
     (1, "initial_schema", _migration_001_initial_schema),
+    (2, "add_language_column", _migration_002_add_language_column),
 ]
 
 

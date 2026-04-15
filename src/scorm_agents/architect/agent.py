@@ -44,7 +44,7 @@ or to compare how different documents cover the same topic.
 - Write ALL text in the TARGET LANGUAGE specified by the user (ru for Russian, kk for Kazakh).
 - If source documents are in a different language, TRANSLATE and ADAPT the content to the target language.
 - Use proper terminology from the terminology glossary for the target language.
-- Aim for 3-8 lessons per module, 2-5 modules total (adjust to content).
+- Aim for 3-8 lessons per module. The number of modules is determined by the content scope and any user constraints below.
 - Base everything on the actual document content — do not invent topics.
 - Use a mix of `get_chapter_text()` and `search_documents()` to understand the material thoroughly.
 
@@ -129,7 +129,9 @@ def build_system_prompt(
         lines.append("")
         if num_sections is not None:
             lines.append(
-                f"You MUST structure the course to have EXACTLY {num_sections} modules."
+                f"You MUST structure the course to have EXACTLY {num_sections} modules. "
+                f"This is a hard requirement — do not create more or fewer modules. "
+                f"Every module must be a separate, meaningful topic group."
             )
         if course_hours is not None:
             lines.append(
@@ -199,9 +201,12 @@ def _build_system_prompt(
     lang_name = "Russian" if language == "ru" else "Kazakh"
     prompt += (
         f"\n\n## Target Language\n\n"
-        f"You MUST write ALL course content in **{language}** language ({lang_name}).\n"
+        f"CRITICAL: You MUST write ALL course content in **{language}** language ({lang_name}).\n"
+        f"Every title, description, objective, and any other text MUST be in {lang_name}.\n"
+        f"Not a single word in any other language is acceptable.\n"
         f"If source documents are in a different language, translate and adapt the content.\n"
-        f"Use culturally-appropriate terminology and avoid anglicisms."
+        f"Use culturally-appropriate terminology and avoid anglicisms.\n"
+        f"This is a zero-tolerance requirement — 100% of your output must be in {lang_name}."
     )
 
     return prompt

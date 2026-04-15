@@ -187,7 +187,12 @@ async def cb_start_upload(callback: types.CallbackQuery, state: FSMContext) -> N
             return
 
     # ── Concurrency guard — block if job already active ─────────
-    from scorm_agents.bot.db import get_user_active_jobs
+    from scorm_agents.bot.db import cleanup_stale_jobs, get_user_active_jobs
+
+    # Auto-cleanup stale jobs that may have been left by crashed pipelines
+    cleaned = await cleanup_stale_jobs(db, max_age_hours=2.0)
+    if cleaned:
+        logger.info("Auto-cleaned %d stale jobs for user %d", cleaned, callback.from_user.id)
 
     active_jobs = await get_user_active_jobs(db, callback.from_user.id)
     if active_jobs:
@@ -417,9 +422,12 @@ async def cb_upload_done(
         await safe_callback_answer(callback)
         return
 
-    # Save default syllabus config with default language
+    # Save default language config
     await upsert_language_config(db, user.id, "ru")
-    await upsert_syllabus_config(db, user.id, 2.0, 3)
+    # Only initialize syllabus config if user has no saved config (don't overwrite their choices)
+    existing_config = await get_syllabus_config(db, user.id)
+    if not existing_config:
+        await upsert_syllabus_config(db, user.id, 2.0, 3)
 
     # Transition to language selection (before syllabus config)
     await state.set_state(LanguageStates.selecting)
@@ -617,9 +625,15 @@ async def _create_and_enqueue_job(
         f"Я сообщу, когда курс будет готов! ⏳"
     )
     try:
-        await message.edit_text(enqueue_text)  # type: ignore[union-attr]
+        result_msg = await message.edit_text(enqueue_text)  # type: ignore[union-attr]
     except (TelegramBadRequest, Exception):
-        await message.answer(enqueue_text)  # type: ignore[union-attr]
+        result_msg = await message.answer(enqueue_text)  # type: ignore[union-attr]
+
+    # Save setup message_id so pipeline_runner can reuse this message for progress
+    if result_msg and hasattr(result_msg, "message_id"):
+        from scorm_agents.bot.db import update_job_setup_message_id
+        await update_job_setup_message_id(db, job.id, result_msg.message_id)  # type: ignore[arg-type]
+
     await state.clear()
 
 

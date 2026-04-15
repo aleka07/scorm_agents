@@ -22,6 +22,9 @@ def build_doc_id(file_path: Path, strategy: str = "stem") -> str:
     if strategy == "path_hash":
         digest = hashlib.sha1(str(file_path.resolve()).encode("utf-8")).hexdigest()[:12]
         return f"{file_path.stem}__{digest}"
+    if strategy == "content_hash":
+        digest = hashlib.sha256(file_path.read_bytes()).hexdigest()[:12]
+        return f"{file_path.stem}__{digest}"
     raise ValueError(f"Unsupported doc_id strategy: {strategy}")
 
 

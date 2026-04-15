@@ -48,6 +48,7 @@ class Job(BaseModel):
     proposed_structure: str | None = None  # JSON string of CourseStructure
     structure_approved: bool = False  # True if user approved
     structure_iteration: int = 0  # Modification round counter (0-3)
+    setup_message_id: int | None = None  # Telegram message_id for setup/progress
 
 
 class PendingUpload(BaseModel):

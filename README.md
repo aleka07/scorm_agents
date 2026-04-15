@@ -232,6 +232,6 @@ archive/                   # Archived non-essential files
 ├── Docling_test/         # Experimental document processing
 └── dotdirs/              # Hidden directories (.agent, .gemini)
 
-.planning/                 # Project planning documents (GSD workflow)
+archive/gsd/.planning/     # Archived planning and workflow history
 
 ```

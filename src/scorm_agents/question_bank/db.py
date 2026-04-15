@@ -29,7 +29,9 @@ from scorm_agents.question_bank.queries import (
     SELECT_MATCHING_PAIRS_BY_QUESTION,
     SELECT_QUESTIONS_BY_LESSON,
     SELECT_QUESTIONS_BY_MODULE,
+    SELECT_QUESTIONS_BY_MODULE_LANG,
     SELECT_QUESTIONS_BY_MODULE_TYPE,
+    SELECT_QUESTIONS_BY_MODULE_TYPE_LANG,
     UPDATE_QUESTION_USAGE,
 )
 
@@ -140,6 +142,7 @@ async def save_question(db: aiosqlite.Connection, question: "Question") -> str:
         question.created_at,
         question.used_in_tests,
         question.generation_pass,
+        getattr(question, "language", "ru"),
     )
 
     await db.execute(
@@ -147,8 +150,8 @@ async def save_question(db: aiosqlite.Connection, question: "Question") -> str:
         INSERT INTO questions (
             question_id, lesson_id, module_id, course_id, question_type,
             difficulty, quality_score, question_text, correct_answer,
-            created_at, used_in_tests, generation_pass
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            created_at, used_in_tests, generation_pass, language
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(question_id) DO UPDATE SET
             lesson_id = excluded.lesson_id,
             module_id = excluded.module_id,
@@ -160,7 +163,8 @@ async def save_question(db: aiosqlite.Connection, question: "Question") -> str:
             correct_answer = excluded.correct_answer,
             created_at = excluded.created_at,
             used_in_tests = excluded.used_in_tests,
-            generation_pass = excluded.generation_pass
+            generation_pass = excluded.generation_pass,
+            language = excluded.language
         """,
         params,
     )
@@ -282,6 +286,7 @@ async def get_questions_by_module(
     db: aiosqlite.Connection,
     module_id: str,
     question_type: str | None = None,
+    language: str | None = None,
 ) -> list["Question"]:
     """Get all questions for a specific module.
 
@@ -289,15 +294,24 @@ async def get_questions_by_module(
         db: Database connection.
         module_id: ID of the module to get questions for.
         question_type: Optional filter by question type ('mcq', 'true_false', 'matching').
+        language: Optional filter by language ('ru' or 'kk').
 
     Returns:
         List of Question objects, ordered by creation date (newest first).
     """
     from scorm_agents.question_bank.schema import Question
 
-    if question_type:
+    if question_type and language:
+        cursor = await db.execute(
+            SELECT_QUESTIONS_BY_MODULE_TYPE_LANG, (module_id, question_type, language)
+        )
+    elif question_type:
         cursor = await db.execute(
             SELECT_QUESTIONS_BY_MODULE_TYPE, (module_id, question_type)
+        )
+    elif language:
+        cursor = await db.execute(
+            SELECT_QUESTIONS_BY_MODULE_LANG, (module_id, language)
         )
     else:
         cursor = await db.execute(SELECT_QUESTIONS_BY_MODULE, (module_id,))

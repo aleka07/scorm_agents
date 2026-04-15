@@ -73,6 +73,7 @@ class ModuleState(TypedDict):
     settings: Any  # Settings for LLM and DB connections
     module_index: int  # Index in course structure
     module_title: str  # Module title for identification
+    course_title: str  # Parent course title for RAG context
     lessons: list[LessonInfo]  # Lessons to process in parallel
     doc_ids: list[str] | None  # Document IDs for RAG context
     language: str  # Language code ('ru' or 'kk')
