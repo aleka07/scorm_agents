@@ -52,6 +52,10 @@ Examples:
 EOF
 }
 
+ensure_runtime_dirs() {
+    mkdir -p "${PROJECT_DIR}/data" "${PROJECT_DIR}/output" "${HOME}/.cache"
+}
+
 cmd_install() {
     echo "── Installing ${SERVICE_NAME} ──"
 
@@ -72,6 +76,9 @@ cmd_install() {
         echo "✓ .env already exists — skipping copy"
     fi
 
+    ensure_runtime_dirs
+    echo "✓ Runtime directories ready"
+
     # Copy service file and enable
     sudo cp "${SERVICE_SRC}" "${SYSTEMD_DEST}"
     echo "✓ Copied service file → ${SYSTEMD_DEST}"
@@ -91,6 +98,7 @@ cmd_install() {
 
 cmd_start() {
     echo "Starting ${SERVICE_NAME}..."
+    ensure_runtime_dirs
     sudo systemctl start "${SERVICE_NAME}"
     echo "✓ Started. Check status with: $(basename "$0") status"
 }
@@ -103,6 +111,7 @@ cmd_stop() {
 
 cmd_restart() {
     echo "Restarting ${SERVICE_NAME}..."
+    ensure_runtime_dirs
     sudo systemctl restart "${SERVICE_NAME}"
     echo "✓ Restarted. Check status with: $(basename "$0") status"
 }

@@ -96,6 +96,7 @@ async def main() -> None:
         # Store db and queue on bot for handler access
         bot._dp_db = db  # type: ignore[attr-defined]
         bot._dp_queue = job_queue  # type: ignore[attr-defined]
+        bot._dp_job_queue = job_queue  # type: ignore[attr-defined]
 
         # ── Recover stale jobs from previous session ─────────────────
         # If the bot was killed mid-pipeline, jobs stay in 'processing'

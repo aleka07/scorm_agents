@@ -60,6 +60,30 @@ async def test_conversation_history_loading(db):
     assert messages[3].content == "Новый вопрос"  # HumanMessage
 
 
+def test_current_user_context_is_after_history():
+    """Fresh user state should override stale course names in chat history."""
+    class Msg:
+        def __init__(self, role: str, content: str):
+            self.role = role
+            self.content = content
+
+    history = [
+        Msg("user", "что сейчас?"),
+        Msg("assistant", "Курс «lets-go» генерируется."),
+    ]
+
+    messages = _build_messages(
+        history,
+        "так что сейчас?",
+        user_context='• СЕЙЧАС ИДЁТ ГЕНЕРАЦИЯ КУРСА "Unity"!',
+    )
+
+    assert messages[-2].type == "human"
+    assert "Unity" in messages[-2].content
+    assert "важнее старой истории" in messages[-2].content
+    assert messages[-1].content == "так что сейчас?"
+
+
 @pytest.mark.asyncio
 async def test_conversation_history_limit(db):
     """History limit should be respected."""

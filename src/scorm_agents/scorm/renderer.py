@@ -343,6 +343,7 @@ async def _prepare_test_assessment_data(questions: list, db) -> list[dict]:
         elif q.question_type == "matching":
             # Fetch matching pairs from database
             pairs = await get_matching_pairs(db, q.question_id)
+            q_data["text"] = _clean_matching_question_text(q.question_text, pairs)
             q_data["pairs"] = [
                 {"left": p.left_text, "right": p.right_text} for p in pairs
             ]
@@ -357,6 +358,39 @@ async def _prepare_test_assessment_data(questions: list, db) -> list[dict]:
         formatted.append(q_data)
 
     return formatted
+
+
+def _clean_matching_question_text(question_text: str, pairs: list) -> str:
+    """Remove leaked matching answers from legacy question_text values."""
+    text = (question_text or "").strip()
+    if not text:
+        return text
+
+    earliest_pair_pos: int | None = None
+    for pair in pairs:
+        left = getattr(pair, "left_text", "")
+        right = getattr(pair, "right_text", "")
+        if not left or not right:
+            continue
+
+        left_pos = text.find(left)
+        right_pos = text.find(right)
+        if left_pos >= 0 and right_pos > left_pos:
+            earliest_pair_pos = (
+                left_pos
+                if earliest_pair_pos is None
+                else min(earliest_pair_pos, left_pos)
+            )
+
+    if earliest_pair_pos is not None:
+        cleaned = text[:earliest_pair_pos].strip(" \t\r\n:-—–")
+        if cleaned:
+            return cleaned
+
+    first_line = next(
+        (line.strip() for line in text.splitlines() if line.strip()), text
+    )
+    return first_line
 
 
 async def _build_test_answer_key(
@@ -438,11 +472,11 @@ async def _build_test_answer_key(
                 ans["correct"] = [p.right_text for p in pairs]
             ans["explanation"] = ""
 
-        # Add short text for review
+        # Add the visible prompt for review; for matching this may differ from
+        # legacy question_text because old rows stored answer pairs there.
+        display_text = q_data.get("text", q.question_text)
         ans["shortText"] = (
-            q.question_text[:80] + "..."
-            if len(q.question_text) > 80
-            else q.question_text
+            display_text[:80] + "..." if len(display_text) > 80 else display_text
         )
 
         answers.append(ans)

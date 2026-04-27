@@ -359,10 +359,9 @@ def _convert_to_question_bank_format(
                 pairs.append(mp)
                 pair_order_data.append({"left": pair.left, "right": pair.right})
 
-            # Create question with instruction as question_text
-            question_text = f"{matching.instruction}\n" + "\n".join(
-                [f"{p.left} — {p.right}" for p in matching.pairs]
-            )
+            # Keep answers out of visible question_text. Matching pairs are stored
+            # separately in matching_pairs and correct_answer.
+            question_text = matching.instruction.strip()
 
             question = Question(
                 question_id=question_id,

@@ -487,6 +487,73 @@ class TestTestTemplateMatchingSelects:
         assert "Left 2" in html
         assert "Left 3" in html
 
+    @pytest.mark.asyncio
+    async def test_matching_question_text_hides_legacy_answer_pairs(self):
+        """Legacy matching question_text may contain answers; visible prompt must not."""
+        from scorm_agents.scorm.renderer import render_test
+
+        now = datetime.now(timezone.utc).isoformat()
+        questions = [
+            Question(
+                question_id="match-legacy",
+                lesson_id="lesson_0",
+                module_id="module_0",
+                course_id="course_1",
+                question_type="matching",
+                difficulty="medium",
+                quality_score=4.0,
+                question_text=(
+                    "Match terms with definitions. "
+                    "Term A — Definition A Term B — Definition B"
+                ),
+                correct_answer='[{"left":"Term A","right":"Definition A"},'
+                '{"left":"Term B","right":"Definition B"}]',
+                created_at=now,
+            ),
+        ]
+
+        mock_db = AsyncMock()
+
+        with patch(
+            "scorm_agents.question_bank.db.get_matching_pairs"
+        ) as mock_get_matching:
+            mock_get_matching.return_value = [
+                MatchingPair(
+                    pair_id="p1",
+                    question_id="match-legacy",
+                    left_text="Term A",
+                    right_text="Definition A",
+                    display_order=0,
+                ),
+                MatchingPair(
+                    pair_id="p2",
+                    question_id="match-legacy",
+                    left_text="Term B",
+                    right_text="Definition B",
+                    display_order=1,
+                ),
+            ]
+
+            html = await render_test(
+                questions=questions,
+                test_title="Matching Test",
+                course_title="Test Course",
+                db=mock_db,
+                mastery_score=80,
+                language="ru",
+                test_type="module",
+            )
+
+        question_text_match = re.search(
+            r'<div class="question-text">(.*?)</div>', html, re.DOTALL
+        )
+        assert question_text_match is not None
+        visible_question_text = question_text_match.group(1)
+        assert visible_question_text == "Match terms with definitions."
+        assert "Definition A" not in visible_question_text
+        assert "Definition B" not in visible_question_text
+        assert '"shortText": "Match terms with definitions."' in html
+
 
 class TestTestTemplateLocalization:
     """Test 5: test_test_template_localization — verify ru/kk strings."""

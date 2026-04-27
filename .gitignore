@@ -4,6 +4,7 @@
 
 # Python
 __pycache__/
+**/__pycache__/
 *.py[cod]
 *.egg-info/
 dist/
@@ -30,8 +31,26 @@ Thumbs.db
 
 # Testing
 .pytest_cache/
+.ruff_cache/
 htmlcov/
 .coverage
 
 output/
 RAG_Test/
+
+# JavaScript dependencies
+node_modules/
+**/node_modules/
+
+# Generated analysis/export artifacts
+graphify-out/
+**/graphify-out/
+
+# Local archives / scratch
+archive/
+oldAGENTS.md
+<MagicMock*/
+
+AGENTS.md
+
+docs/

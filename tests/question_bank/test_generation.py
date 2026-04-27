@@ -8,9 +8,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from scorm_agents.assessment.generator import (
     _build_context_block,
     _build_generation_prompt,
+    _convert_to_question_bank_format,
     _deduplicate_exact,
     generate_lesson_questions_3pass,
 )
+from scorm_agents.assessment.schema import MatchingPair, MatchingQuestion
 from scorm_agents.question_bank.schema import Question
 from scorm_agents.writer.schema import LessonContent
 
@@ -121,6 +123,32 @@ async def test_generate_lesson_questions_3pass_returns_18_to_30_questions():
     # Verify: 18-30 questions (3 passes × (3+2+1) = 18 minimum)
     # Note: With different question texts per pass, deduplication won't remove any
     assert 18 <= len(questions) <= 30, f"Expected 18-30 questions, got {len(questions)}"
+
+
+def test_matching_question_text_does_not_include_answers():
+    """Matching question_text should not expose left/right answer pairs."""
+    matching = MatchingQuestion(
+        instruction="Match terms with their definitions.",
+        pairs=[
+            MatchingPair(left="Term A", right="Definition A"),
+            MatchingPair(left="Term B", right="Definition B"),
+        ],
+    )
+
+    questions, _, matching_pairs = _convert_to_question_bank_format(
+        mcq_list=[],
+        tf_list=[],
+        matching_list=[matching],
+        lesson_id="lesson-1",
+        module_id="module-1",
+        course_id="course-1",
+        generation_pass=1,
+    )
+
+    question = questions[0]
+    assert question.question_text == "Match terms with their definitions."
+    assert "Definition A" not in question.question_text
+    assert matching_pairs[question.question_id][0].right_text == "Definition A"
 
 
 @pytest.mark.asyncio

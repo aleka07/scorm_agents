@@ -608,7 +608,7 @@ async def _create_and_enqueue_job_from_state(
     pending = await get_queued_jobs_count(db)
 
     if pending <= 1:
-        pos_msg = "🚀 Ваш курс первый в очереди — начинаю генерацию!"
+        pos_msg = "🚀 Начинаю генерацию курса!"
     else:
         pos_msg = f"📊 Позиция в очереди: <b>{pending}</b>"
 
@@ -728,7 +728,7 @@ async def cb_approve_structure(
     if pending > 1:
         text += f"\n\n📊 Позиция в очереди: <b>{pending}</b>"
     elif job_id:
-        text += "\n\n🚀 Ваш курс первый в очереди — начинаю генерацию!"
+        text += "\n\n🚀 Начинаю генерацию курса!"
 
     try:
         await callback.message.edit_text(text)  # type: ignore[union-attr]

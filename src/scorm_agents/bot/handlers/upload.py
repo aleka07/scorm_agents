@@ -614,7 +614,7 @@ async def _create_and_enqueue_job(
     pending = await get_queued_jobs_count(db)  # type: ignore[arg-type]
 
     if pending <= 1:
-        pos_msg = "🚀 Ваш курс первый в очереди — начинаю генерацию!"
+        pos_msg = "🚀 Начинаю генерацию курса!"
     else:
         pos_msg = f"📊 Позиция в очереди: <b>{pending}</b>"
 

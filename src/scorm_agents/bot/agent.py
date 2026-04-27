@@ -77,7 +77,7 @@ async def build_user_context(
     free_runs_used = await get_free_runs_used(db, user_id)
     # Determine tier status
     if free_runs_used >= settings.max_free_runs:
-        tier_status = "Лимит исчерпан — предложи связаться с нами (📞 +7 (777) 123-45-67, 📧 info@digitalegiz.kz)"
+        tier_status = "Лимит исчерпан — предложи написать админу @alikhan_amirkhan"
     else:
         remaining = settings.max_free_runs - free_runs_used
         tier_status = f"Бесплатный тариф доступен ({remaining} генерация(й) осталось)"
@@ -135,15 +135,20 @@ def _build_messages(
     user_context: str = "",
 ) -> list:
     """Convert DB conversation rows + new user text into LangChain messages."""
-    system_content = SYSTEM_PROMPT
-    if user_context:
-        system_content = SYSTEM_PROMPT + "\n\n" + user_context
-    messages: list = [SystemMessage(content=system_content)]
+    messages: list = [SystemMessage(content=SYSTEM_PROMPT)]
     for msg in history:
         if msg.role == "user":
             messages.append(HumanMessage(content=msg.content))
         elif msg.role == "assistant":
             messages.append(AIMessage(content=msg.content))
+    if user_context:
+        messages.append(HumanMessage(content=(
+            "Служебный контекст перед ответом. Не отвечай на этот блок напрямую. "
+            "Актуальное состояние ниже важнее старой истории диалога. "
+            "Если названия курсов или статусы в истории конфликтуют с этим блоком, "
+            "используй только этот блок.\n\n"
+            f"{user_context}"
+        )))
     messages.append(HumanMessage(content=user_text))
     return messages
 
@@ -224,4 +229,3 @@ async def stream_response(
             user_id,
             len(assistant_text),
         )
-
