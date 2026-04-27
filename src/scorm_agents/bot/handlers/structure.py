@@ -115,7 +115,7 @@ async def cb_sections_with_guidance(
     try:
         num_sections = int(callback.data.split("config_sections_")[1])  # type: ignore[union-attr]
     except (ValueError, IndexError):
-        await safe_callback_answer(callback, "❌ Некорректное значение")
+        await safe_callback_answer(callback, "❌ Invalid value")
         return
 
     # Store num_sections in FSM state for later use
@@ -238,7 +238,7 @@ async def on_guidance_text(
     """
     db = message.bot.__dict__.get("_dp_db")  # type: ignore[union-attr]
     if not db:
-        await message.answer("❌ Сервис недоступен.")
+        await message.answer("❌ Service unavailable.")
         return
 
     lang = await get_language_config(db, message.from_user.id)  # type: ignore[union-attr]
@@ -247,9 +247,9 @@ async def on_guidance_text(
     text_content = message.text or ""  # type: ignore[union-attr]
     if len(text_content) > _MAX_GUIDANCE_LENGTH:
         await message.answer(
-            f"⚠️ Текст слишком длинный ({len(text_content)} символов). "
-            f"Максимум: {_MAX_GUIDANCE_LENGTH} символов.\n"
-            f"Пожалуйста, сократите описание."
+            f"⚠️ Text is too long ({len(text_content)} characters). "
+            f"Maximum: {_MAX_GUIDANCE_LENGTH} characters.\n"
+            f"Please shorten the description."
         )
         return
 
@@ -360,7 +360,7 @@ async def on_guidance_text(
     except Exception as e:
         logger.exception("Failed to generate structure: %s", e)
         await processing_msg.edit_text(
-            f"❌ {'Ошибка генерации структуры. Попробуйте ещё раз или пропустите этот шаг.' if lang == 'ru' else 'Құрылымды жасау қатесі. Қайталап көріңіз немесе осы қадамды өткізіңіз.'}"
+            "❌ Structure generation failed. Try again or skip this step."
         )
         # Allow user to continue without guidance
         await state.clear()
@@ -382,20 +382,20 @@ async def on_guidance_document(
     db = bot.__dict__.get("_dp_db")
     queue = bot.__dict__.get("_dp_queue")
     if not db or not queue:
-        await message.answer("❌ Сервис недоступен.")
+        await message.answer("❌ Service unavailable.")
         return
 
     doc = message.document
     if not doc or not doc.file_name:
-        await message.answer("⚠️ Не удалось получить файл. Попробуйте ещё раз.")
+        await message.answer("⚠️ Could not get the file. Please try again.")
         return
 
     # Validate file extension
     ext = Path(doc.file_name).suffix.lower()
     if ext not in _GUIDANCE_ALLOWED_EXTENSIONS:
         await message.answer(
-            f"❌ Формат <b>{ext}</b> не поддерживается для описания структуры.\n"
-            f"Допустимые форматы: TXT, Markdown (MD), DOCX"
+            f"❌ Format <b>{ext}</b> is not supported for structure guidance.\n"
+            f"Supported formats: TXT, Markdown (MD), DOCX"
         )
         return
 
@@ -411,8 +411,8 @@ async def on_guidance_document(
             elif ext == ".docx":
                 # For now, DOCX not fully supported — inform user
                 await message.answer(
-                    "⚠️ DOCX файлы пока не поддерживаются для описания структуры. "
-                    "Пожалуйста, отправьте текстовое описание или TXT файл."
+                    "⚠️ DOCX files are not supported for structure guidance yet. "
+                    "Please send a text description or a TXT file."
                 )
                 return
             else:
@@ -422,16 +422,16 @@ async def on_guidance_document(
     except Exception as e:
         logger.exception("Failed to read guidance file: %s", e)
         await message.answer(
-            "⚠️ Не удалось прочитать файл. Попробуйте отправить текстовое описание."
+            "⚠️ Could not read the file. Try sending a text description."
         )
         return
 
     # Validate text length
     if len(text_content) > _MAX_GUIDANCE_LENGTH:
         await message.answer(
-            f"⚠️ Содержимое файла слишком длинное ({len(text_content)} символов). "
-            f"Максимум: {_MAX_GUIDANCE_LENGTH} символов.\n"
-            f"Пожалуйста, сократите описание."
+            f"⚠️ File content is too long ({len(text_content)} characters). "
+            f"Maximum: {_MAX_GUIDANCE_LENGTH} characters.\n"
+            f"Please shorten the description."
         )
         return
 
@@ -526,7 +526,7 @@ async def _create_job_from_state(
     uploads = await get_pending_uploads(db, user_id)
     user = await get_or_create_user(db, user_id, "User")
     if not uploads:
-        await message.answer("⚠️ Нет загруженных файлов. Начните сначала: /start")
+        await message.answer("⚠️ No uploaded files. Start again: /start")
         await state.clear()
         return None
 
@@ -574,7 +574,7 @@ async def _create_and_enqueue_job_from_state(
     uploads = await get_pending_uploads(db, user_id)
     user = await get_or_create_user(db, user_id, "User")
     if not uploads:
-        await message.answer("⚠️ Нет загруженных файлов. Начните сначала: /start")
+        await message.answer("⚠️ No uploaded files. Start again: /start")
         await state.clear()
         return
 
@@ -606,20 +606,48 @@ async def _create_and_enqueue_job_from_state(
     # Enqueue
     await queue.enqueue(job.id)
     pending = await get_queued_jobs_count(db)
+    lang = await get_language_config(db, user_id)
+
+    queue_labels = {
+        "en": {
+            "start": "🚀 Starting course generation!",
+            "position": "📊 Queue position: <b>{pending}</b>",
+            "created": "✅ <b>Job created</b>",
+            "files": "📄 Files",
+            "ready": "I will let you know when the course is ready. ⏳",
+        },
+        "ru": {
+            "start": "🚀 Начинаю генерацию курса!",
+            "position": "📊 Позиция в очереди: <b>{pending}</b>",
+            "created": "✅ <b>Задание создано</b>",
+            "files": "📄 Файлы",
+            "ready": "Я сообщу, когда курс будет готов. ⏳",
+        },
+        "kk": {
+            "start": "🚀 Курсты жасауды бастаймын!",
+            "position": "📊 Кезектегі орын: <b>{pending}</b>",
+            "created": "✅ <b>Тапсырма жасалды</b>",
+            "files": "📄 Файлдар",
+            "ready": "Курс дайын болғанда хабарлаймын. ⏳",
+        },
+    }.get(lang, {
+        "start": "🚀 Starting course generation!",
+        "position": "📊 Queue position: <b>{pending}</b>",
+        "created": "✅ <b>Job created</b>",
+        "files": "📄 Files",
+        "ready": "I will let you know when the course is ready. ⏳",
+    })
 
     if pending <= 1:
-        pos_msg = "🚀 Начинаю генерацию курса!"
+        pos_msg = queue_labels["start"]
     else:
-        pos_msg = f"📊 Позиция в очереди: <b>{pending}</b>"
-
-    lang = await get_language_config(db, user_id)
-    completed = get_text("bot.completed", lang)
+        pos_msg = queue_labels["position"].format(pending=pending)
 
     enqueue_text = (
-        f"✅ <b>Задание создано</b>\n\n"
-        f"📄 Файлы: {', '.join(file_names)}\n"
+        f"{queue_labels['created']}\n\n"
+        f"{queue_labels['files']}: {', '.join(file_names)}\n"
         f"{pos_msg}\n\n"
-        f"Я сообщу, когда курс будет готов! ⏳"
+        f"{queue_labels['ready']}"
     )
 
     try:
@@ -666,8 +694,12 @@ async def show_proposed_structure(
     title = structure.title if hasattr(structure, "title") else "Untitled"
 
     # Module/lesson terminology based on language
-    module_word = "модулей" if lang == "ru" else "модуль"
-    lesson_word = "уроков" if lang == "ru" else "сабақ"
+    terms = {
+        "en": ("module" if num_modules == 1 else "modules", "lesson" if num_lessons == 1 else "lessons"),
+        "ru": ("модуль" if num_modules == 1 else "модулей", "урок" if num_lessons == 1 else "уроков"),
+        "kk": ("модуль", "сабақ"),
+    }.get(lang, ("module" if num_modules == 1 else "modules", "lesson" if num_lessons == 1 else "lessons"))
+    module_word, lesson_word = terms
 
     summary = (
         f"📋 <b>{get_text('bot.structure_review_title', lang)}</b>\n\n"
@@ -726,9 +758,19 @@ async def cb_approve_structure(
     # Show approval message with queue position
     text = get_text("bot.structure_approved", lang)
     if pending > 1:
-        text += f"\n\n📊 Позиция в очереди: <b>{pending}</b>"
+        positions = {
+            "en": "📊 Queue position: <b>{pending}</b>",
+            "ru": "📊 Позиция в очереди: <b>{pending}</b>",
+            "kk": "📊 Кезектегі орын: <b>{pending}</b>",
+        }
+        text += f"\n\n{positions.get(lang, positions['en']).format(pending=pending)}"
     elif job_id:
-        text += "\n\n🚀 Начинаю генерацию курса!"
+        starts = {
+            "en": "🚀 Starting course generation!",
+            "ru": "🚀 Начинаю генерацию курса!",
+            "kk": "🚀 Курсты жасауды бастаймын!",
+        }
+        text += f"\n\n{starts.get(lang, starts['en'])}"
 
     try:
         await callback.message.edit_text(text)  # type: ignore[union-attr]
@@ -794,17 +836,17 @@ async def cb_structure_action(
 
     # For now, show "coming soon" and direct to free text
     action_names = {
-        "add_module": "Добавить модуль" if lang == "ru" else "Модуль қосу",
-        "remove_module": "Удалить модуль" if lang == "ru" else "Модульді жою",
-        "rename": "Переименовать" if lang == "ru" else "Атын өзгерту",
-        "add_lesson": "Добавить урок" if lang == "ru" else "Сабақ қосу",
+        "add_module": "Add module",
+        "remove_module": "Remove module",
+        "rename": "Rename",
+        "add_lesson": "Add lesson",
     }
 
     if action == "free_text":
         # User selected free text option — prompt for input
         text = (
-            f"💬 {'Опишите, что хотите изменить:' if lang == 'ru' else 'Нені өзгерткіңіз келетінін сипаттаңыз:'}\n\n"
-            f"<i>{'Например: Добавьте модуль о чрезвычайных ситуациях, удалите раздел 2' if lang == 'ru' else 'Мысалы: Төтенше жағдайлар туралы модуль қосыңыз, 2-бөлімді жойыңыз'}</i>"
+            "💬 Describe what you want to change:\n\n"
+            "<i>Example: Add a module about emergency procedures, remove section 2</i>"
         )
         try:
             await callback.message.edit_text(text)  # type: ignore[union-attr]
@@ -846,9 +888,9 @@ async def cb_structure_action(
         action_name = action_names.get(action, action)
         text = (
             f"⚙️ <b>{action_name}</b>\n\n"
-            f"{'Пока используйте опцию' if lang == 'ru' else 'Азірше опцияны қолданыңыз'} "
-            f"<b>💬 {'Описать изменение...' if lang == 'ru' else 'Өзгертіп сипаттау...'}</b>\n\n"
-            f"{'Например:' if lang == 'ru' else 'Мысалы:'} "
+            "For now, use "
+            "<b>💬 Describe change...</b>\n\n"
+            "Example: "
             f"<i>{action_name.lower()}</i>"
         )
         kb = structure_modification_keyboard(lang)
@@ -876,7 +918,7 @@ async def on_modification_text(
     """
     db = message.bot.__dict__.get("_dp_db")  # type: ignore[union-attr]
     if not db:
-        await message.answer("❌ Сервис недоступен.")
+        await message.answer("❌ Service unavailable.")
         return
 
     lang = await get_language_config(db, message.from_user.id)  # type: ignore[union-attr]
@@ -892,7 +934,7 @@ async def on_modification_text(
 
     if not current_structure_json or not job_id:
         await message.answer(
-            "❌ Ошибка: структура курса не найдена. Начните сначала: /start"
+            "❌ Error: course structure not found. Start again: /start"
         )
         await state.clear()
         return
@@ -900,7 +942,7 @@ async def on_modification_text(
     # Check iteration limit per D-17
     if iteration >= _MAX_MODIFICATION_ROUNDS:
         await message.answer(
-            f"⚠️ {'Достигнут лимит модификаций (3 раунда). Структура будет утверждена автоматически.' if lang == 'ru' else 'Өзгерістер шегі (3 кезең) жетті. Құрылым автоматты түрде бекітіледі.'}"
+            "⚠️ Modification limit reached (3 rounds). The structure will be approved automatically."
         )
         # Auto-approve and proceed
         await update_job_proposed_structure(db, int(job_id), structure_approved=True)
@@ -923,7 +965,7 @@ async def on_modification_text(
 
     # Show processing message
     processing_msg = await message.answer(
-        f"🤖 {'Обрабатываю изменения...' if lang == 'ru' else 'Өзгерістерді өңдеудемін...'}"
+        "🤖 Processing changes..."
     )
 
     # Call modification agent
@@ -1049,13 +1091,22 @@ async def cb_view_modules(
         for m in (structure.modules if hasattr(structure, "modules") else [])
     )
 
-    module_word = "модулей" if lang == "ru" else "модуль"
-    lesson_word = "уроков" if lang == "ru" else "сабақ"
+    terms = {
+        "en": ("module" if num_modules == 1 else "modules", "lesson" if num_lessons == 1 else "lessons"),
+        "ru": ("модуль" if num_modules == 1 else "модулей", "урок" if num_lessons == 1 else "уроков"),
+        "kk": ("модуль", "сабақ"),
+    }.get(lang, ("module" if num_modules == 1 else "modules", "lesson" if num_lessons == 1 else "lessons"))
+    module_word, lesson_word = terms
+    choose_text = {
+        "en": "Choose a module to view details:",
+        "ru": "Выберите модуль для просмотра деталей:",
+        "kk": "Толық мәлімет көру үшін модульді таңдаңыз:",
+    }.get(lang, "Choose a module to view details:")
 
     text = (
         f"📋 <b>{structure.title}</b>\n\n"
         f"📊 {num_modules} {module_word}, {num_lessons} {lesson_word}\n\n"
-        f"{'Выберите модуль для просмотра деталей:' if lang == 'ru' else 'Толық мәліметтерді көру үшін модульді таңдаңыз:'}"
+        f"{choose_text}"
     )
 
     kb = structure_modules_overview_keyboard(lang, structure.modules, job_id)
@@ -1121,9 +1172,14 @@ async def cb_view_module_detail(
     module = structure.modules[module_idx - 1]
 
     # Build detailed module text
-    lesson_word = "уроков" if lang == "ru" else "сабақ"
+    lesson_word = {
+        "en": "lesson" if len(module.lessons) == 1 else "lessons",
+        "ru": "урок" if len(module.lessons) == 1 else "уроков",
+        "kk": "сабақ",
+    }.get(lang, "lesson" if len(module.lessons) == 1 else "lessons")
+    module_label = {"en": "Module", "ru": "Модуль", "kk": "Модуль"}.get(lang, "Module")
     text_parts = [
-        f"📚 <b>Модуль {module_idx}: {module.title}</b>",
+        f"📚 <b>{module_label} {module_idx}: {module.title}</b>",
         "",
         f"📊 {len(module.lessons)} {lesson_word}",
         "",
@@ -1131,11 +1187,12 @@ async def cb_view_module_detail(
 
     # Add lessons with objectives
     if module.lessons:
-        text_parts.append("<b>{'Уроки:' if lang == 'ru' else 'Сабақтар:'}</b>")
+        lessons_label = {"en": "Lessons:", "ru": "Уроки:", "kk": "Сабақтар:"}.get(lang, "Lessons:")
+        text_parts.append(f"<b>{lessons_label}</b>")
         for lesson_idx, lesson in enumerate(module.lessons, 1):
             text_parts.append(f"\n{lesson_idx}. <b>{lesson.title}</b>")
             if lesson.objectives:
-                obj_word = "Цели:" if lang == "ru" else "Мақсаттары:"
+                obj_word = {"en": "Objectives:", "ru": "Цели:", "kk": "Мақсаттары:"}.get(lang, "Objectives:")
                 text_parts.append(f"   <i>{obj_word}</i>")
                 for obj in lesson.objectives:
                     text_parts.append(f"   • {obj.text}")

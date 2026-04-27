@@ -124,14 +124,14 @@ async def _migration_001_initial_schema(db: aiosqlite.Connection) -> None:
 async def _migration_002_add_language_column(db: aiosqlite.Connection) -> None:
     """Migration #2: Add language column to questions table.
 
-    Adds 'language' column (TEXT, DEFAULT 'ru') so questions can be
+    Adds 'language' column (TEXT, DEFAULT 'en') so questions can be
     filtered by the course language when assembling tests.
     Existing questions default to 'ru' (safe fallback).
     """
     logger.info("Migration #2: Adding language column to questions table")
     try:
         await db.execute("""
-            ALTER TABLE questions ADD COLUMN language TEXT NOT NULL DEFAULT 'ru'
+            ALTER TABLE questions ADD COLUMN language TEXT NOT NULL DEFAULT 'en'
         """)
         await db.commit()
         logger.info("Migration #2: language column added")

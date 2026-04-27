@@ -85,8 +85,7 @@ async def _set_version(db: aiosqlite.Connection, version: int) -> None:
 async def _migration_001_add_language_column(db: aiosqlite.Connection) -> None:
     """Migration #1: Add language column to syllabus_config table.
 
-    This migration adds a 'language' column with default value 'ru'
-    to support Russian and Kazakh language selection.
+    This migration adds a 'language' column with default value 'en'.
     """
     # Check if column already exists (idempotent)
     cursor = await db.execute(
@@ -96,9 +95,9 @@ async def _migration_001_add_language_column(db: aiosqlite.Connection) -> None:
         logger.info("Migration #1: language column already exists, skipping")
         return
 
-    # Add the column with default value 'ru'
+    # Add the column with default value 'en'
     await db.execute(
-        "ALTER TABLE syllabus_config ADD COLUMN language TEXT NOT NULL DEFAULT 'ru'"
+        "ALTER TABLE syllabus_config ADD COLUMN language TEXT NOT NULL DEFAULT 'en'"
     )
     await db.commit()
     logger.info("Migration #1: Added language column to syllabus_config")

@@ -188,7 +188,7 @@ class TestAgentPromptLocalization:
 
         sig = inspect.signature(generate_lesson_assessment)
         assert "language" in sig.parameters
-        assert sig.parameters["language"].default == "ru"
+        assert sig.parameters["language"].default == "en"
 
     def test_architect_agent_accepts_language_param(self):
         """Architect agent function signature includes language."""
@@ -197,7 +197,7 @@ class TestAgentPromptLocalization:
 
         sig = inspect.signature(run_architect)
         assert "language" in sig.parameters
-        assert sig.parameters["language"].default == "ru"
+        assert sig.parameters["language"].default == "en"
 
 
 class TestBotLanguageIntegration:
@@ -207,17 +207,17 @@ class TestBotLanguageIntegration:
         """SyllabusConfig model includes language field."""
         from scorm_agents.bot.models import SyllabusConfig
 
-        # Check that language is a model field with default "ru"
+        # Check that language is a model field with default "en"
         assert "language" in SyllabusConfig.model_fields
-        assert SyllabusConfig.model_fields["language"].default == "ru"
+        assert SyllabusConfig.model_fields["language"].default == "en"
 
     @pytest.mark.asyncio
     async def test_get_syllabus_config_returns_language(self, db):
         """get_syllabus_config returns object with language attribute."""
-        from scorm_agents.bot.db import get_syllabus_config, upsert_language_config
+        from scorm_agents.bot.db import get_syllabus_config, upsert_course_language_config
 
         # Setup: create a config with language
-        await upsert_language_config(db, 12345, "kk")
+        await upsert_course_language_config(db, 12345, "kk")
 
         # Test: get_syllabus_config should return config with language
         config = await get_syllabus_config(db, 12345)

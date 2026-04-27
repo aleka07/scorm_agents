@@ -33,7 +33,7 @@ class Question:
     created_at: str
     used_in_tests: int = 0
     generation_pass: Annotated[int, Field(ge=1, le=3)] = 1
-    language: str = "ru"
+    language: str = "en"
 
     @field_validator("generation_pass")
     @classmethod

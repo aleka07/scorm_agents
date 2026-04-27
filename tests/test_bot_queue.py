@@ -221,9 +221,9 @@ async def test_reporter_formats_started_event():
     bot.send_message.assert_called_once()
     call_args = bot.send_message.call_args
     text = call_args.kwargs["text"]
-    # Plan 4.3 consolidated format: header + stage lines with Russian labels
+    # Plan 4.3 consolidated format: header + stage lines with localized labels
     assert "📦" in text
-    assert "Обработка документов" in text
+    assert "Processing documents" in text
     assert "⏳" in text  # current stage marker
 
 

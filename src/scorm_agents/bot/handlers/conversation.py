@@ -89,7 +89,7 @@ async def handle_conversation(message: types.Message, db) -> None:
     user = await get_user(db, user_id)
     if not user or not user.phone:
         await message.answer(
-            "⚠️ Пожалуйста, сначала зарегистрируйтесь с помощью /start"
+            "⚠️ Please register first with /start"
         )
         return
 
@@ -123,7 +123,7 @@ async def handle_conversation(message: types.Message, db) -> None:
 
         if not accumulated.strip():
             await sent.edit_text(
-                "🤔 Не удалось сгенерировать ответ. Попробуйте ещё раз."
+                "🤔 Could not generate a response. Please try again."
             )
             return
 
@@ -150,7 +150,7 @@ async def handle_conversation(message: types.Message, db) -> None:
         logger.exception("Error streaming LLM response for user %d", user_id)
         try:
             await sent.edit_text(
-                "❌ Произошла ошибка при генерации ответа. Попробуйте позже."
+                "❌ An error occurred while generating the response. Please try again later."
             )
         except Exception:
             pass

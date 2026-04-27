@@ -52,16 +52,16 @@ class TestArchitectLanguageRespect:
         assert "Target Language" in prompt or "target language" in prompt.lower()
         assert "kk" in prompt or "Kazakh" in prompt or "Қазақ" in prompt
 
-    def test_build_system_prompt_language_defaults_to_ru(self):
-        """Verify language parameter defaults to 'ru'."""
+    def test_build_system_prompt_language_defaults_to_en(self):
+        """Verify language parameter defaults to 'en'."""
         from scorm_agents.architect.agent import _build_system_prompt
 
         prompt_default = _build_system_prompt()
-        prompt_explicit_ru = _build_system_prompt(language="ru")
+        prompt_explicit_en = _build_system_prompt(language="en")
 
         # Both should be equivalent
-        assert "ru" in prompt_default or "Russian" in prompt_default
-        assert "ru" in prompt_explicit_ru or "Russian" in prompt_explicit_ru
+        assert "en" in prompt_default or "English" in prompt_default
+        assert "en" in prompt_explicit_en or "English" in prompt_explicit_en
 
 
 class TestWriterLanguageRespect:
@@ -98,20 +98,20 @@ class TestWriterLanguageRespect:
 
         assert "language" in params
 
-    def test_language_parameter_defaults_to_ru(self):
-        """Verify language parameter defaults to 'ru'."""
+    def test_language_parameter_defaults_to_en(self):
+        """Verify language parameter defaults to 'en'."""
         import inspect
         from scorm_agents.writer.agent import write_lesson, write_course
 
         # Check write_lesson default
         sig_lesson = inspect.signature(write_lesson)
         lang_param_lesson = sig_lesson.parameters["language"]
-        assert lang_param_lesson.default == "ru"
+        assert lang_param_lesson.default == "en"
 
         # Check write_course default
         sig_course = inspect.signature(write_course)
         lang_param_course = sig_course.parameters["language"]
-        assert lang_param_course.default == "ru"
+        assert lang_param_course.default == "en"
 
 
 class TestAssessmentLanguageRespect:
@@ -136,7 +136,7 @@ class TestAssessmentLanguageRespect:
 
         sig = inspect.signature(generate_lesson_assessment)
         lang_param = sig.parameters["language"]
-        assert lang_param.default == "ru"
+        assert lang_param.default == "en"
 
 
 class TestSummarizerLanguageRespect:
@@ -152,14 +152,14 @@ class TestSummarizerLanguageRespect:
 
         assert "language" in params
 
-    def test_summarize_document_language_defaults_to_ru(self):
-        """Verify language parameter defaults to 'ru'."""
+    def test_summarize_document_language_defaults_to_en(self):
+        """Verify language parameter defaults to 'en'."""
         import inspect
         from scorm_agents.ingestion.summarizer import summarize_document
 
         sig = inspect.signature(summarize_document)
         lang_param = sig.parameters["language"]
-        assert lang_param.default == "ru"
+        assert lang_param.default == "en"
 
     def test_educational_profile_prompt_template_includes_language(self):
         """Verify EDUCATIONAL_PROFILE_SYSTEM_PROMPT_TEMPLATE includes language placeholder."""

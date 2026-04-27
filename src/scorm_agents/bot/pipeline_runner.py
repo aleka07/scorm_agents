@@ -58,13 +58,28 @@ class TelegramReporter:
     to avoid hitting Telegram rate limits.
     """
 
-    # Russian labels for pipeline stages
-    _STAGE_LABELS_RU: dict[StageType, str] = {
-        StageType.INGESTION: "Обработка документов",
-        StageType.ARCHITECT: "Проектирование структуры",
-        StageType.CONTENT_GENERATION: "Генерация контента",
-        StageType.ASSESSMENT: "Генерация контента",  # same visual stage
-        StageType.PACKAGING: "Упаковка SCORM",
+    _STAGE_LABELS: dict[str, dict[StageType, str]] = {
+        "en": {
+            StageType.INGESTION: "Processing documents",
+            StageType.ARCHITECT: "Designing structure",
+            StageType.CONTENT_GENERATION: "Generating content",
+            StageType.ASSESSMENT: "Generating content",
+            StageType.PACKAGING: "Packaging SCORM",
+        },
+        "ru": {
+            StageType.INGESTION: "Обработка документов",
+            StageType.ARCHITECT: "Проектирование структуры",
+            StageType.CONTENT_GENERATION: "Генерация контента",
+            StageType.ASSESSMENT: "Генерация контента",
+            StageType.PACKAGING: "Упаковка SCORM",
+        },
+        "kk": {
+            StageType.INGESTION: "Құжаттарды өңдеу",
+            StageType.ARCHITECT: "Құрылымды жобалау",
+            StageType.CONTENT_GENERATION: "Контент жасау",
+            StageType.ASSESSMENT: "Контент жасау",
+            StageType.PACKAGING: "SCORM қаптау",
+        },
     }
 
     # Ordered stages for rendering progress (deduplicated)
@@ -84,12 +99,14 @@ class TelegramReporter:
         job_id: int = 0,
         user_id: int = 0,
         existing_message_id: int | None = None,
+        lang: str = "en",
     ) -> None:
         self._bot = bot
         self._chat_id = chat_id
         self._throttle = throttle_seconds
         self._job_id = job_id
         self._user_id = user_id
+        self._lang = lang if lang in self._STAGE_LABELS else "en"
         self._status_message_id: int | None = existing_message_id
         self._last_edit_time: float = 0.0
         self._last_text: str = ""
@@ -107,12 +124,18 @@ class TelegramReporter:
 
     def _render(self) -> str:
         """Build the consolidated multi-line progress text."""
-        lines = ["📦 <b>Генерация курса</b>\n"]
+        titles = {
+            "en": "📦 <b>Course generation</b>\n",
+            "ru": "📦 <b>Генерация курса</b>\n",
+            "kk": "📦 <b>Курс жасау</b>\n",
+        }
+        labels = self._STAGE_LABELS.get(self._lang, self._STAGE_LABELS["en"])
+        lines = [titles.get(self._lang, titles["en"])]
 
         done_stages = {s for s, _, _ in self._stages_done}
 
         for stage in self._VISUAL_STAGES:
-            label = self._STAGE_LABELS_RU[stage]
+            label = labels[stage]
 
             if stage in done_stages:
                 # Find elapsed time
@@ -186,7 +209,8 @@ class TelegramReporter:
 
     def __call__(self, event: ProgressEvent) -> None:
         """Handle a progress event synchronously (wraps async send)."""
-        label = self._STAGE_LABELS_RU.get(event.stage, event.stage.value)
+        labels = self._STAGE_LABELS.get(self._lang, self._STAGE_LABELS["en"])
+        label = labels.get(event.stage, event.stage.value)
 
         # Mirror event to JobTracker for admin dashboard
         if self._job_id:
@@ -237,36 +261,48 @@ class TelegramReporter:
 
 
 def _pluralize_lessons(n: int) -> str:
-    """Russian pluralization for 'урок/урока/уроков'."""
-    if 11 <= n % 100 <= 14:
-        return "уроков"
-    last = n % 10
-    if last == 1:
-        return "урок"
-    if 2 <= last <= 4:
-        return "урока"
-    return "уроков"
+    """English pluralization for lesson counts."""
+    return "lesson" if n == 1 else "lessons"
 
 
-def _build_syllabus_compact(structure: "CourseStructure") -> str:
+def _build_syllabus_compact(structure: "CourseStructure", lang: str = "en") -> str:
     """Build compact syllabus view: module titles + lesson counts."""
     from scorm_agents.architect.schema import CourseStructure as _CS  # noqa: F811
 
-    lines = [f"📋 <b>Структура курса: {structure.title}</b>\n"]
+    titles = {
+        "en": "Course structure",
+        "ru": "Структура курса",
+        "kk": "Курс құрылымы",
+    }
+    module_labels = {"en": "Module", "ru": "Модуль", "kk": "Модуль"}
+    total_labels = {"en": "Total", "ru": "Всего", "kk": "Барлығы"}
+    lines = [f"📋 <b>{titles.get(lang, titles['en'])}: {structure.title}</b>\n"]
     if structure.description:
         lines.append(f"<i>{structure.description}</i>\n")
     for i, mod in enumerate(structure.modules, 1):
         lesson_count = len(mod.lessons)
-        word = _pluralize_lessons(lesson_count)
-        lines.append(f"📕 <b>Модуль {i}:</b> {mod.title} ({lesson_count} {word})")
+        if lang == "ru":
+            word = "урок" if lesson_count == 1 else "уроков"
+        elif lang == "kk":
+            word = "сабақ"
+        else:
+            word = _pluralize_lessons(lesson_count)
+        lines.append(f"📕 <b>{module_labels.get(lang, 'Module')} {i}:</b> {mod.title} ({lesson_count} {word})")
     total = sum(len(m.lessons) for m in structure.modules)
-    lines.append(f"\n📊 Всего: {total} {_pluralize_lessons(total)}")
+    if lang == "ru":
+        total_word = "урок" if total == 1 else "уроков"
+    elif lang == "kk":
+        total_word = "сабақ"
+    else:
+        total_word = _pluralize_lessons(total)
+    lines.append(f"\n📊 {total_labels.get(lang, 'Total')}: {total} {total_word}")
     return "\n".join(lines)
 
 
-def _build_module_detail(mod: "Module", index: int) -> str:
+def _build_module_detail(mod: "Module", index: int, lang: str = "en") -> str:
     """Build detailed view for one module with lessons and objectives."""
-    lines = [f"📕 <b>Модуль {index}: {mod.title}</b>\n"]
+    module_label = {"en": "Module", "ru": "Модуль", "kk": "Модуль"}.get(lang, "Module")
+    lines = [f"📕 <b>{module_label} {index}: {mod.title}</b>\n"]
     for j, lesson in enumerate(mod.lessons, 1):
         lines.append(f"  📝 {j}. {lesson.title}")
         for obj in lesson.objectives:
@@ -303,10 +339,12 @@ async def run_pipeline_job(
     # Mark job as processing
     now_iso = _now_iso()
     await update_job_status(db, job_id, "processing", started_at=now_iso)
+    syllabus_config = await get_syllabus_config(db, job.user_id)
+    language = syllabus_config.language if syllabus_config else "en"
 
     reporter = TelegramReporter(
         bot, chat_id, job_id=job_id, user_id=job.user_id,
-        existing_message_id=job.setup_message_id,
+        existing_message_id=job.setup_message_id, lang=language,
     )
 
     # Get job queue reference for cancel checks
@@ -341,7 +379,7 @@ async def run_pipeline_job(
             ProgressEvent(
                 stage=StageType.INGESTION,
                 status="started",
-                message="⏳ Подготовка документов...",
+                message="⏳ Preparing documents...",
             )
         )
         result = await ingest_documents(
@@ -365,9 +403,6 @@ async def run_pipeline_job(
 
         def _architect_msg_adapter(msg: str) -> None:
             reporter(PE(stage=ST.ARCHITECT, status="progress", message=msg))
-
-        # Load syllabus config for architect constraints
-        syllabus_config = await get_syllabus_config(db, job.user_id)
 
         # Check if we have a pre-approved structure from guidance workflow
         job = await get_job(db, job_id)  # Re-fetch to get latest data
@@ -401,7 +436,7 @@ async def run_pipeline_job(
                         num_sections=syllabus_config.num_sections
                         if syllabus_config
                         else None,
-                        language=syllabus_config.language if syllabus_config else "ru",
+                        language=language,
                         guidance=job.user_guidance
                         if job.user_guidance
                         else None,  # NEW parameter
@@ -419,7 +454,7 @@ async def run_pipeline_job(
                             PE(
                                 stage=ST.ARCHITECT,
                                 status="progress",
-                                message=f"⚠️ Попытка {attempt}/{max_retries} — повтор...",
+                                message=f"⚠️ Attempt {attempt}/{max_retries} - retrying...",
                             )
                         )
                     else:
@@ -440,8 +475,6 @@ async def run_pipeline_job(
 
         # Save language before cleaning up config (config object stays in memory
         # but logically belongs to the architect phase, so extract now)
-        language = syllabus_config.language if syllabus_config else "ru"
-
         # Clean up syllabus config after successful architect run
         if syllabus_config:
             await delete_syllabus_config(db, job.user_id)
@@ -452,14 +485,15 @@ async def run_pipeline_job(
 
         # --- Syllabus display (non-blocking — pipeline continues) ---
         try:
-            syllabus_text = _build_syllabus_compact(structure)
+            syllabus_text = _build_syllabus_compact(structure, language)
             detail_rows = []
+            module_button_label = {"en": "Module", "ru": "Модуль", "kk": "Модуль"}.get(language, "Module")
             for i, mod in enumerate(structure.modules):
                 truncated_title = mod.title[:30]
                 detail_rows.append(
                     [
                         types.InlineKeyboardButton(
-                            text=f"📕 Модуль {i + 1}: {truncated_title}",
+                            text=f"📕 {module_button_label} {i + 1}: {truncated_title}",
                             callback_data=f"syllabus_mod_{job_id}_{i}",
                         )
                     ]
@@ -540,8 +574,8 @@ async def run_pipeline_job(
         if zip_size > 50 * 1024 * 1024:
             size_mb = zip_size / (1024 * 1024)
             await reporter.finalize(
-                f"⚠️ Курс слишком большой для Telegram ({size_mb:.0f} МБ).\n"
-                "Свяжитесь с нами для получения файла.",
+                f"⚠️ The course is too large for Telegram ({size_mb:.0f} MB).\n"
+                "Contact us to receive the file.",
                 reply_markup=main_menu_keyboard(),
             )
         else:
@@ -550,13 +584,13 @@ async def run_pipeline_job(
                 await bot.send_document(
                     chat_id=chat_id,
                     document=zip_file,
-                    caption=f"🎉 <b>Курс готов!</b>\n\n📚 {structure.title}",
+                    caption=f"🎉 <b>Course ready!</b>\n\n📚 {structure.title}",
                     parse_mode="HTML",
                 )
             except Exception:
                 logger.exception("Failed to deliver ZIP for job %d", job_id)
                 await reporter.finalize(
-                    "⚠️ Курс готов, но не удалось отправить. Скачайте через «Мои курсы».",
+                    "⚠️ The course is ready, but I could not send it. Download it from \"My courses\".",
                     reply_markup=main_menu_keyboard(),
                 )
 
@@ -576,7 +610,7 @@ async def run_pipeline_job(
 
         # --- Finalize progress message with clean summary ---
         await reporter.finalize(
-            f"✅ <b>Готово</b> — {structure.title}\n\nЧто дальше?",
+            f"✅ <b>Done</b> - {structure.title}\n\nWhat next?",
             reply_markup=main_menu_keyboard(),
         )
 
@@ -592,7 +626,7 @@ async def run_pipeline_job(
             completed_at=_now_iso(),
         )
         await reporter.finalize(
-            f"❌ <b>Ошибка генерации курса</b>\n\n{str(e)[:200]}",
+            f"❌ <b>Course generation failed</b>\n\n{str(e)[:200]}",
             reply_markup=main_menu_keyboard(),
         )
 

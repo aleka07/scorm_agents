@@ -48,7 +48,7 @@ async def package_course(
     html_renderer: HtmlRenderer,
     on_progress: ProgressCallback | None = None,
     db: "aiosqlite.Connection | None" = None,
-    language: str = "ru",
+    language: str = "en",
 ) -> Path:
     """Assemble a SCORM 1.2 ZIP package.
 
@@ -61,7 +61,7 @@ async def package_course(
         html_renderer: Callable that renders a lesson to HTML string.
         on_progress: Optional callback for structured progress events.
         db: Optional database connection for test assembly from Question Bank.
-        language: Language code ('ru' or 'kk'), defaults to 'ru'.
+        language: Language code ('en', 'ru', or 'kk'), defaults to 'en'.
 
     Returns:
         Path to the final ZIP file.

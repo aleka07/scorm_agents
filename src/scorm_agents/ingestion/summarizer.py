@@ -22,6 +22,7 @@ from langchain_openai import ChatOpenAI
 
 from scorm_agents.ingestion.chapter_extractor import Chapter, TocEntry
 from scorm_agents.ingestion.chunker import DocumentChunk
+from scorm_agents.translations import get_language_name
 
 logger = logging.getLogger(__name__)
 
@@ -44,30 +45,30 @@ SKIP_HEADINGS: set[str] = {
 # ---------------------------------------------------------------------------
 
 MAP_SYSTEM_PROMPT_TEMPLATE = """\
-Ты — аналитик образовательного контента. Тебе дан текст из одного раздела документа.
+You are an educational content analyst. You are given text from one document section.
 
-Проанализируй текст и выведи JSON-объект с полями:
-- "key_topics": список (5-15 пунктов) ключевых тем раздела
-- "definitions": список объектов {"term": "...", "definition": "..."} — определения из текста
-- "key_facts": список (3-10 пунктов) ключевых фактов, формул, утверждений
-- "summary": краткое резюме раздела (2-4 предложения)
+Analyze the text and output a JSON object with these fields:
+- "key_topics": list of 5-15 key section topics
+- "definitions": list of objects {"term": "...", "definition": "..."} with definitions from the text
+- "key_facts": list of 3-10 key facts, formulas, or statements
+- "summary": short section summary (2-4 sentences)
 
 Write the analysis in **{language}** language ({lang_name}). If the source text is in a different language, translate the analysis to the target language.
-Выводи ТОЛЬКО JSON-объект — без пояснений, без code fence.\
+Output ONLY the JSON object — no explanations, no code fences.\
 """
 
 REDUCE_SYSTEM_PROMPT_TEMPLATE = """\
-Ты — аналитик образовательного контента. Тебе даны сводки по каждому разделу документа.
+You are an educational content analyst. You are given summaries for each document section.
 
-Синтезируй общий образовательный профиль документа. Выведи JSON-объект:
-- "target_audience": для кого написан документ
-- "global_description": описание документа (2-3 предложения)
-- "core_topics": список (5-15) центральных тем всего документа
-- "extractable_skills": список (5-15) конкретных навыков/знаний, которые можно извлечь
-- "key_terms_glossary": список объектов {"term": "...", "definition": "..."} — сводный глоссарий
+Synthesize the overall educational profile of the document. Output a JSON object:
+- "target_audience": who the document is written for
+- "global_description": document description (2-3 sentences)
+- "core_topics": list of 5-15 central topics across the document
+- "extractable_skills": list of 5-15 concrete skills/knowledge items
+- "key_terms_glossary": list of objects {"term": "...", "definition": "..."} as a combined glossary
 
 Write the profile in **{language}** language ({lang_name}). If the source summaries are in a different language, translate to the target language.
-Выводи ТОЛЬКО JSON-объект — без пояснений, без code fence.\
+Output ONLY the JSON object — no explanations, no code fences.\
 """
 
 # Old prompt kept for potential fallback
@@ -150,7 +151,7 @@ async def _summarize_heading_group(
     heading: str,
     chunks: list[DocumentChunk],
     callbacks: list | None = None,
-    language: str = "ru",
+    language: str = "en",
 ) -> HeadingSummary:
     """Summarize a single heading group via LLM call."""
     config = {"callbacks": callbacks} if callbacks else {}
@@ -161,15 +162,15 @@ async def _summarize_heading_group(
     # truncate to fit in context window — the LLM will still see the majority.
     MAX_CHARS = 320_000
     if len(concatenated) > MAX_CHARS:
-        concatenated = concatenated[:MAX_CHARS] + "\n\n[...текст обрезан...]"
+        concatenated = concatenated[:MAX_CHARS] + "\n\n[...text truncated...]"
 
     # Build system prompt with target language
-    lang_name = "Russian" if language == "ru" else "Kazakh"
+    lang_name = get_language_name(language)
     system_prompt = MAP_SYSTEM_PROMPT_TEMPLATE.format(
         language=language, lang_name=lang_name
     )
 
-    user_msg = f"## Раздел: {heading}\n\n{concatenated}"
+    user_msg = f"## Section: {heading}\n\n{concatenated}"
     messages = [
         SystemMessage(content=system_prompt),
         HumanMessage(content=user_msg),
@@ -193,7 +194,7 @@ async def _map_heading_summaries(
     groups: dict[str, list[DocumentChunk]],
     concurrency: int = 10,
     callbacks: list | None = None,
-    language: str = "ru",
+    language: str = "en",
 ) -> list[HeadingSummary]:
     """Run Map phase: parallel per-heading LLM summaries with bounded concurrency."""
     semaphore = asyncio.Semaphore(concurrency)
@@ -226,19 +227,19 @@ async def _reduce_to_profile(
     doc_name: str,
     heading_summaries: list[HeadingSummary],
     callbacks: list | None = None,
-    language: str = "ru",
+    language: str = "en",
 ) -> dict:
     """Reduce heading summaries into a global educational profile."""
     config = {"callbacks": callbacks} if callbacks else {}
 
     # Format heading summaries for the reduce prompt
-    parts = [f"# Документ: {doc_name}\n"]
+    parts = [f"# Document: {doc_name}\n"]
     for hs in heading_summaries:
         topics_str = ", ".join(hs.key_topics) if hs.key_topics else "—"
-        parts.append(f"## Раздел: {hs.heading}\nТемы: {topics_str}\n{hs.summary}\n")
+        parts.append(f"## Section: {hs.heading}\nTopics: {topics_str}\n{hs.summary}\n")
 
     # Build system prompt with target language
-    lang_name = "Russian" if language == "ru" else "Kazakh"
+    lang_name = get_language_name(language)
     system_prompt = REDUCE_SYSTEM_PROMPT_TEMPLATE.format(
         language=language, lang_name=lang_name
     )
@@ -269,7 +270,7 @@ async def summarize_document(
     concurrency: int = 10,
     callbacks: list | None = None,
     skip_headings: set[str] | None = None,
-    language: str = "ru",
+    language: str = "en",
 ) -> EducationalProfile:
     """Produce an EducationalProfile via single-shot Hybrid B+C summarization.
 
@@ -312,7 +313,7 @@ async def summarize_document(
     )
 
     # Build system prompt with target language
-    lang_name = "Russian" if language == "ru" else "Kazakh"
+    lang_name = get_language_name(language)
     system_prompt = EDUCATIONAL_PROFILE_SYSTEM_PROMPT_TEMPLATE.format(
         language=language, lang_name=lang_name
     )

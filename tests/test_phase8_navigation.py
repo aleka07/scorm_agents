@@ -110,7 +110,7 @@ def test_upload_keyboard_has_menu_button():
     """Upload keyboard should have 🏠 Меню button."""
     from scorm_agents.bot.handlers.upload import _upload_keyboard
 
-    kb = _upload_keyboard(file_count=1)
+    kb = _upload_keyboard(file_count=1, lang="ru")
     all_buttons = [b for row in kb.inline_keyboard for b in row]
     menu_buttons = [b for b in all_buttons if "Меню" in b.text]
     assert len(menu_buttons) == 1
@@ -121,13 +121,13 @@ def test_upload_keyboard_has_delete_button():
     """Upload keyboard should have 🗑 button when files > 0."""
     from scorm_agents.bot.handlers.upload import _upload_keyboard
 
-    kb = _upload_keyboard(file_count=2)
+    kb = _upload_keyboard(file_count=2, lang="ru")
     all_buttons = [b for row in kb.inline_keyboard for b in row]
     delete_buttons = [b for b in all_buttons if "Удалить" in b.text]
     assert len(delete_buttons) == 1
 
     # No delete button with 0 files
-    kb_empty = _upload_keyboard(file_count=0)
+    kb_empty = _upload_keyboard(file_count=0, lang="ru")
     all_buttons_empty = [b for row in kb_empty.inline_keyboard for b in row]
     delete_empty = [b for b in all_buttons_empty if "Удалить" in b.text]
     assert len(delete_empty) == 0

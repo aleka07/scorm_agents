@@ -4,34 +4,58 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 
-def main_menu_keyboard() -> InlineKeyboardMarkup:
+_MAIN_MENU_LABELS = {
+    "en": {
+        "create": "📚 Create course",
+        "courses": "📊 My courses",
+        "help": "❓ Help",
+        "close": "❌ Close",
+    },
+    "ru": {
+        "create": "📚 Создать курс",
+        "courses": "📊 Мои курсы",
+        "help": "❓ Помощь",
+        "close": "❌ Закрыть",
+    },
+    "kk": {
+        "create": "📚 Курс жасау",
+        "courses": "📊 Менің курстарым",
+        "help": "❓ Көмек",
+        "close": "❌ Жабу",
+    },
+}
+
+
+def main_menu_keyboard(lang: str = "en") -> InlineKeyboardMarkup:
     """Build the main menu inline keyboard (2-column grid)."""
+    labels = _MAIN_MENU_LABELS.get(lang, _MAIN_MENU_LABELS["en"])
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text="📚 Создать курс", callback_data="create_course"
+                    text=labels["create"], callback_data="create_course"
                 ),
-                InlineKeyboardButton(text="📊 Мои курсы", callback_data="my_courses"),
+                InlineKeyboardButton(text=labels["courses"], callback_data="my_courses"),
             ],
             [
-                InlineKeyboardButton(text="❓ Помощь", callback_data="help"),
-                InlineKeyboardButton(text="❌ Закрыть", callback_data="close_menu"),
+                InlineKeyboardButton(text=labels["help"], callback_data="help"),
+                InlineKeyboardButton(text=labels["close"], callback_data="close_menu"),
             ],
         ]
     )
 
 
-def language_selection_keyboard() -> InlineKeyboardMarkup:
-    """Build language selection keyboard with Russian and Kazakh options.
+def language_selection_keyboard(callback_prefix: str = "lang") -> InlineKeyboardMarkup:
+    """Build language selection keyboard.
 
     Returns:
-        InlineKeyboardMarkup with two buttons: 🇷🇺 Russian and 🇰🇿 Kazakh
+        InlineKeyboardMarkup with English, Russian, and Kazakh options.
     """
     builder = InlineKeyboardBuilder()
-    builder.button(text="🇷🇺 Русский", callback_data="lang_ru")
-    builder.button(text="🇰🇿 Қазақша", callback_data="lang_kk")
-    builder.adjust(2)  # Two buttons side by side
+    builder.button(text="🇬🇧 English", callback_data=f"{callback_prefix}_en")
+    builder.button(text="🇷🇺 Русский", callback_data=f"{callback_prefix}_ru")
+    builder.button(text="🇰🇿 Қазақша", callback_data=f"{callback_prefix}_kk")
+    builder.adjust(1, 2)
     return builder.as_markup()
 
 
@@ -50,6 +74,13 @@ def structure_review_keyboard(lang: str, iteration: int = 0) -> InlineKeyboardMa
     """
     # Bilingual labels
     labels = {
+        "en": {
+            "approve": "✅ Approve",
+            "modify": "📝 Modify",
+            "cancel": "❌ Cancel",
+            "view_details": "👁️ View details",
+            "iteration": "(round {current}/{max})",
+        },
         "ru": {
             "approve": "✅ Утвердить",
             "modify": "📝 Изменить",
@@ -66,7 +97,7 @@ def structure_review_keyboard(lang: str, iteration: int = 0) -> InlineKeyboardMa
         },
     }
 
-    lang_labels = labels.get(lang, labels["ru"])
+    lang_labels = labels.get(lang, labels["en"])
 
     # Build button text with iteration counter if applicable
     approve_text = lang_labels["approve"]
@@ -100,6 +131,14 @@ def structure_modification_keyboard(lang: str) -> InlineKeyboardMarkup:
     """
     # Bilingual labels
     labels = {
+        "en": {
+            "add_module": "➕ Add module",
+            "remove_module": "➖ Remove module",
+            "rename": "✏️ Rename",
+            "add_lesson": "📄 Add lesson",
+            "describe_change": "💬 Describe change...",
+            "back": "◀️ Back",
+        },
         "ru": {
             "add_module": "➕ Добавить модуль",
             "remove_module": "➖ Удалить модуль",
@@ -118,7 +157,7 @@ def structure_modification_keyboard(lang: str) -> InlineKeyboardMarkup:
         },
     }
 
-    lang_labels = labels.get(lang, labels["ru"])
+    lang_labels = labels.get(lang, labels["en"])
 
     builder = InlineKeyboardBuilder()
     builder.button(
@@ -153,11 +192,12 @@ def structure_modules_overview_keyboard(
         InlineKeyboardMarkup with module buttons and back button.
     """
     labels = {
+        "en": {"back": "◀️ Back to structure", "modules_title": "📚 Modules:"},
         "ru": {"back": "◀️ Назад к структуре", "modules_title": "📚 Модули:"},
         "kk": {"back": "◀️ Құрылымға оралу", "modules_title": "📚 Модульдер:"},
     }
 
-    lang_labels = labels.get(lang, labels["ru"])
+    lang_labels = labels.get(lang, labels["en"])
     builder = InlineKeyboardBuilder()
 
     # Add button for each module (truncated if title too long)
@@ -185,6 +225,11 @@ def module_detail_keyboard(
         InlineKeyboardMarkup with prev/next module buttons and back button.
     """
     labels = {
+        "en": {
+            "prev": "⬅️ Previous module",
+            "next": "➡️ Next module",
+            "back": "◀️ Module list",
+        },
         "ru": {
             "prev": "⬅️ Предыдущий модуль",
             "next": "➡️ Следующий модуль",
@@ -197,7 +242,7 @@ def module_detail_keyboard(
         },
     }
 
-    lang_labels = labels.get(lang, labels["ru"])
+    lang_labels = labels.get(lang, labels["en"])
     builder = InlineKeyboardBuilder()
 
     # Navigation buttons

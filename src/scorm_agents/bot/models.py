@@ -68,7 +68,7 @@ class SyllabusConfig(BaseModel):
     user_id: int
     course_hours: float = 2.0
     num_sections: int = 3
-    language: str = "ru"  # 'ru' or 'kk'
+    language: str = "en"
     created_at: datetime
 
 

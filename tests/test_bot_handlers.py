@@ -14,9 +14,22 @@ from scorm_agents.bot.states import RegistrationStates
 
 def test_main_menu_keyboard_buttons():
     """Main menu keyboard has the expected 4 buttons."""
-    kb = main_menu_keyboard()
+    kb = main_menu_keyboard("ru")
     buttons = [btn.text for row in kb.inline_keyboard for btn in row]
     assert buttons == ["📚 Создать курс", "📊 Мои курсы", "❓ Помощь", "❌ Закрыть"]
+
+
+def test_main_menu_keyboard_buttons_all_languages():
+    """Main menu keyboard supports English, Russian, and Kazakh."""
+    expected = {
+        "en": ["📚 Create course", "📊 My courses", "❓ Help", "❌ Close"],
+        "ru": ["📚 Создать курс", "📊 Мои курсы", "❓ Помощь", "❌ Закрыть"],
+        "kk": ["📚 Курс жасау", "📊 Менің курстарым", "❓ Көмек", "❌ Жабу"],
+    }
+    for lang, labels in expected.items():
+        kb = main_menu_keyboard(lang)
+        buttons = [btn.text for row in kb.inline_keyboard for btn in row]
+        assert buttons == labels
 
 
 def test_main_menu_callback_data():

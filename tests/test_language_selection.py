@@ -9,7 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from scorm_agents.bot.db import get_language_config, upsert_language_config
+from scorm_agents.bot.db import (
+    get_language_config,
+    get_or_create_user,
+    get_syllabus_config,
+    upsert_course_language_config,
+    upsert_language_config,
+)
 from scorm_agents.translations import get_text, SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE
 
 
@@ -17,11 +23,11 @@ class TestLanguageConfiguration:
     """Test language storage and retrieval."""
 
     @pytest.mark.asyncio
-    async def test_default_language_is_russian(self, db) -> None:
-        """Test that default language is Russian."""
-        assert DEFAULT_LANGUAGE == "ru"
+    async def test_default_language_is_english(self, db) -> None:
+        """Test that default language is English."""
+        assert DEFAULT_LANGUAGE == "en"
         lang = await get_language_config(db, 999999)  # Non-existent user
-        assert lang == "ru"
+        assert lang == "en"
 
     @pytest.mark.asyncio
     async def test_upsert_and_retrieve_language(self, db) -> None:
@@ -29,6 +35,7 @@ class TestLanguageConfiguration:
         user_id = 12345
 
         # Store Kazakh language
+        await get_or_create_user(db, user_id, "Test User")
         await upsert_language_config(db, user_id, "kk")
 
         # Retrieve and verify
@@ -41,6 +48,7 @@ class TestLanguageConfiguration:
         user_id = 12346
 
         # First set Russian
+        await get_or_create_user(db, user_id, "Test User")
         await upsert_language_config(db, user_id, "ru")
         assert await get_language_config(db, user_id) == "ru"
 
@@ -48,15 +56,48 @@ class TestLanguageConfiguration:
         await upsert_language_config(db, user_id, "kk")
         assert await get_language_config(db, user_id) == "kk"
 
+    @pytest.mark.asyncio
+    async def test_language_persists_after_syllabus_cleanup(self, db) -> None:
+        """Selected language remains available after pending syllabus config cleanup."""
+        from scorm_agents.bot.db import delete_syllabus_config, get_or_create_user
+
+        user_id = 12347
+        await get_or_create_user(db, user_id, "Test User")
+        await upsert_language_config(db, user_id, "ru")
+        await delete_syllabus_config(db, user_id)
+
+        assert await get_language_config(db, user_id) == "ru"
+
+    @pytest.mark.asyncio
+    async def test_course_language_is_independent_from_interface_language(self, db) -> None:
+        """A Russian UI can generate an English course."""
+        user_id = 12348
+        await get_or_create_user(db, user_id, "Test User")
+        await upsert_language_config(db, user_id, "ru")
+        await upsert_course_language_config(db, user_id, "en")
+
+        config = await get_syllabus_config(db, user_id)
+        assert await get_language_config(db, user_id) == "ru"
+        assert config is not None
+        assert config.language == "en"
+
 
 class TestTranslations:
     """Test translation functionality."""
 
     def test_supported_languages(self) -> None:
-        """Test that Russian and Kazakh are supported."""
+        """Test that English, Russian, and Kazakh are supported."""
+        assert "en" in SUPPORTED_LANGUAGES
         assert "ru" in SUPPORTED_LANGUAGES
         assert "kk" in SUPPORTED_LANGUAGES
-        assert len(SUPPORTED_LANGUAGES) == 2
+        assert len(SUPPORTED_LANGUAGES) == 3
+
+    def test_get_text_english(self) -> None:
+        """Test retrieving English translations."""
+        text = get_text("bot.language_prompt", "en")
+        assert isinstance(text, str)
+        assert len(text) > 0
+        assert "language" in text.lower()
 
     def test_get_text_russian(self) -> None:
         """Test retrieving Russian translations."""
@@ -74,8 +115,8 @@ class TestTranslations:
 
     def test_get_text_with_formatting(self) -> None:
         """Test translation with format placeholders."""
-        text = get_text("bot.language_selected", "ru", language="Русский")
-        assert "Русский" in text
+        text = get_text("bot.language_selected", "en", language="English")
+        assert "English" in text
 
     def test_get_text_fallback_to_default(self) -> None:
         """Test fallback to Russian when key missing in Kazakh."""
@@ -88,6 +129,45 @@ class TestTranslations:
         """Test that missing keys return the key name."""
         text = get_text("nonexistent.missing_key", "ru")
         assert text == "nonexistent.missing_key"
+
+
+class TestLanguageKeyboard:
+    """Test visible course language choices."""
+
+    def test_language_keyboard_shows_three_course_languages(self) -> None:
+        """Users can choose English, Russian, or Kazakh for course generation."""
+        from scorm_agents.bot.keyboards import language_selection_keyboard
+
+        keyboard = language_selection_keyboard()
+        buttons = [
+            button
+            for row in keyboard.inline_keyboard
+            for button in row
+        ]
+
+        assert [button.callback_data for button in buttons] == [
+            "lang_en",
+            "lang_ru",
+            "lang_kk",
+        ]
+        assert [button.text for button in buttons] == [
+            "🇬🇧 English",
+            "🇷🇺 Русский",
+            "🇰🇿 Қазақша",
+        ]
+
+    def test_language_keyboard_supports_interface_prefix(self) -> None:
+        """The same language choices can be used for interface language selection."""
+        from scorm_agents.bot.keyboards import language_selection_keyboard
+
+        keyboard = language_selection_keyboard(callback_prefix="ui_lang")
+        callbacks = [
+            button.callback_data
+            for row in keyboard.inline_keyboard
+            for button in row
+        ]
+
+        assert callbacks == ["ui_lang_en", "ui_lang_ru", "ui_lang_kk"]
 
 
 class TestRealDocuments:

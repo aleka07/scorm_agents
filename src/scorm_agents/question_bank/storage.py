@@ -249,7 +249,7 @@ async def enrich_and_store_questions(
     lesson_id: str,
     module_id: str,
     course_id: str,
-    language: str = "ru",
+    language: str = "en",
     difficulty: str = "medium",
     mcq_options_map: dict[str, list[MCQOption]] | None = None,
     matching_pairs_map: dict[str, list[MatchingPair]] | None = None,

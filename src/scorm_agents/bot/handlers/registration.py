@@ -5,7 +5,7 @@ from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
 
-from scorm_agents.bot.db import get_or_create_user, get_user, update_user_phone
+from scorm_agents.bot.db import get_language_config, get_or_create_user, get_user, update_user_phone
 from scorm_agents.bot.keyboards import main_menu_keyboard
 from scorm_agents.bot.states import RegistrationStates
 
@@ -21,10 +21,15 @@ async def cmd_start(message: types.Message, state: FSMContext, db) -> None:
 
     if user.phone:
         # Already registered → show main menu
+        lang = await get_language_config(db, user.id)
+        welcome = {
+            "en": f"👋 Welcome, <b>{user.full_name}</b>!\n\nChoose an action:",
+            "ru": f"👋 Добро пожаловать, <b>{user.full_name}</b>!\n\nВыберите действие:",
+            "kk": f"👋 Қош келдіңіз, <b>{user.full_name}</b>!\n\nӘрекетті таңдаңыз:",
+        }
         await message.answer(
-            f"👋 Добро пожаловать, <b>{user.full_name}</b>!\n\n"
-            "Выберите действие:",
-            reply_markup=main_menu_keyboard(),
+            welcome.get(lang, welcome["en"]),
+            reply_markup=main_menu_keyboard(lang),
         )
         await state.clear()
         return
@@ -32,17 +37,17 @@ async def cmd_start(message: types.Message, state: FSMContext, db) -> None:
     # New user → ask for contact
     contact_kb = ReplyKeyboardMarkup(
         keyboard=[
-            [KeyboardButton(text="📱 Поделиться контактом", request_contact=True)]
+            [KeyboardButton(text="📱 Share contact", request_contact=True)]
         ],
         resize_keyboard=True,
         one_time_keyboard=True,
     )
     await message.answer(
-        "👋 Добро пожаловать в <b>SCORM Agent Bot</b>!\n\n"
-        "Я помогу вам создать профессиональные обучающие курсы "
-        "из ваших документов.\n\n"
-        "Для начала, пожалуйста, поделитесь вашим контактом "
-        "для регистрации:",
+        "👋 Welcome to <b>SCORM Agent Bot</b>!\n\n"
+        "I will help you create professional training courses "
+        "from your documents.\n\n"
+        "To get started, please share your contact "
+        "for registration:",
         reply_markup=contact_kb,
     )
     await state.set_state(RegistrationStates.waiting_for_contact)
@@ -58,8 +63,7 @@ async def handle_contact(message: types.Message, state: FSMContext, db) -> None:
     # Validate it's the user's own contact
     if contact.user_id != message.from_user.id:
         await message.answer(
-            "⚠️ Пожалуйста, поделитесь <b>своим</b> контактом, "
-            "а не чужим.",
+            "⚠️ Please share <b>your own</b> contact, not someone else's.",
         )
         return
 
@@ -67,13 +71,13 @@ async def handle_contact(message: types.Message, state: FSMContext, db) -> None:
     await update_user_phone(db, message.from_user.id, phone)
 
     await message.answer(
-        f"✅ Регистрация завершена!\n\n"
-        f"📞 Телефон: <code>{phone}</code>\n\n"
-        "Теперь вы можете создать свой первый курс бесплатно! 🎉",
+        f"✅ Registration complete!\n\n"
+        f"📞 Phone: <code>{phone}</code>\n\n"
+        "Now you can create your first course for free.",
         reply_markup=ReplyKeyboardRemove(),
     )
     await message.answer(
-        "Выберите действие:",
+        "Choose an action:",
         reply_markup=main_menu_keyboard(),
     )
     await state.clear()
@@ -83,6 +87,5 @@ async def handle_contact(message: types.Message, state: FSMContext, db) -> None:
 async def handle_non_contact(message: types.Message) -> None:
     """Remind user to share contact if they send something else."""
     await message.answer(
-        "📱 Пожалуйста, нажмите кнопку <b>«Поделиться контактом»</b> ниже, "
-        "чтобы завершить регистрацию.",
+        "📱 Please tap <b>Share contact</b> below to finish registration.",
     )

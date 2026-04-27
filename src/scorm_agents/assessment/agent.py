@@ -234,7 +234,7 @@ def _validate_assessment(assessment: LessonAssessment) -> list[str]:
 async def generate_lesson_assessment(
     settings: Settings,
     lesson_content: LessonContent,
-    language: str = "ru",
+    language: str = "en",
     callbacks: list | None = None,
 ) -> LessonAssessment:
     """Generate grounded assessment questions for a single lesson.
@@ -243,7 +243,7 @@ async def generate_lesson_assessment(
     Questions are grounded in lesson content.
     Uses vLLM guided_json for guaranteed valid JSON output.
     """
-    from scorm_agents.translations import get_text
+    from scorm_agents.translations import get_language_name, get_text
 
     # Get localized terminology for prompts
     tf_label = get_text("terminology.true_false_statements", lang=language)
@@ -258,7 +258,7 @@ Output valid JSON matching the schema."""
 
 **Lesson**: {lesson_content.title}
 
-**Target Language**: {language} ({"Russian" if language == "ru" else "Kazakh"})
+**Target Language**: {language} ({get_language_name(language)})
 
 **Content**:
 {lesson_content.content[:8000]}
@@ -336,7 +336,7 @@ async def generate_course_assessment(
     settings: Settings,
     course_content: "CourseContent",
     on_progress: Callable[[str], None] | None = None,
-    language: str = "ru",
+    language: str = "en",
 ) -> CourseAssessment:
     """Generate assessments for all lessons in a course.
 

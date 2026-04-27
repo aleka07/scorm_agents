@@ -23,7 +23,7 @@ def _prepare_ui_strings(language: str) -> dict[str, str]:
     Translates terminology and UI labels to the target language.
 
     Args:
-        language: Language code ('ru' or 'kk')
+        language: Language code ('en', 'ru', or 'kk')
 
     Returns:
         Dictionary of translated UI strings for template
@@ -38,6 +38,9 @@ def _prepare_ui_strings(language: str) -> dict[str, str]:
         "knowledge_check_heading": get_text(
             "terminology.knowledge_check", lang=language
         ),
+        # Navigation
+        "nav_previous": get_text("terminology.previous_lesson", lang=language),
+        "nav_next": get_text("terminology.next_lesson", lang=language),
         # Assessment type badges
         "mcq_badge": get_text("terminology.single_choice", lang=language),
         "true_false_badge": get_text("terminology.true_false", lang=language),
@@ -113,7 +116,7 @@ def create_renderer() -> Callable:
         total_lessons: int,
         prev_file: str | None = None,
         next_file: str | None = None,
-        language: str = "ru",
+        language: str = "en",
     ) -> str:
         """Render a single lesson SCO page.
 
@@ -127,7 +130,7 @@ def create_renderer() -> Callable:
             total_lessons: Total number of lessons in the course.
             prev_file: Filename of previous lesson (for navigation).
             next_file: Filename of next lesson (for navigation).
-            language: Language code ('ru' or 'kk'), defaults to 'ru'.
+            language: Language code ('en', 'ru', or 'kk'), defaults to 'en'.
 
         Returns:
             Complete HTML string for the lesson SCO page.
@@ -490,7 +493,7 @@ async def render_test(
     course_title: str,
     db,
     mastery_score: int = 80,
-    language: str = "ru",
+    language: str = "en",
     test_type: str = "module",
 ) -> str:
     """Render an assessment SCO page (module test or final test).

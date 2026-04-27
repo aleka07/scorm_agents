@@ -85,7 +85,7 @@ def test_main_menu_has_close_button():
     """Main menu keyboard includes ❌ Закрыть with close_menu callback."""
     from scorm_agents.bot.keyboards import main_menu_keyboard
 
-    kb = main_menu_keyboard()
+    kb = main_menu_keyboard("ru")
     all_buttons = [b for row in kb.inline_keyboard for b in row]
     close_buttons = [b for b in all_buttons if b.text == "❌ Закрыть"]
     assert len(close_buttons) == 1

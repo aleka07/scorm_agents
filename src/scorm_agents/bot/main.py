@@ -25,10 +25,11 @@ from scorm_agents.bot.queue import JobQueue
 logger = logging.getLogger(__name__)
 
 _BOT_COMMANDS = [
-    BotCommand(command="start", description="Начать / регистрация"),
-    BotCommand(command="menu", description="Главное меню"),
-    BotCommand(command="help", description="Помощь"),
-    BotCommand(command="admin", description="Панель администратора"),
+    BotCommand(command="start", description="Start / registration"),
+    BotCommand(command="menu", description="Main menu"),
+    BotCommand(command="help", description="Help"),
+    BotCommand(command="language", description="Interface language"),
+    BotCommand(command="admin", description="Admin panel"),
 ]
 
 

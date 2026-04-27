@@ -16,6 +16,7 @@ from scorm_agents.clients.llm import create_llm
 from scorm_agents.clients.reranker import RerankerClient
 from scorm_agents.config import Settings
 from scorm_agents.ingestion.store import VectorStore
+from scorm_agents.translations import get_language_name
 from scorm_agents.writer.schema import CourseContent, LessonContent, ModuleContent
 
 logger = logging.getLogger(__name__)
@@ -156,7 +157,7 @@ async def _retrieve_and_rerank(
             headings, query = all_chunks[text]
             if headings:
                 heading_ctx = " > ".join(headings)
-                formatted.append((f"[Контекст: {heading_ctx}]\n{text}", query))
+                formatted.append((f"[Context: {heading_ctx}]\n{text}", query))
             else:
                 formatted.append((text, query))
         return formatted
@@ -227,7 +228,7 @@ async def _retrieve_and_rerank(
         for text, (_dist, headings, query) in ranked[:top_n]:
             if headings:
                 heading_ctx = " > ".join(headings)
-                formatted.append((f"[Контекст: {heading_ctx}]\n{text}", query))
+                formatted.append((f"[Context: {heading_ctx}]\n{text}", query))
             else:
                 formatted.append((text, query))
         return formatted
@@ -242,7 +243,7 @@ async def write_lesson(
     doc_ids: list[str] | None = None,
     relevant_headings: list[str] | None = None,
     callbacks: list | None = None,
-    language: str = "ru",
+    language: str = "en",
     sibling_lessons: list[str] | None = None,
 ) -> LessonContent:
     """Generate grounded content for a single lesson using a deterministic pipeline.
@@ -275,7 +276,7 @@ async def write_lesson(
                         headings = []
                     if headings:
                         heading_ctx = " > ".join(headings)
-                        formatted_chunks.append((f"[Контекст: {heading_ctx}]\n{text}", "bypass"))
+                        formatted_chunks.append((f"[Context: {heading_ctx}]\n{text}", "bypass"))
                     else:
                         formatted_chunks.append((text, "bypass"))
                 # Skip to Step 3 (generation)
@@ -326,7 +327,7 @@ async def _generate_from_chunks(
     objectives: list[str],
     module_title: str,
     course_title: str,
-    language: str = "ru",
+    language: str = "en",
     callbacks: list | None = None,
     sibling_lessons: list[str] | None = None,
 ) -> LessonContent:
@@ -337,7 +338,7 @@ async def _generate_from_chunks(
     objectives_text = (
         "\n".join(f"- {o}" for o in objectives) if objectives else "- (none)"
     )
-    lang_name = "Russian" if language == "ru" else "Kazakh"
+    lang_name = get_language_name(language)
 
     # Build sibling lessons context for anti-repetition
     sibling_block = ""
@@ -393,7 +394,7 @@ async def write_course(
     structure: "CourseStructure",
     on_progress: Callable[[str], None] | None = None,
     doc_ids: list[str] | None = None,
-    language: str = "ru",
+    language: str = "en",
 ) -> CourseContent:
     """Generate content for all lessons in a course structure.
 

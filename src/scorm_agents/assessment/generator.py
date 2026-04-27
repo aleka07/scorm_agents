@@ -22,6 +22,7 @@ from scorm_agents.question_bank.schema import (
     MatchingPair,
     Question,
 )
+from scorm_agents.translations import get_language_name
 
 if TYPE_CHECKING:
     from scorm_agents.config import Settings
@@ -75,7 +76,7 @@ def _build_generation_prompt(
     Args:
         pass_num: Current pass number (1, 2, or 3).
         lesson_content: Lesson content with title and body.
-        language: Language code ('ru' or 'kk').
+        language: Language code ('en', 'ru', or 'kk').
         previous_questions_text: Context from previous passes.
 
     Returns:
@@ -83,7 +84,7 @@ def _build_generation_prompt(
     """
     context_block = _build_context_block(previous_questions_text)
 
-    lang_name = "Russian" if language == "ru" else "Kazakh"
+    lang_name = get_language_name(language)
 
     system_prompt = f"""You are an assessment designer. Create questions based ONLY on the provided lesson content. Every correct answer must be verifiable from the lesson text.
 

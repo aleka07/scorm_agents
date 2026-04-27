@@ -34,7 +34,7 @@ class PipelineState(TypedDict):
     lesson_results: Annotated[list[dict], operator.add]  # fan-in reducer
     course_content: CourseContent | None
     course_assessment: CourseAssessment | None
-    language: str  # Language code ('ru' or 'kk')
+    language: str  # Language code ('en', 'ru', or 'kk')
 
 
 class LessonState(TypedDict):
@@ -49,7 +49,7 @@ class LessonState(TypedDict):
     course_title: str
     doc_ids: list[str] | None
     callbacks: list | None
-    language: str  # Language code ('ru' or 'kk')
+    language: str  # Language code ('en', 'ru', or 'kk')
 
 
 # ---------------------------------------------------------------------------
@@ -84,7 +84,7 @@ def distribute_lessons(state: PipelineState) -> list[Send]:
                         "course_title": structure.title,
                         "doc_ids": lesson_doc_ids,
                         "language": state.get(
-                            "language", "ru"
+                            "language", "en"
                         ),  # Pass language from state
                         # NOTE: callbacks=None — shared Langfuse handler causes
                         # OpenTelemetry context deadlock when used from parallel
@@ -120,6 +120,7 @@ async def process_lesson(state: LessonState) -> dict:
         module_title=state["module_title"],
         course_title=state["course_title"],
         doc_ids=state["doc_ids"],
+        language=state.get("language", "en"),
         callbacks=callbacks,
     )
     logger.info("%s Content generated (%d chars)", lesson_tag, len(content.content))
@@ -129,7 +130,7 @@ async def process_lesson(state: LessonState) -> dict:
     assessment = await generate_lesson_assessment(
         settings=state["settings"],
         lesson_content=content,
-        language=state.get("language", "ru"),  # Pass language from state
+        language=state.get("language", "en"),  # Pass language from state
         callbacks=callbacks,
     )
     logger.info("%s Assessment generated", lesson_tag)
@@ -234,7 +235,7 @@ async def run_pipeline(
     doc_ids: list[str] | None = None,
     on_progress: ProgressCallback | None = None,
     callbacks: list | None = None,
-    language: str = "ru",
+    language: str = "en",
 ) -> tuple[CourseContent, CourseAssessment]:
     """Run the full content generation + assessment pipeline.
 
@@ -246,7 +247,7 @@ async def run_pipeline(
         doc_ids: Optional document scope filter.
         on_progress: Optional callback for structured progress events.
         callbacks: Optional LangChain callbacks.
-        language: Language code ('ru' or 'kk') for localization.
+        language: Language code ('en', 'ru', or 'kk') for localization.
 
     Returns:
         Tuple of (CourseContent, CourseAssessment).
@@ -387,7 +388,7 @@ async def process_course_with_modules(
     doc_ids: list[str] | None = None,
     on_progress: ProgressCallback | None = None,
     callbacks: list | None = None,
-    language: str = "ru",
+    language: str = "en",
 ) -> dict:
     """Run course generation with module-level question bank and tests.
 
@@ -400,7 +401,7 @@ async def process_course_with_modules(
         doc_ids: Optional document scope filter.
         on_progress: Optional callback for structured progress events.
         callbacks: Optional LangChain callbacks (not used in parallel nodes).
-        language: Language code ('ru' or 'kk') for localization.
+        language: Language code ('en', 'ru', or 'kk') for localization.
 
     Returns:
         Dict with:

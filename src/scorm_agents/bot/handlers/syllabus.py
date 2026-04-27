@@ -27,24 +27,24 @@ async def cb_syllabus_module_detail(callback: types.CallbackQuery) -> None:
         job_id = int(parts[2])
         mod_index = int(parts[3])
     except (ValueError, IndexError):
-        await safe_callback_answer(callback, "❌ Некорректный запрос")
+        await safe_callback_answer(callback, "❌ Invalid request")
         return
 
     # Load structure from saved JSON
     user_id = callback.from_user.id
     structure_path = Path(f"./data/output/{user_id}/{job_id}/course_structure.json")
     if not structure_path.exists():
-        await safe_callback_answer(callback, "⚠️ Структура курса не найдена")
+        await safe_callback_answer(callback, "⚠️ Course structure not found")
         return
 
     try:
         structure = CourseStructure.from_json(structure_path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, Exception):
-        await safe_callback_answer(callback, "⚠️ Ошибка чтения структуры")
+        await safe_callback_answer(callback, "⚠️ Could not read structure")
         return
 
     if mod_index < 0 or mod_index >= len(structure.modules):
-        await safe_callback_answer(callback, "⚠️ Модуль не найден")
+        await safe_callback_answer(callback, "⚠️ Module not found")
         return
 
     mod = structure.modules[mod_index]
@@ -53,7 +53,7 @@ async def cb_syllabus_module_detail(callback: types.CallbackQuery) -> None:
     # Back button to compact view
     back_kb = types.InlineKeyboardMarkup(inline_keyboard=[
         [types.InlineKeyboardButton(
-            text="◀️ Назад к структуре",
+            text="◀️ Back to structure",
             callback_data=f"syllabus_back_{job_id}",
         )],
     ])
@@ -86,19 +86,19 @@ async def cb_syllabus_back(callback: types.CallbackQuery) -> None:
     try:
         job_id = int(callback.data.split("syllabus_back_")[1])  # type: ignore[union-attr]
     except (ValueError, IndexError):
-        await safe_callback_answer(callback, "❌ Некорректный запрос")
+        await safe_callback_answer(callback, "❌ Invalid request")
         return
 
     user_id = callback.from_user.id
     structure_path = Path(f"./data/output/{user_id}/{job_id}/course_structure.json")
     if not structure_path.exists():
-        await safe_callback_answer(callback, "⚠️ Структура курса не найдена")
+        await safe_callback_answer(callback, "⚠️ Course structure not found")
         return
 
     try:
         structure = CourseStructure.from_json(structure_path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, Exception):
-        await safe_callback_answer(callback, "⚠️ Ошибка чтения структуры")
+        await safe_callback_answer(callback, "⚠️ Could not read structure")
         return
 
     syllabus_text = _build_syllabus_compact(structure)
@@ -106,7 +106,7 @@ async def cb_syllabus_back(callback: types.CallbackQuery) -> None:
     for i, mod in enumerate(structure.modules):
         truncated_title = mod.title[:30]
         detail_rows.append([types.InlineKeyboardButton(
-            text=f"📕 Модуль {i+1}: {truncated_title}",
+            text=f"📕 Module {i+1}: {truncated_title}",
             callback_data=f"syllabus_mod_{job_id}_{i}",
         )])
     syllabus_kb = types.InlineKeyboardMarkup(inline_keyboard=detail_rows)

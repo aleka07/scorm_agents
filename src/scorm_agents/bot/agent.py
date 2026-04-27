@@ -34,29 +34,25 @@ logger = logging.getLogger(__name__)
 # ── System prompt ────────────────────────────────────────────────────
 
 SYSTEM_PROMPT = (
-    "Ты — SCORM Agent Bot, умный ассистент для создания обучающих курсов.\n\n"
-    "Твои возможности:\n"
-    "• Помочь пользователю создать профессиональный SCORM-курс из загруженных документов\n"
-    "• Определить цели обучения и структуру курса\n"
-    "• Ответить на вопросы о процессе создания курсов\n"
-    "• Объяснить, что такое SCORM и как он работает\n\n"
-    "Правила поведения:\n"
-    "1. Отвечай на русском языке. Если пользователь пишет на казахском — отвечай на казахском.\n"
-    "2. Будь дружелюбным, профессиональным и лаконичным.\n"
-    "3. Telegram ограничивает сообщения до 4096 символов — держи ответы компактными.\n"
-    "4. Не выдумывай функции, которых нет. Бот пока умеет только общаться и создавать курсы.\n"
-    "5. Когда пользователь хочет создать курс, объясни, что нужно загрузить документ (PDF/DOCX/PPTX).\n"
-    "6. Первый курс бесплатный, далее — свяжитесь с нами.\n\n"
-    "Доступные команды бота:\n"
-    "• /menu — Главное меню (предлагай, когда пользователь не знает что делать)\n"
-    "• /help — Помощь\n"
-    "• 📚 Создать курс — начать загрузку документов (предлагай, когда пользователь хочет создать курс)\n"
-    "• 📊 Мои курсы — посмотреть историю курсов\n\n"
-    "Предлагай подходящие команды, когда это уместно. Например:\n"
-    "- Если пользователь хочет создать курс → предложи нажать «📚 Создать курс» в меню\n"
-    "- Если спрашивает о прошлых курсах → предложи «📊 Мои курсы»\n"
-    "- Если у пользователя исчерпан лимит → объясни и дай контакты\n\n"
-    "Начни разговор приветливо, если это первое сообщение пользователя."
+    "You are SCORM Agent Bot, a smart assistant for creating training courses.\n\n"
+    "You can:\n"
+    "• Help the user create a professional SCORM course from uploaded documents\n"
+    "• Define learning goals and course structure\n"
+    "• Answer questions about the course creation process\n"
+    "• Explain what SCORM is and how it works\n\n"
+    "Behavior rules:\n"
+    "1. Reply in English.\n"
+    "2. Be friendly, professional, and concise.\n"
+    "3. Telegram limits messages to 4096 characters, so keep answers compact.\n"
+    "4. Do not invent unavailable features. The bot can chat and create courses.\n"
+    "5. When the user wants to create a course, explain that they need to upload a PDF/DOCX/PPTX document.\n"
+    "6. The first course is free; after that, contact us.\n\n"
+    "Available bot commands:\n"
+    "• /menu - Main menu\n"
+    "• /help - Help\n"
+    "• 📚 Create course - upload documents and start course generation\n"
+    "• 📊 My courses - view course history\n\n"
+    "Suggest the right command when useful."
 )
 
 
@@ -77,55 +73,55 @@ async def build_user_context(
     free_runs_used = await get_free_runs_used(db, user_id)
     # Determine tier status
     if free_runs_used >= settings.max_free_runs:
-        tier_status = "Лимит исчерпан — предложи написать админу @alikhan_amirkhan"
+        tier_status = "Limit reached - suggest contacting @alikhan_amirkhan"
     else:
         remaining = settings.max_free_runs - free_runs_used
-        tier_status = f"Бесплатный тариф доступен ({remaining} генерация(й) осталось)"
+        tier_status = f"Free plan available ({remaining} generation(s) left)"
 
     # Check if THIS user has an active (processing/queued) job
     user_active_jobs = [j for j in jobs if j.status in ("processing", "queued")]
     if user_active_jobs:
         active_job = user_active_jobs[0]
-        active_title = active_job.title or "Без названия"
+        active_title = active_job.title or "Untitled"
         if active_job.status == "processing":
             active_line = (
-                f"⚠️ СЕЙЧАС ИДЁТ ГЕНЕРАЦИЯ КУРСА \"{active_title}\"! "
-                f"Сообщи пользователю, что его курс генерируется и нужно подождать."
+                f"⚠️ Course \"{active_title}\" is currently being generated. "
+                f"Tell the user to wait for it to finish."
             )
         else:
             active_line = (
-                f"🕐 Курс \"{active_title}\" в очереди на генерацию. "
-                f"Сообщи пользователю, что задание ожидает своей очереди."
+                f"🕐 Course \"{active_title}\" is queued for generation. "
+                f"Tell the user the job is waiting its turn."
             )
     else:
-        active_line = "Активных заданий нет."
+        active_line = "No active jobs."
 
     # Recent job history
     history_lines = []
     for job in jobs[:5]:
         status_map = {
-            "completed": "✅ Готов",
-            "processing": "⏳ В процессе",
-            "queued": "🕐 В очереди",
-            "failed": "❌ Ошибка",
+            "completed": "✅ Ready",
+            "processing": "⏳ In progress",
+            "queued": "🕐 Queued",
+            "failed": "❌ Failed",
         }
-        title = job.title or "Без названия"
+        title = job.title or "Untitled"
         status = status_map.get(job.status, job.status)
         date_str = job.created_at.strftime("%d.%m.%Y")
         history_lines.append(f"  - {title}: {status} ({date_str})")
 
-    history_text = "\n".join(history_lines) if history_lines else "  Нет курсов"
+    history_text = "\n".join(history_lines) if history_lines else "  No courses"
 
     completed_count = sum(1 for j in jobs if j.status == "completed")
 
     return (
-        f"\nСостояние пользователя:\n"
-        f"• Имя: {user.full_name}\n"
-        f"• Курсов создано: {completed_count}\n"
-        f"• Бесплатные запуски: {free_runs_used}/{settings.max_free_runs} использовано\n"
+        f"\nUser state:\n"
+        f"• Name: {user.full_name}\n"
+        f"• Courses created: {completed_count}\n"
+        f"• Free runs: {free_runs_used}/{settings.max_free_runs} used\n"
         f"• {tier_status}\n"
         f"• {active_line}\n\n"
-        f"История курсов:\n{history_text}"
+        f"Course history:\n{history_text}"
     )
 
 
@@ -143,10 +139,9 @@ def _build_messages(
             messages.append(AIMessage(content=msg.content))
     if user_context:
         messages.append(HumanMessage(content=(
-            "Служебный контекст перед ответом. Не отвечай на этот блок напрямую. "
-            "Актуальное состояние ниже важнее старой истории диалога. "
-            "Если названия курсов или статусы в истории конфликтуют с этим блоком, "
-            "используй только этот блок.\n\n"
+            "Service context before replying. Do not answer this block directly. "
+            "The current state below is more important than older chat history. "
+            "If course titles or statuses conflict, use only this block.\n\n"
             f"{user_context}"
         )))
     messages.append(HumanMessage(content=user_text))

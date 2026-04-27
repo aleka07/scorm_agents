@@ -1,4 +1,4 @@
-"""Translation module for Russian and Kazakh language support.
+"""Translation module for bot and SCORM UI language support.
 
 Provides dot-notation key access to YAML translation files with caching.
 """
@@ -11,8 +11,18 @@ from typing import Any
 
 import yaml
 
-SUPPORTED_LANGUAGES: list[str] = ["ru", "kk"]
-DEFAULT_LANGUAGE: str = "ru"
+SUPPORTED_LANGUAGES: list[str] = ["en", "ru", "kk"]
+DEFAULT_LANGUAGE: str = "en"
+LANGUAGE_NAMES: dict[str, str] = {
+    "en": "English",
+    "ru": "Russian",
+    "kk": "Kazakh",
+}
+
+
+def get_language_name(lang: str) -> str:
+    """Return the English display name for a language code."""
+    return LANGUAGE_NAMES.get(lang, "English")
 
 
 @lru_cache(maxsize=1)

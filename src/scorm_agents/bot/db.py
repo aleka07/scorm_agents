@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS syllabus_config (
     user_id      INTEGER NOT NULL REFERENCES users(id),
     course_hours REAL NOT NULL DEFAULT 2.0,
     num_sections INTEGER NOT NULL DEFAULT 3,
-    language     TEXT NOT NULL DEFAULT 'ru',  -- NEW: 'ru' or 'kk'
+    language     TEXT NOT NULL DEFAULT 'en',
     created_at   TEXT NOT NULL,
     UNIQUE(user_id)
 );
@@ -672,13 +672,26 @@ async def upsert_language_config(
     user_id: int,
     language: str,
 ) -> None:
-    """Store or update user's selected language.
+    """Store or update user's interface language.
 
     Args:
         db: Database connection
         user_id: Telegram user ID
-        language: Language code ('ru' or 'kk')
+        language: Language code ('en', 'ru', or 'kk')
     """
+    await db.execute(
+        "UPDATE users SET language_code = ? WHERE id = ?",
+        (language, user_id),
+    )
+    await db.commit()
+
+
+async def upsert_course_language_config(
+    db: aiosqlite.Connection,
+    user_id: int,
+    language: str,
+) -> None:
+    """Store or update the language for the pending course generation."""
     now = _now_iso()
     await db.execute(
         """INSERT INTO syllabus_config (user_id, course_hours, num_sections, language, created_at)
@@ -695,21 +708,23 @@ async def get_language_config(
     db: aiosqlite.Connection,
     user_id: int,
 ) -> str:
-    """Get user's selected language, defaulting to 'ru'.
+    """Get user's interface language, defaulting to 'en'.
 
     Args:
         db: Database connection
         user_id: Telegram user ID
 
     Returns:
-        Language code ('ru' or 'kk'), defaults to 'ru' if not set
+        Language code ('en', 'ru', or 'kk'), defaults to 'en' if not set
     """
     cursor = await db.execute(
-        "SELECT language FROM syllabus_config WHERE user_id = ?",
+        "SELECT language_code FROM users WHERE id = ?",
         (user_id,),
     )
     row = await cursor.fetchone()
-    return row[0] if row else "ru"
+    if row and row[0]:
+        return row[0]
+    return "en"
 
 
 async def _migrate_add_language_column(db: aiosqlite.Connection) -> None:
@@ -723,7 +738,7 @@ async def _migrate_add_language_column(db: aiosqlite.Connection) -> None:
     )
     if not await cursor.fetchone():
         await db.execute(
-            "ALTER TABLE syllabus_config ADD COLUMN language TEXT NOT NULL DEFAULT 'ru'"
+            "ALTER TABLE syllabus_config ADD COLUMN language TEXT NOT NULL DEFAULT 'en'"
         )
         await db.commit()
 
@@ -821,6 +836,6 @@ def _row_to_syllabus_config(row: aiosqlite.Row) -> SyllabusConfig:
         user_id=row["user_id"],
         course_hours=row["course_hours"],
         num_sections=row["num_sections"],
-        language=row["language"] if "language" in row.keys() else "ru",
+        language=row["language"] if "language" in row.keys() else "en",
         created_at=datetime.fromisoformat(row["created_at"]),
     )

@@ -48,7 +48,7 @@ async def process_lesson_for_module(state: dict) -> dict:
     module_title: str = state["module_title"]
     course_title: str = state["course_title"]
     doc_ids: list[str] | None = state.get("doc_ids")
-    language: str = state.get("language", "ru")
+    language: str = state.get("language", "en")
     course_id: str = state["course_id"]
     sibling_lessons: list[str] = state.get("sibling_lessons", [])
 
@@ -181,7 +181,7 @@ def distribute_module_lessons(state: ModuleState) -> list[Send]:
                     "module_title": state["module_title"],
                     "course_title": state.get("course_title") or state["module_title"],
                     "doc_ids": state.get("doc_ids"),
-                    "language": state.get("language", "ru"),
+                    "language": state.get("language", "en"),
                     "course_id": course_id,
                     "sibling_lessons": sibling_titles,
                     # No callbacks — avoid OTel context deadlock

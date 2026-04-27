@@ -151,7 +151,7 @@ def _build_system_prompt(
     *,
     course_hours: float | None = None,
     num_sections: int | None = None,
-    language: str = "ru",
+    language: str = "en",
     guidance: str | None = None,
 ) -> str:
     """Build localized system prompt with terminology substitution.
@@ -160,13 +160,13 @@ def _build_system_prompt(
         goals: Optional list of user-defined learning goals.
         course_hours: Optional target duration in hours.
         num_sections: Optional target number of modules/sections.
-        language: Language code for terminology ('ru' or 'kk').
+        language: Language code for terminology ('en', 'ru', or 'kk').
         guidance: Optional user guidance for course structure.
 
     Returns:
         The localized system prompt string.
     """
-    from scorm_agents.translations import get_text
+    from scorm_agents.translations import get_language_name, get_text
 
     # Get terminology
     objectives_heading = get_text("terminology.learning_objectives", lang=language)
@@ -198,7 +198,7 @@ def _build_system_prompt(
         )
 
     # Add target language instruction
-    lang_name = "Russian" if language == "ru" else "Kazakh"
+    lang_name = get_language_name(language)
     prompt += (
         f"\n\n## Target Language\n\n"
         f"CRITICAL: You MUST write ALL course content in **{language}** language ({lang_name}).\n"
@@ -220,7 +220,7 @@ async def run_architect(
     goals: list[str] | None = None,
     course_hours: float | None = None,
     num_sections: int | None = None,
-    language: str = "ru",
+    language: str = "en",
     guidance: str | None = None,
 ) -> CourseStructure:
     """Run the Architect Agent to explore documents and propose a course structure.
