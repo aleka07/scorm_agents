@@ -21,6 +21,8 @@ SCORM Agents converts corporate documents (PDF, DOCX, PPTX) into complete SCORM 
 - Premium HTML/CSS templates with SCORM 1.2 API integration
 - Chamilo LMS compatible
 
+This repository accompanies the manuscript **"A Multi-Agent RAG System for Generating SCORM Courses from Enterprise Documents"** submitted to *Frontiers in Artificial Intelligence*.
+
 ## Architecture
 
 ```
@@ -66,8 +68,8 @@ You need **three vLLM instances** running before using this tool:
 
 ```bash
 # Clone the repository
-git clone <repository-url>
-cd scorm-agents
+git clone https://github.com/aleka07/scorm_agents.git
+cd scorm_agents
 
 # Install dependencies
 uv sync
@@ -77,6 +79,8 @@ cp .env.example .env
 
 # Edit .env with your vLLM server addresses
 ```
+
+The project installs the `scorm-agents` command-line entry point through `pyproject.toml`.
 
 ## Configuration
 
@@ -160,6 +164,8 @@ The `create` command runs the full pipeline:
 3. Generates lesson content and assessments in parallel
 4. Packages everything into a SCORM 1.2 ZIP
 
+Input files are discovered from the top level of the `--docs` folder. Supported formats are `.pdf`, `.docx`, and `.pptx`.
+
 ### Repackage from Saved JSON
 
 ```bash
@@ -181,9 +187,10 @@ course.zip/
 ├── imsmanifest.xml        # SCORM 1.2 manifest
 ├── scorm_api.js           # SCORM RTE wrapper
 ├── style.css              # Premium course styles
-├── lesson_1_1.html        # Module 1, Lesson 1
-├── lesson_1_2.html        # Module 1, Lesson 2
-├── assessment_1_1.html    # Assessment for Lesson 1.1
+├── m0_l0.html             # Module 1, Lesson 1
+├── m0_l1.html             # Module 1, Lesson 2
+├── m0_test.html           # Module-level test, when generated
+├── final_test.html        # Final test, when generated
 └── ...
 ```
 
@@ -194,6 +201,41 @@ course.zip/
 3. The course appears in your learning path list
 4. Students can navigate lessons and complete assessments
 5. Scores are tracked via SCORM 1.2 API (`cmi.core.score.raw`)
+
+The generated archive is SCORM 1.2 compatible and can also be uploaded to other LMS platforms that support SCORM 1.2 packages.
+
+## Telegram Bot
+
+The repository also includes an aiogram-based Telegram bot interface for running the same course-generation pipeline through a conversational workflow. The bot supports document upload, course setup, progress reporting, and delivery of the generated SCORM ZIP file.
+
+Required Telegram settings are included in `.env.example`:
+
+```bash
+SCORM_TELEGRAM_BOT_TOKEN=
+SCORM_TELEGRAM_ADMIN_IDS=
+SCORM_TELEGRAM_DB_PATH=./data/bot.db
+SCORM_TELEGRAM_MAX_FREE_RUNS=1
+```
+
+Run the bot with:
+
+```bash
+uv run python -m scorm_agents.bot.main
+```
+
+## Retrieval Evaluation
+
+Retrieval evaluation utilities are provided under `src/scorm_agents/evaluation/`. They support generating a golden query dataset from indexed ChromaDB chunks, validating the dataset, and computing Precision@k, Recall@k, NDCG@k, and MRR.
+
+```bash
+# Generate evaluation queries from indexed chunks
+uv run python -m scorm_agents.evaluation.golden generate
+
+# Validate the golden dataset
+uv run python -m scorm_agents.evaluation.golden validate
+```
+
+The evaluation harness supports corpus-wide retrieval by default and document-scoped retrieval for upper-bound comparison.
 
 ## Development
 
@@ -218,20 +260,24 @@ src/scorm_agents/
 ├── cli.py                 # Typer CLI interface
 ├── config.py              # Pydantic-settings configuration
 ├── errors.py              # Error hierarchy & retry utilities
-├── pipeline.py            # LangGraph pipeline (parallel lessons)
 ├── architect/             # Course structure design agent
 ├── assessment/            # Assessment generation
+├── bot/                   # Telegram bot interface
 ├── clients/               # API client wrappers
+├── evaluation/            # Retrieval evaluation utilities
 ├── ingestion/             # Document processing pipeline
+├── pipeline/              # LangGraph orchestration
+├── question_bank/         # SQLite-backed assessment question bank
 ├── scorm/                 # SCORM packaging
 └── writer/                # Content generation
-
-archive/                   # Archived non-essential files
-├── 1_clean.json          # Legacy JSON files
-├── 2_clean.json
-├── Docling_test/         # Experimental document processing
-└── dotdirs/              # Hidden directories (.agent, .gemini)
-
-archive/gsd/.planning/     # Archived planning and workflow history
-
 ```
+
+## License
+
+The code is released under the MIT License.
+
+## Citation
+
+If you use this repository in academic work, please cite the associated manuscript:
+
+> Amirkhanova, G., Amirkhanov, B., Amirkhanov, A., and Aubakirova, R. "A Multi-Agent RAG System for Generating SCORM Courses from Enterprise Documents." Manuscript submitted to *Frontiers in Artificial Intelligence*.
