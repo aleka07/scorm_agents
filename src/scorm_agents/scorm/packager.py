@@ -49,6 +49,7 @@ async def package_course(
     on_progress: ProgressCallback | None = None,
     db: "aiosqlite.Connection | None" = None,
     language: str = "en",
+    course_id: str | None = None,
 ) -> Path:
     """Assemble a SCORM 1.2 ZIP package.
 
@@ -62,6 +63,9 @@ async def package_course(
         on_progress: Optional callback for structured progress events.
         db: Optional database connection for test assembly from Question Bank.
         language: Language code ('en', 'ru', or 'kk'), defaults to 'en'.
+        course_id: Course identifier used to scope question selection. The bank is
+            shared across jobs and module_id is reused per course, so this MUST be
+            passed to keep tests from mixing in another course's questions.
 
     Returns:
         Path to the final ZIP file.
@@ -147,8 +151,10 @@ async def package_course(
             for mi, module in enumerate(course_structure.modules):
                 module_id = f"module_{mi}"
 
-                # Select questions for this module, filtered by course language
-                questions = await select_module_questions(db, module_id, seed, language=language)
+                # Select questions for this module, scoped to this course + language
+                questions = await select_module_questions(
+                    db, module_id, seed, language=language, course_id=course_id
+                )
 
                 if questions:  # Only create test if questions available
                     # Render test HTML
@@ -173,7 +179,9 @@ async def package_course(
 
             # Render final test
             tracker.update("📝 Assembling final test...")
-            final_questions = await select_final_questions(db, course_structure, seed, language=language)
+            final_questions = await select_final_questions(
+                db, course_structure, seed, language=language, course_id=course_id
+            )
 
             if final_questions:
                 from scorm_agents.translations import get_text
@@ -213,6 +221,13 @@ async def package_course(
             .strip()
             .replace(" ", "_")
         )
+        # Filesystems cap a single name at 255 bytes. Non-Latin titles are
+        # 2-3 bytes/char in UTF-8, so a long Cyrillic title easily overflows.
+        # Truncate by byte length (leaving room for ".zip"), without slicing
+        # through a multibyte char.
+        max_name_bytes = 200
+        truncated = safe_title.encode("utf-8")[:max_name_bytes]
+        safe_title = truncated.decode("utf-8", errors="ignore").rstrip("_") or "course"
         zip_name = f"{safe_title}.zip"
         zip_path = output_dir / zip_name
 

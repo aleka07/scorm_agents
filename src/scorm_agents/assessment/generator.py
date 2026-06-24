@@ -70,14 +70,16 @@ def _build_generation_prompt(
     lesson_content: "LessonContent",
     language: str,
     previous_questions_text: list[str],
+    total_passes: int = 3,
 ) -> tuple[str, str]:
     """Build system and user prompts for a generation pass.
 
     Args:
-        pass_num: Current pass number (1, 2, or 3).
+        pass_num: Current pass number (1-based).
         lesson_content: Lesson content with title and body.
         language: Language code ('en', 'ru', or 'kk').
         previous_questions_text: Context from previous passes.
+        total_passes: Total number of passes in this run.
 
     Returns:
         Tuple of (system_prompt, user_prompt).
@@ -94,9 +96,9 @@ Output valid JSON matching the schema."""
 
     context_section = f"\n\n{context_block}" if context_block else ""
 
-    # Add quality rating instruction for pass 3 (per D-12, D-13)
+    # Add quality rating instruction on the final pass (per D-12, D-13)
     quality_instruction = ""
-    if pass_num == 3:
+    if pass_num >= total_passes:
         quality_instruction = f"""
 
 {QUALITY_RATING_PROMPT}"""
@@ -110,7 +112,7 @@ Output valid JSON matching the schema."""
 **Content**:
 {lesson_content.content[:4000]}
 
-Pass {pass_num} of 3.{context_section}{quality_instruction}
+Pass {pass_num} of {total_passes}.{context_section}{quality_instruction}
 
 Generate DIFFERENT questions covering various aspects:
 - 3-5 MCQ questions (4 options each, exactly 1 correct)
@@ -392,6 +394,7 @@ async def _generate_single_pass(
     language: str,
     pass_num: int,
     previous_questions_text: list[str],
+    total_passes: int = 3,
 ) -> tuple[
     list[MCQQuestion],
     list[TrueFalseQuestion],
@@ -415,7 +418,7 @@ async def _generate_single_pass(
         LLMError: If generation fails after retries.
     """
     system_prompt, user_prompt = _build_generation_prompt(
-        pass_num, lesson_content, language, previous_questions_text
+        pass_num, lesson_content, language, previous_questions_text, total_passes
     )
 
     llm = create_llm(
@@ -450,8 +453,8 @@ async def _generate_single_pass(
         len(matching_list),
     )
 
-    # Return quality scores only for pass 3
-    if pass_num == 3:
+    # Return quality scores only on the final pass
+    if pass_num >= total_passes:
         return mcq_list, tf_list, matching_list, quality_scores
     return mcq_list, tf_list, matching_list, None
 
@@ -492,10 +495,13 @@ async def generate_lesson_questions_3pass(
 
     previous_questions_text: list[str] = []
 
-    for pass_num in [1, 2, 3]:
+    total_passes = max(1, getattr(settings, "assessment_passes", 1))
+
+    for pass_num in range(1, total_passes + 1):
         logger.info(
-            "Starting pass %d/3 for lesson '%s' (%s)",
+            "Starting pass %d/%d for lesson '%s' (%s)",
             pass_num,
+            total_passes,
             lesson_content.title,
             lesson_id,
         )
@@ -507,6 +513,7 @@ async def generate_lesson_questions_3pass(
             language=language,
             pass_num=pass_num,
             previous_questions_text=previous_questions_text,
+            total_passes=total_passes,
         )
 
         # Convert to Question Bank format with metadata and quality scores
@@ -553,7 +560,8 @@ async def generate_lesson_questions_3pass(
     total_matching = sum(1 for q in all_questions if q.question_type == "matching")
 
     logger.info(
-        "3-pass generation complete for '%s': %d total (%d MCQ, %d TF, %d Matching)",
+        "%d-pass generation complete for '%s': %d total (%d MCQ, %d TF, %d Matching)",
+        total_passes,
         lesson_content.title,
         len(all_questions),
         total_mcq,

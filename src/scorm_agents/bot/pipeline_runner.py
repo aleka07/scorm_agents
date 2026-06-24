@@ -557,6 +557,7 @@ async def run_pipeline_job(
             on_progress=reporter,
             db=qbank_db,
             language=language,
+            course_id=pipeline_result.get("course_id"),
         )
 
         # --- Deliver ZIP ---

@@ -358,6 +358,7 @@ async def select_module_questions(
     module_id: str,
     seed: int | None = None,
     language: str | None = None,
+    course_id: str | None = None,
 ) -> list["Question"]:
     """Select questions for a module test (10 questions).
 
@@ -366,14 +367,19 @@ async def select_module_questions(
         module_id: ID of the module to select questions for.
         seed: Optional random seed for reproducibility.
         language: Optional language filter ('ru' or 'kk').
+        course_id: Optional course filter. Should be passed in the pipeline: the
+            shared bank reuses module_id across courses, so without it the test
+            can include questions from a different course.
 
     Returns:
         List of 10 selected questions (or fewer if insufficient bank).
     """
     from scorm_agents.question_bank.db import get_questions_by_module
 
-    # Get all questions for module, filtered by language
-    all_questions = await get_questions_by_module(db, module_id, language=language)
+    # Get all questions for module, filtered by language and course
+    all_questions = await get_questions_by_module(
+        db, module_id, language=language, course_id=course_id
+    )
 
     if not all_questions:
         logger.warning(f"No questions found for module {module_id} (language={language})")
@@ -395,6 +401,7 @@ async def select_final_questions(
     course_structure: "CourseStructure",
     seed: int | None = None,
     language: str | None = None,
+    course_id: str | None = None,
 ) -> list["Question"]:
     """Select questions for final test (20 questions across all modules).
 
@@ -403,6 +410,9 @@ async def select_final_questions(
         course_structure: Complete course structure.
         seed: Optional random seed for reproducibility.
         language: Optional language filter ('ru' or 'kk').
+        course_id: Optional course filter. Should be passed in the pipeline so the
+            final test does not pull questions from a different course (module_id
+            is reused across courses in the shared bank).
 
     Returns:
         List of selected questions (target 20, may be fewer if insufficient).
@@ -420,8 +430,10 @@ async def select_final_questions(
     all_selected: list["Question"] = []
 
     for module_idx, (module_id, quota) in enumerate(quotas.items()):
-        # Get questions for this module, filtered by language
-        module_questions = await get_questions_by_module(db, module_id, language=language)
+        # Get questions for this module, filtered by language and course
+        module_questions = await get_questions_by_module(
+            db, module_id, language=language, course_id=course_id
+        )
 
         if not module_questions:
             logger.warning(f"No questions found for module {module_id} (language={language})")

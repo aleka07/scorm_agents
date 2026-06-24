@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     embedding_base_url: str = "http://localhost:8001/v1"
     embedding_model: str = "Qwen/Qwen3-Embedding-8B"
     embedding_api_key: str = "EMPTY"
+    embedding_timeout: float = 120.0  # seconds — per embedding request (hang guard)
+    embedding_max_retries: int = 3
 
     # Reranker Service (ADR-012)
     reranker_base_url: str = "http://localhost:8002/v1"
@@ -85,6 +87,18 @@ class Settings(BaseSettings):
     # Agent guardrails (ADR-050)
     architect_recursion_limit: int = 30  # ~15 tool cycles per invocation
     architect_max_chapters_per_doc: int = 5  # per-doc chapter read limit
+    # Hard cap on a single lesson's content generation. A hung writer call
+    # (e.g. an LLM/embedding request that never returns) is converted into a
+    # failed lesson instead of blocking the whole course via asyncio.gather.
+    # Generous vs. the ~6 min typical run; catches true hangs (40+ min).
+    lesson_content_timeout: float = 1200.0  # seconds (20 min)
+
+    # Number of iterative question-generation passes per lesson. Each pass is a
+    # separate LLM call that sees prior questions to diversify. 3 passes yields
+    # ~18-30 questions/lesson but only ~10/module are used in the test, so the
+    # default is 1 pass (~6-10 questions/lesson) — the dominant cost in the
+    # pipeline. Bump back up if you want a richer Question Bank.
+    assessment_passes: int = 1
 
     # Guidance limits for user structure approval workflow (GUID-03, GUID-08)
     max_guidance_length: int = Field(default=2000, alias="SCORM_MAX_GUIDANCE_LENGTH")

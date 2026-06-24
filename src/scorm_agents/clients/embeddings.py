@@ -54,4 +54,6 @@ def create_embeddings(
         model=settings.embedding_model,
         base_url=settings.embedding_base_url,
         api_key=settings.embedding_api_key,
+        timeout=settings.embedding_timeout,
+        max_retries=settings.embedding_max_retries,
     )

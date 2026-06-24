@@ -29,6 +29,10 @@ from scorm_agents.question_bank.queries import (
     SELECT_MATCHING_PAIRS_BY_QUESTION,
     SELECT_QUESTIONS_BY_LESSON,
     SELECT_QUESTIONS_BY_MODULE,
+    SELECT_QUESTIONS_BY_MODULE_COURSE,
+    SELECT_QUESTIONS_BY_MODULE_COURSE_LANG,
+    SELECT_QUESTIONS_BY_MODULE_COURSE_TYPE,
+    SELECT_QUESTIONS_BY_MODULE_COURSE_TYPE_LANG,
     SELECT_QUESTIONS_BY_MODULE_LANG,
     SELECT_QUESTIONS_BY_MODULE_TYPE,
     SELECT_QUESTIONS_BY_MODULE_TYPE_LANG,
@@ -287,6 +291,7 @@ async def get_questions_by_module(
     module_id: str,
     question_type: str | None = None,
     language: str | None = None,
+    course_id: str | None = None,
 ) -> list["Question"]:
     """Get all questions for a specific module.
 
@@ -295,13 +300,35 @@ async def get_questions_by_module(
         module_id: ID of the module to get questions for.
         question_type: Optional filter by question type ('mcq', 'true_false', 'matching').
         language: Optional filter by language ('ru' or 'kk').
+        course_id: Optional filter by course. STRONGLY recommended: the bank is a
+            shared persistent DB and module_id ("module_0", ...) is reused across
+            courses, so omitting course_id can return another course's questions.
 
     Returns:
         List of Question objects, ordered by creation date (newest first).
     """
     from scorm_agents.question_bank.schema import Question
 
-    if question_type and language:
+    if course_id is not None:
+        if question_type and language:
+            cursor = await db.execute(
+                SELECT_QUESTIONS_BY_MODULE_COURSE_TYPE_LANG,
+                (module_id, course_id, question_type, language),
+            )
+        elif question_type:
+            cursor = await db.execute(
+                SELECT_QUESTIONS_BY_MODULE_COURSE_TYPE,
+                (module_id, course_id, question_type),
+            )
+        elif language:
+            cursor = await db.execute(
+                SELECT_QUESTIONS_BY_MODULE_COURSE_LANG, (module_id, course_id, language)
+            )
+        else:
+            cursor = await db.execute(
+                SELECT_QUESTIONS_BY_MODULE_COURSE, (module_id, course_id)
+            )
+    elif question_type and language:
         cursor = await db.execute(
             SELECT_QUESTIONS_BY_MODULE_TYPE_LANG, (module_id, question_type, language)
         )

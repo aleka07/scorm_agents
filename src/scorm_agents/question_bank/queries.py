@@ -100,6 +100,26 @@ SELECT_QUESTIONS_BY_MODULE_TYPE_LANG = """
     SELECT * FROM questions WHERE module_id = ? AND question_type = ? AND language = ? ORDER BY created_at DESC
 """
 
+# Course-scoped variants. The question bank is a single persistent DB shared
+# across jobs, and module_id is generic ("module_0", ...) and reused by every
+# course — so test selection MUST also filter by course_id to avoid pulling in
+# questions that belong to a different course.
+SELECT_QUESTIONS_BY_MODULE_COURSE = """
+    SELECT * FROM questions WHERE module_id = ? AND course_id = ? ORDER BY created_at DESC
+"""
+
+SELECT_QUESTIONS_BY_MODULE_COURSE_LANG = """
+    SELECT * FROM questions WHERE module_id = ? AND course_id = ? AND language = ? ORDER BY created_at DESC
+"""
+
+SELECT_QUESTIONS_BY_MODULE_COURSE_TYPE = """
+    SELECT * FROM questions WHERE module_id = ? AND course_id = ? AND question_type = ? ORDER BY created_at DESC
+"""
+
+SELECT_QUESTIONS_BY_MODULE_COURSE_TYPE_LANG = """
+    SELECT * FROM questions WHERE module_id = ? AND course_id = ? AND question_type = ? AND language = ? ORDER BY created_at DESC
+"""
+
 UPDATE_QUESTION_USAGE = """
     UPDATE questions SET used_in_tests = used_in_tests + 1 WHERE question_id = ?
 """

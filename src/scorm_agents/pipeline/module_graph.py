@@ -8,6 +8,7 @@ This module implements the module-as-subgraph pattern from RESEARCH.md Pattern 3
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from typing import TYPE_CHECKING, Any
@@ -19,6 +20,7 @@ from scorm_agents.assessment.generator import generate_lesson_questions_3pass
 from scorm_agents.pipeline.states import LessonInfo, ModuleState
 from scorm_agents.question_bank.storage import enrich_and_store_questions
 from scorm_agents.writer.agent import write_lesson
+from scorm_agents.writer.schema import LessonContent
 
 if TYPE_CHECKING:
     import aiosqlite
@@ -64,67 +66,110 @@ async def process_lesson_for_module(state: dict) -> dict:
     handler = get_langfuse_handler(settings)
     callbacks = [handler] if handler else None
 
-    # Write lesson content via multi-query RAG
+    # Write lesson content via multi-query RAG.
+    # Hard timeout so a hung writer call (an LLM/embedding request that never
+    # returns) degrades to a failed lesson instead of blocking the whole
+    # course — every module is awaited together via asyncio.gather, so one
+    # stuck lesson would otherwise freeze the entire job indefinitely.
     logger.info("%s Starting content generation...", lesson_tag)
-    lesson_content = await write_lesson(
-        settings=settings,
-        lesson_title=lesson["title"],
-        objectives=objectives,
-        module_title=module_title,
-        course_title=course_title,
-        doc_ids=doc_ids,
-        callbacks=callbacks,
-        language=language,
-        sibling_lessons=sibling_lessons,
-    )
-    logger.info(
-        "%s Content generated (%d chars)", lesson_tag, len(lesson_content.content)
-    )
+    content_failed = False
+    try:
+        lesson_content = await asyncio.wait_for(
+            write_lesson(
+                settings=settings,
+                lesson_title=lesson["title"],
+                objectives=objectives,
+                module_title=module_title,
+                course_title=course_title,
+                doc_ids=doc_ids,
+                callbacks=callbacks,
+                language=language,
+                sibling_lessons=sibling_lessons,
+            ),
+            timeout=settings.lesson_content_timeout,
+        )
+        logger.info(
+            "%s Content generated (%d chars)", lesson_tag, len(lesson_content.content)
+        )
+    except Exception as e:
+        content_failed = True
+        if isinstance(e, (asyncio.TimeoutError, TimeoutError)):
+            logger.error(
+                "%s Content generation TIMED OUT after %.0fs — marking lesson failed",
+                lesson_tag,
+                settings.lesson_content_timeout,
+            )
+        else:
+            logger.error(
+                "%s Content generation failed: %s — marking lesson failed",
+                lesson_tag,
+                e,
+            )
+        # Placeholder so the lesson still appears in the course (and the job
+        # completes) instead of vanishing or hanging.
+        lesson_content = LessonContent(
+            title=lesson["title"],
+            objectives=objectives,
+            content=(
+                f"# {lesson['title']}\n\n"
+                "*Content generation failed for this lesson.*\n"
+            ),
+            source_chunks=[],
+        )
 
     # Generate questions via 3-pass strategy (QBANK-02)
-    logger.info("%s Starting 3-pass question generation...", lesson_tag)
-    try:
-        (
-            questions,
-            mcq_options_map,
-            matching_pairs_map,
-        ) = await generate_lesson_questions_3pass(
-            settings=settings,
-            lesson_content=lesson_content,
-            language=language,
-            lesson_id=lesson_id,
-            module_id=f"module_{module_index}",
-            course_id=course_id,
+    questions: list = []
+    if content_failed:
+        logger.warning(
+            "%s Skipping question generation — content failed", lesson_tag
         )
-        logger.info("%s Generated %d questions (3-pass)", lesson_tag, len(questions))
-
-        # Store questions in Question Bank (QBANK-03)
-        # Get database connection from settings
-        db: aiosqlite.Connection | None = getattr(settings, "question_bank_db", None)
-        if db:
-            saved_ids = await enrich_and_store_questions(
-                db=db,
-                raw_questions=questions,
+    else:
+        logger.info("%s Starting 3-pass question generation...", lesson_tag)
+        try:
+            (
+                questions,
+                mcq_options_map,
+                matching_pairs_map,
+            ) = await generate_lesson_questions_3pass(
+                settings=settings,
+                lesson_content=lesson_content,
+                language=language,
                 lesson_id=lesson_id,
                 module_id=f"module_{module_index}",
                 course_id=course_id,
-                language=language,
-                difficulty="medium",
-                mcq_options_map=mcq_options_map,
-                matching_pairs_map=matching_pairs_map,
             )
-            logger.info(
-                "%s Stored %d questions in Question Bank", lesson_tag, len(saved_ids)
-            )
-        else:
-            logger.warning(
-                "%s No question_bank_db in settings — questions not stored!", lesson_tag
-            )
+            logger.info("%s Generated %d questions (3-pass)", lesson_tag, len(questions))
 
-    except Exception as e:
-        logger.error("%s Question generation failed: %s", lesson_tag, e)
-        # Continue without questions — test generation will handle empty bank
-        questions = []
+            # Store questions in Question Bank (QBANK-03)
+            # Get database connection from settings
+            db: aiosqlite.Connection | None = getattr(
+                settings, "question_bank_db", None
+            )
+            if db:
+                saved_ids = await enrich_and_store_questions(
+                    db=db,
+                    raw_questions=questions,
+                    lesson_id=lesson_id,
+                    module_id=f"module_{module_index}",
+                    course_id=course_id,
+                    language=language,
+                    difficulty="medium",
+                    mcq_options_map=mcq_options_map,
+                    matching_pairs_map=matching_pairs_map,
+                )
+                logger.info(
+                    "%s Stored %d questions in Question Bank", lesson_tag, len(saved_ids)
+                )
+            else:
+                logger.warning(
+                    "%s No question_bank_db in settings — questions not stored!",
+                    lesson_tag,
+                )
+
+        except Exception as e:
+            logger.error("%s Question generation failed: %s", lesson_tag, e)
+            # Continue without questions — test generation will handle empty bank
+            questions = []
 
     # Flush per-lesson Langfuse handler
     if handler:
@@ -232,11 +277,13 @@ async def generate_module_questions(state: ModuleState) -> dict:
     total_questions = 0
     if db:
         try:
-            # Query database for questions in this module
+            # Query database for questions in this module (scoped to this course;
+            # module_id alone is shared across courses in the persistent DB).
             module_id = f"module_{state['module_index']}"
+            course_id = state["course_id"]
             cursor = await db.execute(
-                "SELECT COUNT(*) FROM questions WHERE module_id = ?",
-                (module_id,),
+                "SELECT COUNT(*) FROM questions WHERE module_id = ? AND course_id = ?",
+                (module_id, course_id),
             )
             row = await cursor.fetchone()
             total_questions = row[0] if row else 0
@@ -283,6 +330,7 @@ async def generate_module_test(state: ModuleState) -> dict:
     db: aiosqlite.Connection | None = getattr(settings, "question_bank_db", None)
 
     module_id = f"module_{state['module_index']}"
+    course_id = state["course_id"]
     selected_questions: list[dict] = []
 
     if not db:
@@ -290,16 +338,19 @@ async def generate_module_test(state: ModuleState) -> dict:
         return {"module_test": {"questions": [], "error": "No database connection"}}
 
     try:
-        # Query questions from this module's lessons
+        # Query questions from this module's lessons.
+        # Filter by course_id too: module_id is generic ("module_0", ...) and
+        # reused by every course, while question_bank.db is shared across jobs —
+        # without course_id the test would pull questions from other courses.
         cursor = await db.execute(
             """
             SELECT question_id, question_type, difficulty, question_text, correct_answer
             FROM questions
-            WHERE module_id = ?
+            WHERE module_id = ? AND course_id = ?
             ORDER BY RANDOM()
             LIMIT 10
             """,
-            (module_id,),
+            (module_id, course_id),
         )
         rows = await cursor.fetchall()
 

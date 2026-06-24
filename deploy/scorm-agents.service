@@ -16,7 +16,10 @@ Description=SCORM Agents Telegram Bot
 Documentation=https://github.com/your-org/scorm_agents
 After=network-online.target
 Wants=network-online.target
-StartLimitIntervalSec=300
+# StartLimitIntervalSec=0 disables the start rate-limiter entirely:
+# systemd will keep restarting indefinitely until the bot stays up
+# (e.g. while waiting for vLLM / embedding hosts to come back online).
+StartLimitIntervalSec=0
 StartLimitBurst=5
 
 [Service]
@@ -38,8 +41,8 @@ ExecStart=/home/gx10-5/projects/scorm_agents/.venv/bin/python -m scorm_agents.bo
 EnvironmentFile=/home/gx10-5/projects/scorm_agents/.env
 
 # ── Restart Policy ───────────────────────────────────────────────────
-Restart=on-failure
-RestartSec=5
+Restart=always
+RestartSec=10
 
 # ── Logging ──────────────────────────────────────────────────────────
 StandardOutput=journal
