@@ -21,7 +21,7 @@ SCORM Agents converts corporate documents (PDF, DOCX, PPTX) into complete SCORM 
 - Premium HTML/CSS templates with SCORM 1.2 API integration
 - Chamilo LMS compatible
 
-This repository accompanies the manuscript **"A Multi-Agent RAG System for Generating SCORM Courses from Enterprise Documents"** submitted to *Frontiers in Artificial Intelligence*.
+This repository accompanies the article **["A multi-agent RAG system for generating SCORM courses from enterprise documents"](https://doi.org/10.3389/frai.2026.1834985)** published in *Frontiers in Artificial Intelligence* (2026). See [Citation](#citation).
 
 ## Architecture
 
@@ -89,7 +89,7 @@ All settings are configured via environment variables (`.env` file). Every varia
 ```bash
 # ── LLM Service (vLLM) ──────────────────────────────────────────────
 # Base URL for the OpenAI-compatible LLM endpoint
-SCORM_LLM_BASE_URL=http://192.168.8.7:8000/v1
+SCORM_LLM_BASE_URL=http://<inference-host>:8000/v1
 # Model name served by vLLM
 SCORM_LLM_MODEL=Qwen3.5-122B-A10B-NVFP4
 # API key (use "EMPTY" for local vLLM)
@@ -103,7 +103,7 @@ SCORM_LLM_ENABLE_THINKING=false
 
 # ── Embedding Service (vLLM) ────────────────────────────────────────
 # Base URL for the embedding endpoint
-SCORM_EMBEDDING_BASE_URL=http://192.168.8.7:8001/v1
+SCORM_EMBEDDING_BASE_URL=http://<inference-host>:8001/v1
 # Embedding model name
 SCORM_EMBEDDING_MODEL=Qwen/Qwen3-Embedding-8B
 # API key (use "EMPTY" for local vLLM)
@@ -111,7 +111,7 @@ SCORM_EMBEDDING_API_KEY=EMPTY
 
 # ── Reranker Service (vLLM) ─────────────────────────────────────────
 # Base URL for the reranker endpoint
-SCORM_RERANKER_BASE_URL=http://192.168.8.7:8002/v1
+SCORM_RERANKER_BASE_URL=http://<inference-host>:8002/v1
 # Reranker model name
 SCORM_RERANKER_MODEL=Qwen/Qwen3-Reranker-8B
 # API key (use "EMPTY" for local vLLM)
@@ -278,6 +278,20 @@ The code is released under the MIT License.
 
 ## Citation
 
-If you use this repository in academic work, please cite the associated manuscript:
+If you use this repository in academic work, please cite the associated article:
 
-> Amirkhanova, G., Amirkhanov, B., Amirkhanov, A., and Aubakirova, R. "A Multi-Agent RAG System for Generating SCORM Courses from Enterprise Documents." Manuscript submitted to *Frontiers in Artificial Intelligence*.
+> Amirkhanova, G., Amirkhanov, B., Amirkhanov, A., and Aubakirova, R. (2026). A multi-agent RAG system for generating SCORM courses from enterprise documents. *Frontiers in Artificial Intelligence*, 9, 1834985. https://doi.org/10.3389/frai.2026.1834985
+
+BibTeX:
+
+```bibtex
+@article{amirkhanova2026scorm,
+  author  = {Amirkhanova, Gulshat and Amirkhanov, Bauyrzhan and Amirkhanov, Alikhan and Aubakirova, Ramilya},
+  title   = {A multi-agent {RAG} system for generating {SCORM} courses from enterprise documents},
+  journal = {Frontiers in Artificial Intelligence},
+  volume  = {9},
+  pages   = {1834985},
+  year    = {2026},
+  doi     = {10.3389/frai.2026.1834985}
+}
+```
