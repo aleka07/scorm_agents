@@ -23,7 +23,7 @@ A **cron job** restarts the container every hour:
 0 * * * * docker restart docling-serve
 ```
 
-Installed in `gx10-5` user crontab. Check with: `crontab -l`
+Installed in the service user crontab. Check with: `crontab -l`
 
 ## Proper Fix (TODO)
 

@@ -10,6 +10,8 @@ Tests:
 
 from __future__ import annotations
 
+import os
+
 import json
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -360,7 +362,7 @@ class TestDeployConfig:
 # Live integration tests (skip if server unreachable)
 # ────────────────────────────────────────────────────────────────────
 
-DOCLING_SERVE_URL = "http://192.168.0.196:5001"
+DOCLING_SERVE_URL = os.environ.get("SCORM_DOCLING_SERVE_URL", "http://localhost:5001")
 
 
 def _docling_serve_reachable() -> bool:

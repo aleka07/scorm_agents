@@ -41,7 +41,7 @@ class DoclingServeClient:
 
     Usage::
 
-        async with DoclingServeClient("http://192.168.0.196:5001") as client:
+        async with DoclingServeClient("http://localhost:5001") as client:
             if await client.health_check():
                 result = await client.convert_and_chunk(file_path, max_tokens=2048)
                 chunks = result.chunks

@@ -47,9 +47,7 @@ async def test_question_bank_e2e_with_real_document(
     # -----------------------------------------------------------------
     # Test configuration
     # -----------------------------------------------------------------
-    input_doc = Path(
-        "/home/gx10-5/projects/scorm_agents/input/Цифровой двойник и OpenEgiz.docx"
-    )
+    input_doc = Path(__file__).resolve().parents[2] / "input" / "sample.docx"
     output_dir = tmp_path / "e2e_output"
     docs_dir = tmp_path / "docs"
 

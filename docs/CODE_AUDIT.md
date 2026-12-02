@@ -353,7 +353,7 @@ tests/
 ### Все TODO/FIXME комментарии
 
 ```
-/home/gx10-5/projects/scorm_agents/src/scorm_agents/bot/handlers/structure.py:988
+src/scorm_agents/bot/handlers/structure.py:988
     # TODO: Delete proposed structure from DB if needed
 ```
 
